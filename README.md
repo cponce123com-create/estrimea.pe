@@ -32,6 +32,14 @@ Para que Actions entregue el APK ya firmado, crea en **Settings > Secrets and va
 
 Con cada versión nueva, sube de uno en uno `versionCode` en `app/build.gradle.kts` y `NUMERO` en `Informe.kt`.
 
+## Audios de fábrica
+
+La app puede traer audios para los regalos. Cada persona puede cambiarlos, quitarlos o apagarlos todos.
+
+1. En la app, pon los audios en la pestaña **Regalos** y toca **Exportar mis audios**.
+2. Ejecuta `python3 herramientas/poner_audios.py "Audios Estrimea AAAA-MM-DD.zip"`. Los deja en `app/src/main/assets/regalos/`.
+3. Sube la versión y compila.
+
 ## Poner en marcha el candado
 
 1. En Neon, crea un proyecto y copia su dirección de conexión.
