@@ -82,7 +82,7 @@ class MainActivity : Activity() {
         todo.pon(barra)
         cuerpo = columna().apply { setPadding(dp(16), dp(8), dp(16), dp(32)) }
         rollo = todo.pon(ScrollView(this).apply { addView(cuerpo); isFillViewport = true }, -1, 0, 1f)
-        regalos = PanelRegalos(this, { edita(it, true) }, { edita(it, false) })
+        regalos = PanelRegalos(this, { edita(it, true) }, { edita(it, false) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
         todo.pon(regalos.vista, -1, 0, 1f)
         setContentView(todo)
         cual = b?.getInt("cual") ?: 0
@@ -448,11 +448,7 @@ class MainActivity : Activity() {
         val t = cuerpo.pon(tarjeta(), arriba = 12)
         t.pon(letra("Mi perfil", 17f, Tema.TEXTO, true))
         t.pon(letra("Al actualizar la app no pierdes nada. Exporta tu perfil si vas a cambiar de celular o a desinstalarla: guarda tus ajustes y los audios de los regalos.", 14f, Tema.SUAVE), arriba = 4)
-        t.pon(boton("Exportar mi perfil") {
-            val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-            pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
-                .putExtra(Intent.EXTRA_TITLE, "Perfil Estrimea $hoy.zip"), EXPORTA)
-        }, arriba = 12)
+        t.pon(boton("Exportar mi perfil") { creaZip("Perfil Estrimea", EXPORTA) }, arriba = 12)
         t.pon(boton("Recuperar un perfil") {
             pideArchivo(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")), IMPORTA)
@@ -461,6 +457,12 @@ class MainActivity : Activity() {
         cuerpo.pon(letra("Versión ${Informe.VERSION}. Voces: Supertonic 3, de Supertone Inc., con licencia OpenRAIL-M, que prohíbe usarlas para engañar o dañar a otros.", 13f, Tema.SUAVE), arriba = 16)
         cuerpo.pon(letra("Ver la licencia de las voces", 13f, Tema.MENTA).apply {
             minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { abreEnlace("https://huggingface.co/Supertone/supertonic-3") } })
+    }
+
+    private fun creaZip(nombre: String, cual: Int) {
+        val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+            .putExtra(Intent.EXTRA_TITLE, "$nombre $hoy.zip"), cual)
     }
 
     private fun pideArchivo(i: Intent, cual: Int) { try { startActivityForResult(i, cual) } catch (_: Exception) { aviso("Tu celular no tiene un explorador de archivos") } }
@@ -472,11 +474,17 @@ class MainActivity : Activity() {
         val p = Motor.perfil()
         if (pedido == EXPORTA) {
             aviso("Guardando tu perfil")
-            Puerta.aparte({ p.exporta(contentResolver.openOutputStream(u) ?: throw java.io.IOException("No se pudo escribir ahí.")) }) { aviso(it ?: "Perfil guardado") }
+            Puerta.aparte({ p.exporta(contentResolver.openOutputStream(u) ?: throw Aviso("No se pudo escribir ahí.")) }, "No se pudo guardar. Revisa si queda espacio.") { aviso(it ?: "Perfil guardado") }
+        } else if (pedido == EXPORTA_AUDIOS) {
+            aviso("Guardando tus audios")
+            var n = 0
+            Puerta.aparte({ n = p.exportaAudios(contentResolver.openOutputStream(u) ?: throw Aviso("No se pudo escribir ahí.")) }, "No se pudo guardar. Revisa si queda espacio.") {
+                aviso(it ?: if (n == 1) "Se guardó 1 audio" else "Se guardaron $n audios")
+            }
         } else if (pedido == IMPORTA) {
             aviso("Abriendo el perfil")
             var n = 0
-            Puerta.aparte({ n = p.importa(contentResolver.openInputStream(u) ?: throw java.io.IOException("No se pudo abrir ese archivo.")).audios }) { e ->
+            Puerta.aparte({ n = p.importa(contentResolver.openInputStream(u) ?: throw Aviso("No se pudo abrir ese archivo.")).audios }, "No se pudo leer ese archivo.") { e ->
                 if (e == null) Motor.cambioTodo()
                 aviso(e ?: if (n == 1) "Perfil recuperado, con 1 audio" else "Perfil recuperado, con $n audios")
                 if (!isDestroyed) arma()
@@ -546,6 +554,7 @@ class MainActivity : Activity() {
         private const val AVISOS = "android.permission.POST_NOTIFICATIONS"
         private const val EXPORTA = 21
         private const val IMPORTA = 22
+        private const val EXPORTA_AUDIOS = 23
         const val IR = "ir"
         const val CUENTA = "cuenta"
         const val AJUSTES = "ajustes"

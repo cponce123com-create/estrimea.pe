@@ -65,7 +65,7 @@ object Motor {
             interrumpida = ajustes.leyendoA
             ajustes.leyendoA = ""
         }
-        sonidos = Sonidos(c.applicationContext)
+        sonidos = Sonidos(c.applicationContext) { ajustes.deFabrica }
         catalogo = Catalogo(c.applicationContext, ajustes) { avisa() }
         lector = Lector(c.applicationContext, ajustes) { avisa() }
     }
@@ -150,7 +150,7 @@ object Motor {
     }
 
     private var perfil: Perfil? = null
-    fun perfil(): Perfil = perfil ?: Perfil(ajustes, sonidos).also { perfil = it }
+    fun perfil(): Perfil = perfil ?: Perfil(ajustes, sonidos) { catalogo.busca(it) }.also { perfil = it }
 
     /** Después de recuperar un perfil, para usar las voces y los audios nuevos. */
     fun cambioTodo() { version++; lector.enciende(); avisa() }
@@ -228,7 +228,7 @@ object Motor {
 
     fun comoSeDice(r: Regalo): String = sonidos.nombre(r.id).ifEmpty { r.nombre }
 
-    private fun audio(s: Sonido): Parlante.Parte { val f = sonidos.corte(s.id); return Parlante.Parte(1f) { Audios.leeWav(f) } }
+    private fun audio(s: Sonido) = Parlante.Parte(1f) { sonidos.lee(s) }
 
     /** Suena tal como sonará en el live. */
     fun pruebaRegalo(r: Regalo) {

@@ -239,6 +239,36 @@ toca("Ajustes", 2); toca("Durante el live", 1, baja=5); foto("ajustes-live", Tru
 toca("Ver qué pasa con los datos", 2, baja=14); foto("privacidad", True); cierres()
 sh(f"am force-stop {APP}")
 
+# Audios de fábrica: suena el de la app, se quita, vuelve, se cambia por uno propio y se exporta.
+def lista_rosa():
+    sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+    toca("Regalos", 4); toca("Buscar regalo", 1); sh("input text Rosa"); time.sleep(1); sh("input keyevent 4"); time.sleep(2)
+
+
+ROSA = "1 moneda · Fanfarria de prueba"
+lista_rosa(); foto("fabrica-lista", True)
+toca(ROSA, 5); foto("fabrica-editor", True)
+espera("dice que viene con la app", lambda: busca("Viene con Estrimea"))
+toca("Escuchar el corte", 1); cierres(); time.sleep(3)
+toca("Quitar el audio", 2, baja=6); espera("queda sin audio", lambda: busca("Sin audio")); foto("fabrica-quitado", True)
+toca("Volver al audio de Estrimea", 4, baja=6); espera("vuelve el de la app", lambda: busca("Viene con Estrimea"))
+toca("Final −1 s", 1, baja=4); toca("Guardar", 4, baja=6); cierres()
+espera("guarda el propio", lambda: "5655.wav" in sh(f"ls {D}/files/regalos"))
+if ".deprisa" in sh(f"ls {D}/files/regalos"): sys.exit("FALLA quedaron archivos temporales")
+sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+toca("Regalos", 4); foto("audios-tuyos", True)
+sh("rm -f /sdcard/Download/Audios*")
+toca("Exportar mis audios", 4, baja=2); toca("SAVE", 6); foto("audios-exportados", True); cierres()
+with tempfile.TemporaryDirectory() as d:
+    nombre = sh("ls /sdcard/Download | grep Audios").strip()
+    adb("pull", f"/sdcard/Download/{nombre}", d + "/audios.zip")
+    print(nombre, os.path.getsize(d + "/audios.zip"), "bytes")
+    r = subprocess.run([sys.executable, "herramientas/poner_audios.py", d + "/audios.zip", d + "/regalos"], capture_output=True, text=True)
+    print(r.stdout, r.stderr)
+    if "2 audios de fábrica" not in r.stdout: sys.exit("FALLA exportar los audios")
+    print("BIEN exporta y entra como audio de fábrica")
+sh(f"am force-stop {APP}")
+
 sh(f"am start -W -n {APP}/.PuertaActivity"); time.sleep(4); foto("puerta", True); cierres()
 sh("input swipe 540 1700 540 500 300"); time.sleep(1); foto("puerta-2")
 open("pantallas/registro.txt", "w").write(adb("logcat", "-d", "--pid", sh(f"pidof {APP}").strip() or "0"))

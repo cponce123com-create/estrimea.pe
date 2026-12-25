@@ -8,6 +8,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Un error con un mensaje que la persona sí puede leer. */
+class Aviso(mensaje: String) : IOException(mensaje)
+
 /**
  * El candado: la primera vez pide usuario y PIN, y el servidor los comprueba. Después la app queda abierta en ese celular,
  * también al actualizarla. La dirección del servidor está en res/values/servidor.xml; si está vacía, no hay candado.
@@ -85,9 +88,6 @@ class Puerta(c: Context, private val servidor: String = c.getString(R.string.ser
         } finally { c.disconnect() }
     }
 
-    /** Un error con un mensaje que la persona sí puede leer. */
-    private class Aviso(mensaje: String) : IOException(mensaje)
-
     companion object {
         fun json(m: Map<String, String>): String = m.entries.joinToString(",", "{", "}") { "${cita(it.key)}:${cita(it.value)}" }
 
@@ -102,12 +102,10 @@ class Puerta(c: Context, private val servidor: String = c.getString(R.string.ser
         }
 
         /** Hace algo con la red en segundo plano y avisa en el hilo principal, con el mensaje de error si falló. */
-        fun aparte(hace: () -> Unit, listo: (String?) -> Unit) {
+        fun aparte(hace: () -> Unit, falla: String = "No hay conexión con el servidor. Revisa tu internet y vuelve a intentar.", listo: (String?) -> Unit) {
             val h = Handler(Looper.getMainLooper())
             Thread {
-                val e = try { hace(); null } catch (x: Aviso) { x.message } catch (_: IOException) {
-                    "No hay conexión con el servidor. Revisa tu internet y vuelve a intentar."
-                } catch (_: Exception) { "No se pudo conectar." }
+                val e = try { hace(); null } catch (x: Aviso) { x.message } catch (_: IOException) { falla } catch (_: Exception) { "No se pudo conectar." }
                 h.post { listo(e) }
             }.start()
         }

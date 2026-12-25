@@ -3,8 +3,10 @@ package pe.botonera.live.chat
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaCodec
+import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaMuxer
 import java.io.File
 import java.io.IOException
 import java.nio.Buffer
@@ -12,33 +14,78 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** El audio que suena con un regalo. */
-class Sonido(val id: Long, val titulo: String, val desdeMs: Int, val hastaMs: Int, val volumen: Int, val gracias: Boolean) {
+class Sonido(val id: Long, val titulo: String, val desdeMs: Int, val hastaMs: Int, val volumen: Int, val gracias: Boolean,
+             /** Viene con la app, no lo puso la persona. */
+             val deFabrica: Boolean = false) {
     val duraMs get() = hastaMs - desdeMs
 }
 
 /** Guarda los audios de los regalos y cómo se dice cada uno. Se llama desde el hilo principal, salvo los archivos. */
-class Sonidos(contexto: Context) {
+class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true }) {
     private val p = contexto.applicationContext.getSharedPreferences("sonidos_regalos", Context.MODE_PRIVATE)
     private val carpeta = File(contexto.filesDir, "regalos").also { it.mkdirs() }
+
+    // ---------- Audios que trae la app ----------
+
+    private class Fabrica(val regalo: Regalo, val dice: String, val sonido: Sonido?)
+
+    private val cosas = contexto.applicationContext.assets
+    private val fabrica: Map<Long, Fabrica> = try {
+        cosas.open("regalos/lista.txt").use { String(it.readBytes(), Charsets.UTF_8) }.split('\n').mapNotNull { fabrica(it) }.associateBy { it.regalo.id }
+    } catch (_: IOException) { emptyMap() }
+
+    /** Número, nombre, monedas, cómo se dice, milisegundos (0 si no tiene audio), si agradece y título. */
+    private fun fabrica(linea: String): Fabrica? {
+        val t = linea.split('\t')
+        val id = t[0].toLongOrNull() ?: return null
+        if (t.size != 7) return null
+        val dura = t[4].toIntOrNull() ?: 0
+        return Fabrica(Regalo(id, t[1], t[2].toIntOrNull() ?: 0, ""), t[3], if (dura > 0) Sonido(id, t[6], 0, dura, 100, t[5] == "1", true) else null)
+    }
+
+    val hayFabrica: Boolean get() = fabrica.values.any { it.sonido != null }
+    fun tieneFabrica(id: Long): Boolean = usaFabrica() && fabrica[id]?.sonido != null
+    private fun quitado(id: Long) = p.contains("q_$id")
+    private fun deFabrica(id: Long): Sonido? = if (usaFabrica() && !quitado(id)) fabrica[id]?.sonido else null
+
+    init { carpeta.listFiles()?.forEach { if (it.name.endsWith(".deprisa")) it.delete() } }
+
+    /** Las muestras de un audio, suyo o de fábrica. Tarda: se llama fuera del hilo principal. */
+    fun lee(s: Sonido): VozNatural.Audio {
+        if (!s.deFabrica) return Audios.leeWav(corte(s.id))
+        val f = File.createTempFile("fabrica", ".deprisa", carpeta)
+        try {
+            cosas.open("regalos/${s.id}.m4a").use { e -> f.outputStream().use { e.copyTo(it) } }
+            return Audios.abre(f.path)
+        } finally { f.delete() }
+    }
+
+    // ---------- Audios de la persona ----------
 
     fun corte(id: Long) = File(carpeta, "$id.wav")
     fun original(id: Long) = File(carpeta, "$id.original")
     fun temporal(id: Long) = File(carpeta, "$id.nuevo")
+    fun comprimido(id: Long) = File(carpeta, "$id.m4a")
 
-    fun de(id: Long): Sonido? {
+    /** El que puso la persona o, si no, el que trae la app. */
+    fun de(id: Long): Sonido? = propio(id) ?: deFabrica(id)
+
+    fun propio(id: Long): Sonido? {
         val t = (p.getString("s_$id", null) ?: return null).split('\t')
         if (t.size < 5) return null
         return Sonido(id, t[4], t[0].toIntOrNull() ?: 0, t[1].toIntOrNull() ?: 0, t[2].toIntOrNull() ?: 100, t[3] == "1")
     }
 
-    fun con(): Set<Long> = p.all.keys.filter { it.startsWith("s_") }.mapNotNull { it.drop(2).toLongOrNull() }.toSet()
+    fun con(): Set<Long> = propios() + fabrica.keys.filter { deFabrica(it) != null }
+
+    fun propios(): Set<Long> = p.all.keys.filter { it.startsWith("s_") }.mapNotNull { it.drop(2).toLongOrNull() }.toSet()
 
     /**
      * El audio de un regalo: el suyo o, si no tiene, el de su precio.
      * TikTok a veces repite un regalo con otro número: vale el que tenga igual nombre y precio.
      */
     fun para(r: Regalo, valor: Int, catalogo: Catalogo): Sonido? = de(r.id) ?: con().firstOrNull { id ->
-        catalogo.busca(id)?.let { it.monedas == r.monedas && it.nombre.equals(r.nombre, true) } == true
+        (catalogo.busca(id) ?: fabrica[id]?.regalo)?.let { it.monedas == r.monedas && it.nombre.equals(r.nombre, true) } == true
     }?.let { de(it) } ?: RANGOS.firstOrNull { valor in it.desde..it.hasta }?.let { de(it.id) }
 
     fun todo(): Map<String, Any?> = p.all.filterKeys { CLAVE.matches(it) }
@@ -50,6 +97,7 @@ class Sonidos(contexto: Context) {
         for ((k, v) in m) {
             val id = CLAVE.matchEntire(k)?.groupValues?.get(2)?.toLongOrNull() ?: continue
             if (k.startsWith("n_")) e.putString(k, v.take(80))
+            else if (k.startsWith("q_")) e.putString(k, "1")
             else if (corte(id).exists()) { e.putString(k, v); n++ }
         }
         e.apply()
@@ -60,7 +108,7 @@ class Sonidos(contexto: Context) {
     class Rango(val desde: Int, val hasta: Int, val id: Long, val nombre: String)
 
     companion object {
-        private val CLAVE = Regex("([sn])_(-?\\d{1,18})")
+        private val CLAVE = Regex("([snq])_(-?\\d{1,18})")
         val RANGOS = listOf(
             Rango(100, Int.MAX_VALUE, -100, "De 100 monedas para arriba"),
             Rango(50, 99, -50, "De 50 a 99 monedas"))
@@ -71,13 +119,20 @@ class Sonidos(contexto: Context) {
     }
 
     fun quita(id: Long) {
-        p.edit().remove("s_$id").apply()
+        p.edit().apply { remove("s_$id"); if (fabrica[id]?.sonido != null) putString("q_$id", "1") }.apply()
+        corte(id).delete(); original(id).delete(); temporal(id).delete()
+    }
+
+    /** Deja otra vez el audio que trae la app. */
+    fun restaura(id: Long) {
+        p.edit().remove("s_$id").remove("q_$id").apply()
         corte(id).delete(); original(id).delete(); temporal(id).delete()
     }
 
     /** Cómo quieres que se diga el regalo, si lo cambiaste. */
-    fun nombre(id: Long): String = p.getString("n_$id", "") ?: ""
-    fun ponNombre(id: Long, n: String) { p.edit().apply { if (n.isBlank()) remove("n_$id") else putString("n_$id", n.trim()) }.apply() }
+    fun nombre(id: Long): String = (p.getString("n_$id", "") ?: "").ifEmpty { deCasa(id) }
+    private fun deCasa(id: Long): String = if (usaFabrica()) fabrica[id]?.dice.orEmpty() else ""
+    fun ponNombre(id: Long, n: String) { p.edit().apply { if (n.isBlank() || n.trim() == deCasa(id)) remove("n_$id") else putString("n_$id", n.trim()) }.apply() }
 }
 
 /** Lectura, recorte y escritura de audio. Todo aquí tarda: se llama fuera del hilo principal. */
@@ -190,6 +245,58 @@ object Audios {
         val t = File(f.path + ".tmp")
         t.writeBytes(b.array())
         if (!t.renameTo(f)) { f.delete(); if (!t.renameTo(f)) throw IOException("No se pudo guardar el audio.") }
+    }
+
+    /** Guarda en formato comprimido, unas diez veces más liviano que WAV. */
+    fun escribeM4a(f: File, a: VozNatural.Audio) {
+        val formato = MediaFormat.createAudioFormat("audio/mp4a-latm", a.hz, 1)
+        formato.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+        formato.setInteger(MediaFormat.KEY_BIT_RATE, minOf(128_000, a.hz * 4))
+        var codec: MediaCodec? = null
+        var caja: MediaMuxer? = null
+        try {
+            val c = MediaCodec.createEncoderByType("audio/mp4a-latm")
+            codec = c
+            c.configure(formato, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            c.start()
+            val m = MediaMuxer(f.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            caja = m
+            val info = MediaCodec.BufferInfo()
+            var pista = -1
+            var van = 0
+            var entro = false
+            var quieto = 0
+            while (true) {
+                if (!entro) {
+                    val i = c.dequeueInputBuffer(10_000)
+                    if (i >= 0) {
+                        val b = (c.getInputBuffer(i) ?: throw IOException("No se pudo guardar el audio.")).order(ByteOrder.nativeOrder())
+                        val limpio: Buffer = b
+                        limpio.clear()
+                        val n = minOf(b.remaining() / 2, a.muestras.size - van)
+                        for (k in 0 until n) b.putShort(a.muestras[van + k])
+                        val cuando = van * 1_000_000L / a.hz
+                        van += n
+                        entro = van >= a.muestras.size
+                        c.queueInputBuffer(i, 0, n * 2, cuando, if (entro) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                    }
+                }
+                val o = c.dequeueOutputBuffer(info, 10_000)
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { pista = m.addTrack(c.outputFormat); m.start() }
+                else if (o >= 0) {
+                    quieto = 0
+                    val b = c.getOutputBuffer(o)
+                    if (b != null && info.size > 0 && pista >= 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) m.writeSampleData(pista, b, info)
+                    c.releaseOutputBuffer(o, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                } else if (entro && ++quieto > 300) throw IOException("No se pudo guardar el audio.")
+            }
+            m.stop()
+        } finally {
+            try { codec?.stop() } catch (_: Exception) { }
+            codec?.release()
+            try { caja?.release() } catch (_: Exception) { }
+        }
     }
 
     fun leeWav(f: File): VozNatural.Audio {

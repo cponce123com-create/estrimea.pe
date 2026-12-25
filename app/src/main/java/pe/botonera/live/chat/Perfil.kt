@@ -11,7 +11,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** Guarda en un archivo los ajustes y los audios de los regalos, y los recupera. Se llama fuera del hilo principal. */
-class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos) {
+class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos, private val regalo: (Long) -> Regalo? = { null }) {
 
     class Resultado(val audios: Int)
 
@@ -24,12 +24,34 @@ class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos) {
             z.write(t.toString().toByteArray(Charsets.UTF_8))
             z.closeEntry()
             z.setLevel(1)
-            for (id in sonidos.con()) {
+            for (id in sonidos.propios()) {
                 pon(z, "audios/$id.wav", sonidos.corte(id))
                 // El archivo original sirve para volver a recortar. Los videos muy pesados se quedan fuera.
                 if (sonidos.original(id).length() <= PESADO) pon(z, "audios/$id.original", sonidos.original(id))
             }
         }
+    }
+
+    /** Solo los audios de los regalos, ya recortados y comprimidos, y cómo se dice cada uno. Nada de los demás ajustes. */
+    fun exportaAudios(s: OutputStream): Int {
+        val ids = sonidos.propios().filter { sonidos.corte(it).exists() }
+        ZipOutputStream(s.buffered()).use { z ->
+            val t = StringBuilder("estrimea-perfil 1\n")
+            val todo = sonidos.todo()
+            for ((k, v) in todo) linea(t, "r", k, v)
+            // El nombre y el precio sirven para reconocer el regalo aunque TikTok le cambie el número.
+            for (id in todo.keys.mapNotNull { it.drop(2).toLongOrNull() }.toSet()) regalo(id)?.let { linea(t, "c", "$id", "${it.monedas}\t${it.nombre}") }
+            z.putNextEntry(ZipEntry("perfil.txt"))
+            z.write(t.toString().toByteArray(Charsets.UTF_8))
+            z.closeEntry()
+            for (id in ids) {
+                val f = sonidos.comprimido(id)
+                val bien = try { Audios.escribeM4a(f, Audios.leeWav(sonidos.corte(id))); true } catch (_: Exception) { false }
+                if (bien) pon(z, "audios/$id.m4a", f) else pon(z, "audios/$id.wav", sonidos.corte(id))
+                f.delete()
+            }
+        }
+        return ids.size
     }
 
     private fun pon(z: ZipOutputStream, nombre: String, f: File) {
@@ -53,6 +75,8 @@ class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos) {
     /** Suma los audios del perfil a los que ya hay y cambia los ajustes. Si el archivo no sirve, no toca nada. */
     fun importa(e: InputStream): Resultado {
         val llegan = ArrayList<Pair<File, File>>()
+        val nuevos = HashSet<Long>()
+        val conOriginal = HashSet<Long>()
         var texto: String? = null
         try {
             ZipInputStream(e.buffered()).use { z ->
@@ -63,7 +87,8 @@ class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos) {
                     // Solo se aceptan nombres conocidos: nada del archivo decide dónde se escribe.
                     val m = AUDIO.matchEntire(x.name) ?: continue
                     val id = m.groupValues[1].toLongOrNull() ?: continue
-                    val f = if (m.groupValues[2] == "wav") sonidos.corte(id) else sonidos.original(id)
+                    val f = when (m.groupValues[2]) { "wav" -> sonidos.corte(id); "m4a" -> sonidos.comprimido(id); else -> sonidos.original(id) }
+                    if (m.groupValues[2] == "original") conOriginal.add(id) else nuevos.add(id)
                     val t = File(f.path + ".llega")
                     llegan.add(t to f)
                     t.outputStream().use { s ->
@@ -71,14 +96,14 @@ class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos) {
                         while (true) {
                             val n = z.read(b); if (n < 0) break
                             total += n
-                            if (total > 1_500_000_000L) throw IOException("El perfil es demasiado grande.")
+                            if (total > 1_500_000_000L) throw Aviso("El perfil es demasiado grande.")
                             s.write(b, 0, n)
                         }
                     }
                 }
             }
             val lineas = texto?.split('\n').orEmpty()
-            if (lineas.firstOrNull()?.startsWith("estrimea-perfil ") != true) throw IOException("Ese archivo no es un perfil de esta app.")
+            if (lineas.firstOrNull()?.startsWith("estrimea-perfil ") != true) throw Aviso("Ese archivo no es un perfil de esta app.")
             val a = HashMap<String, Any>()
             val r = HashMap<String, String>()
             for (l in lineas.drop(1)) {
@@ -94,26 +119,32 @@ class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos) {
                     else -> continue
                 }
             }
-            for ((t, f) in llegan) { f.delete(); if (!t.renameTo(f)) throw IOException("No se pudo guardar. Revisa si queda espacio.") }
+            for ((t, f) in llegan) { f.delete(); if (!t.renameTo(f)) throw Aviso("No se pudo guardar. Revisa si queda espacio.") }
+            for (id in nuevos) {
+                // Un original de antes ya no corresponde al corte que acaba de llegar.
+                if (id !in conOriginal) sonidos.original(id).delete()
+                val f = sonidos.comprimido(id)
+                if (f.exists()) try { Audios.escribeWav(sonidos.corte(id), Audios.abre(f.path)) } finally { f.delete() }
+            }
             ajustes.recibe(a)
             return Resultado(sonidos.recibe(r))
         } catch (x: IllegalArgumentException) {
-            throw IOException("El perfil está dañado.")
+            throw Aviso("El perfil está dañado.")
         } catch (x: java.io.EOFException) {
-            throw IOException("El perfil está incompleto. Vuelve a copiarlo.")
+            throw Aviso("El perfil está incompleto. Vuelve a copiarlo.")
         } catch (x: java.util.zip.ZipException) {
-            throw IOException("El perfil está dañado.")
+            throw Aviso("El perfil está dañado.")
         } finally { for ((t, _) in llegan) t.delete() }
     }
 
     private fun lee(z: InputStream, tope: Int): ByteArray {
         val s = java.io.ByteArrayOutputStream()
         val b = ByteArray(8192)
-        while (true) { val n = z.read(b); if (n < 0) return s.toByteArray(); s.write(b, 0, n); if (s.size() > tope) throw IOException("El perfil está dañado.") }
+        while (true) { val n = z.read(b); if (n < 0) return s.toByteArray(); s.write(b, 0, n); if (s.size() > tope) throw Aviso("El perfil está dañado.") }
     }
 
     private companion object {
         const val PESADO = 30_000_000L
-        val AUDIO = Regex("audios/(-?\\d{1,18})\\.(wav|original)")
+        val AUDIO = Regex("audios/(-?\\d{1,18})\\.(wav|m4a|original)")
     }
 }

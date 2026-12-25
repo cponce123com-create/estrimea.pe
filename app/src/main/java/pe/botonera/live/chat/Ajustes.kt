@@ -52,7 +52,10 @@ class Ajustes(c: Context) {
     var soloConSigno: Boolean get() = p.getBoolean("signo", false); set(v) = pon("signo", v)
     var regalos: Boolean get() = p.getBoolean("regalos", true); set(v) = pon("regalos", v)
     var seguidores: Boolean get() = p.getBoolean("seguidores", true); set(v) = pon("seguidores", v)
-    var entradas: Boolean get() = p.getBoolean("entradas", false); set(v) = pon("entradas", v)
+    // La clave cambió de nombre en la 0.9 para que todos empiecen con el saludo apagado.
+    var entradas: Boolean get() = p.getBoolean("saluda_entrada", false); set(v) = pon("saluda_entrada", v)
+    /** Usar los audios de regalos que ya trae la app. */
+    var deFabrica: Boolean get() = p.getBoolean("de_fabrica", true); set(v) = pon("de_fabrica", v)
     var maximo: Int get() = p.getInt("maximo", 120); set(v) = pon("maximo", v)
     var cola: Int get() = p.getInt("cola", 5); set(v) = pon("cola", v)
     var groserias: String get() = txt("groserias", GROSERIAS); set(v) = pon("groserias", v)
@@ -104,7 +107,7 @@ class Ajustes(c: Context) {
 
     companion object {
         private val TIPOS = mapOf("usuario" to 's', "natural" to 'b', "naturales_apagadas" to 'g', "voz_persona" to 'b', "velocidad" to 'i',
-            "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "entradas" to 'b',
+            "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "saluda_entrada" to 'b', "de_fabrica" to 'b',
             "maximo" to 'i', "cola" to 'i', "groserias" to 's', "silenciados" to 'g', "informes" to 'b', "cada_min" to 'i', "logros" to 'b',
             "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b', "calla_llamadas" to 'b')
         private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23)

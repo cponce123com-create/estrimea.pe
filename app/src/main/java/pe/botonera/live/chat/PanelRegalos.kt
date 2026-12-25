@@ -13,7 +13,8 @@ import android.widget.ListView
 import android.widget.TextView
 
 /** La pestaña Regalos: la lista de TikTok y, al costado de cada uno, su audio. */
-class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit, private val edita: (Regalo) -> Unit) {
+class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit, private val edita: (Regalo) -> Unit,
+                   private val exporta: () -> Unit) {
 
     private val imagenes = Imagenes(a)
     private var visibles: List<Regalo> = emptyList()
@@ -127,6 +128,18 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
             }, 48, 48)
         }
         c.pon(a.interruptor("Sumar regalos seguidos", "Así, 100 Rosas seguidas cuentan como 100 monedas.", Motor.ajustes.sumaRachas) { Motor.ajustes.sumaRachas = it }, arriba = 4)
+        val propios = Motor.sonidos.propios().size
+        if (propios > 0 || Motor.sonidos.hayFabrica) {
+            val m = precios.pon(a.tarjeta(), arriba = 12)
+            m.pon(a.letra("Audios de la app y tuyos", 17f, Tema.TEXTO, true))
+            if (Motor.sonidos.hayFabrica) m.pon(a.interruptor("Usar los audios de Estrimea", "Los tuyos siempre tienen prioridad.", Motor.ajustes.deFabrica) {
+                Motor.ajustes.deFabrica = it; olvida(); lista.post { refresca() }
+            }, arriba = 4)
+            if (propios > 0) {
+                m.pon(a.letra(if (propios == 1) "Pusiste 1 audio." else "Pusiste $propios audios.", 14f, Tema.SUAVE), arriba = 6)
+                m.pon(a.boton("Exportar mis audios") { exporta() }, arriba = 10)
+            }
+        }
         precios.pon(View(a), 1, 12)
     }
 

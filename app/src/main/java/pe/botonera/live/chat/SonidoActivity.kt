@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /** Elige, recorta y prueba el audio de un regalo. */
 class SonidoActivity : Activity() {
@@ -29,6 +30,8 @@ class SonidoActivity : Activity() {
     private var audio: VozNatural.Audio? = null
     private var titulo = ""
     private var esNuevo = false
+    /** El que trae la app, tal como está, si es el que se está viendo. */
+    private var fabrica: Sonido? = null
     private var volumen = 100
     private var gracias = true
     private var nombre = ""
@@ -53,14 +56,21 @@ class SonidoActivity : Activity() {
         nombre = Motor.sonidos.nombre(id)
         cuerpo = columna(16)
         setContentView(ScrollView(this).apply { setBackgroundColor(Tema.FONDO); fitsSystemWindows = true; isFillViewport = true; addView(cuerpo) })
+        abreActual()
+        if (b == null && intent.getBooleanExtra("elige", false)) eligeArchivo()
+    }
+
+    /** Muestra el audio que suena ahora con este regalo. */
+    private fun abreActual() {
+        val id = regalo.id
         val s = Motor.sonidos.de(id)
+        fabrica = s?.takeIf { it.deFabrica }
         if (s != null) {
             titulo = s.titulo; volumen = s.volumen; gracias = s.gracias
             // Si no está el original, por ejemplo tras recuperar un perfil, se edita el corte ya hecho.
             val o = Motor.sonidos.original(id)
-            if (o.exists()) carga(o.path, s.desdeMs, s.hastaMs) else { volumen = 100; carga(Motor.sonidos.corte(id).path, 0, s.duraMs) }
-        } else arma()
-        if (b == null && intent.getBooleanExtra("elige", false)) eligeArchivo()
+            if (!s.deFabrica && o.exists()) carga(s.desdeMs, s.hastaMs) { Audios.abre(o.path) } else { volumen = 100; carga(0, s.duraMs) { Motor.sonidos.lee(s) } }
+        } else { audio = null; esNuevo = false; arma() }
     }
 
     override fun onStop() { calla(); super.onStop() }
@@ -92,6 +102,7 @@ class SonidoActivity : Activity() {
             c.pon(boton("Elegir audio", true) { eligeArchivo() }, arriba = 14)
         } else {
             c.pon(letra(titulo, 16f, Tema.TEXTO, true).apply { maxLines = 2 })
+            if (fabrica != null) c.pon(letra("Viene con Estrimea. Puedes recortarlo, cambiarlo o quitarlo.", 14f, Tema.SUAVE), arriba = 4)
             tiempos = c.pon(letra("", 14f, Tema.MENTA), arriba = 4)
             val o = OndaView(this)
             o.background = forma(Tema.FONDO, dp(14))
@@ -126,8 +137,10 @@ class SonidoActivity : Activity() {
         cuerpo.pon(boton("Guardar y probar como en el live") { guarda(true) }, arriba = 8)
         if (a != null) {
             cuerpo.pon(boton("Elegir otro audio") { eligeArchivo() }, arriba = 8)
-            cuerpo.pon(boton("Quitar el audio") { calla(); Motor.sonidos.quita(regalo.id); audio = null; esNuevo = false; arma() }, arriba = 8)
+            cuerpo.pon(boton("Quitar el audio") { calla(); Motor.sonidos.quita(regalo.id); audio = null; esNuevo = false; fabrica = null; arma() }, arriba = 8)
         }
+        if (fabrica == null && Motor.sonidos.tieneFabrica(regalo.id))
+            cuerpo.pon(boton("Volver al audio de Estrimea") { calla(); Motor.sonidos.restaura(regalo.id); error = ""; esNuevo = false; abreActual() }, arriba = 8)
     }
 
     private fun ajuste(t: String, mueve: (Int) -> Unit): View {
@@ -193,17 +206,17 @@ class SonidoActivity : Activity() {
             } catch (e: Throwable) { hilo.post { falla(e) }; return@execute }
             hilo.post {
                 if (isDestroyed) return@post
-                ocupado = ""; audio = r; titulo = nuevo; esNuevo = true
+                ocupado = ""; audio = r; titulo = nuevo; esNuevo = true; fabrica = null
                 arma(0, minOf(15_000, (r.muestras.size.toLong() * 1000 / r.hz).toInt()))
             }
         }
     }
 
-    private fun carga(ruta: String, desde: Int, hasta: Int) {
+    private fun carga(desde: Int, hasta: Int, abre: () -> VozNatural.Audio) {
         ocupado = "Abriendo el audio"
         arma()
         trabajo.execute {
-            val r = try { Audios.abre(ruta) } catch (e: Throwable) { hilo.post { falla(e) }; return@execute }
+            val r = try { abre() } catch (e: Throwable) { hilo.post { falla(e) }; return@execute }
             hilo.post { if (!isDestroyed) { ocupado = ""; audio = r; arma(desde, hasta) } }
         }
     }
@@ -229,6 +242,9 @@ class SonidoActivity : Activity() {
         val a = audio
         val o = onda
         if (a == null || o == null) { listo(prueba); return }
+        // Sin cambios, sigue siendo el de la app y se renueva cuando ella lo renueve.
+        val deLaApp = fabrica
+        if (deLaApp != null && volumen == 100 && gracias == deLaApp.gracias && o.desdeMs == 0 && abs(o.hastaMs - deLaApp.hastaMs) < 60) { listo(prueba); return }
         val s = Sonido(id, titulo, o.desdeMs, o.hastaMs, volumen, gracias)
         val nuevo = esNuevo
         ocupado = "Guardando"
@@ -242,7 +258,7 @@ class SonidoActivity : Activity() {
             } catch (_: Throwable) { false }
             hilo.post {
                 ocupado = ""
-                if (bien) { Motor.sonidos.guarda(s); esNuevo = false }
+                if (bien) { Motor.sonidos.guarda(s); esNuevo = false; fabrica = null }
                 if (!isDestroyed) {
                     error = if (bien) "" else "No se pudo guardar. Revisa si queda espacio en el celular."
                     if (bien && !prueba) listo(false) else { arma(s.desdeMs, s.hastaMs); if (bien) listo(true) }
