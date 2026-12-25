@@ -473,13 +473,17 @@ class MainActivity : Activity() {
         if (resultado != RESULT_OK) return
         val p = Motor.perfil()
         if (pedido == EXPORTA) {
-            aviso("Guardando tu perfil")
-            Puerta.aparte({ p.exporta(contentResolver.openOutputStream(u) ?: throw Aviso("No se pudo escribir ahí.")) }, "No se pudo guardar. Revisa si queda espacio.") { aviso(it ?: "Perfil guardado") }
+            aviso("Guardando tu perfil. Espera el aviso final.")
+            Puerta.aparte({ p.exporta(contentResolver.openOutputStream(u) ?: throw Aviso("No se pudo escribir ahí.")) }, "No se pudo guardar. Revisa si queda espacio.") { aviso(it ?: "Listo, perfil guardado") }
         } else if (pedido == EXPORTA_AUDIOS) {
-            aviso("Guardando tus audios")
+            regalos.exportando("Preparando tus audios. No cierres la app.", true)
             var n = 0
-            Puerta.aparte({ n = p.exportaAudios(contentResolver.openOutputStream(u) ?: throw Aviso("No se pudo escribir ahí.")) }, "No se pudo guardar. Revisa si queda espacio.") {
-                aviso(it ?: if (n == 1) "Se guardó 1 audio" else "Se guardaron $n audios")
+            Puerta.aparte({
+                n = p.entregaAudios({ contentResolver.openOutputStream(u) }, { contentResolver.openInputStream(u) }) { van, son ->
+                    runOnUiThread { regalos.exportando("Preparando $van de $son. No cierres la app.", true) }
+                }
+            }, "No se pudo guardar. Revisa si queda espacio.") {
+                regalos.exportando(it ?: if (n == 1) "Listo: se guardó 1 audio. Ya puedes enviar el archivo." else "Listo: se guardaron los $n audios. Ya puedes enviar el archivo.", false, it != null)
             }
         } else if (pedido == IMPORTA) {
             aviso("Abriendo el perfil")

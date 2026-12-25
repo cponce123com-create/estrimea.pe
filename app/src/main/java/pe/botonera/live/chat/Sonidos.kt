@@ -65,6 +65,7 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
     fun corte(id: Long) = File(carpeta, "$id.wav")
     fun original(id: Long) = File(carpeta, "$id.original")
     fun temporal(id: Long) = File(carpeta, "$id.nuevo")
+    fun paraExportar(): File = File.createTempFile("audios", ".deprisa", carpeta)
     fun comprimido(id: Long) = File(carpeta, "$id.m4a")
 
     /** El que puso la persona o, si no, el que trae la app. */
@@ -266,7 +267,9 @@ object Audios {
             var van = 0
             var entro = false
             var quieto = 0
+            val limite = System.nanoTime() + 60_000_000_000L
             while (true) {
+                if (System.nanoTime() > limite) throw IOException("El codificador no responde.")
                 if (!entro) {
                     val i = c.dequeueInputBuffer(10_000)
                     if (i >= 0) {

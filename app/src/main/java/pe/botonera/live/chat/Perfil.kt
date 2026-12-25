@@ -33,7 +33,7 @@ class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos, private
     }
 
     /** Solo los audios de los regalos, ya recortados y comprimidos, y cómo se dice cada uno. Nada de los demás ajustes. */
-    fun exportaAudios(s: OutputStream): Int {
+    fun exportaAudios(s: OutputStream, avance: (Int, Int) -> Unit = { _, _ -> }): Int {
         val ids = sonidos.propios().filter { sonidos.corte(it).exists() }
         ZipOutputStream(s.buffered()).use { z ->
             val t = StringBuilder("estrimea-perfil 1\n")
@@ -44,14 +44,32 @@ class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos, private
             z.putNextEntry(ZipEntry("perfil.txt"))
             z.write(t.toString().toByteArray(Charsets.UTF_8))
             z.closeEntry()
-            for (id in ids) {
+            for ((i, id) in ids.withIndex()) {
+                avance(i + 1, ids.size)
                 val f = sonidos.comprimido(id)
-                val bien = try { Audios.escribeM4a(f, Audios.leeWav(sonidos.corte(id))); true } catch (_: Exception) { false }
+                // Si no se puede comprimir, incluso por falta de memoria, va tal como está.
+                val bien = try { Audios.escribeM4a(f, Audios.leeWav(sonidos.corte(id))); true } catch (_: Throwable) { false }
                 if (bien) pon(z, "audios/$id.m4a", f) else pon(z, "audios/$id.wav", sonidos.corte(id))
                 f.delete()
             }
         }
         return ids.size
+    }
+
+    /**
+     * Prepara el archivo completo aparte y recién entonces lo copia a [abre], y comprueba que llegó entero con [relee].
+     * Así, mientras se comprimen los audios, no queda a la vista un archivo a medias.
+     */
+    fun entregaAudios(abre: () -> OutputStream?, relee: () -> InputStream?, avance: (Int, Int) -> Unit): Int {
+        val t = sonidos.paraExportar()
+        try {
+            val n = t.outputStream().use { exportaAudios(it, avance) }
+            (abre() ?: throw Aviso("No se pudo escribir ahí. Elige otra carpeta.")).use { s -> t.inputStream().use { it.copyTo(s) } }
+            var llego = 0L
+            relee()?.use { e -> val b = ByteArray(1 shl 16); while (true) { val k = e.read(b); if (k < 0) break; llego += k } }
+            if (llego != t.length()) throw Aviso("El archivo quedó incompleto. Expórtalo otra vez.")
+            return n
+        } finally { t.delete() }
     }
 
     private fun pon(z: ZipOutputStream, nombre: String, f: File) {

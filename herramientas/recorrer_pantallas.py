@@ -179,7 +179,7 @@ def servicio(): return "ServicioFlotante" in sh(f"dumpsys activity services {APP
 def ventanas(): return len(re.findall(r"Window #\d+ Window\{\S+ \S+ " + re.escape(APP) + r"\}", sh("dumpsys window windows")))
 def dedo(que, x, y): sh(f"input motionevent {que} {x} {y}"); time.sleep(0.15)
 def espera(que, cumple):
-    for _ in range(16):
+    for _ in range(40):
         if cumple(): print("BIEN", que); return
         time.sleep(0.5)
     foto("falla", True); sys.exit("FALLA " + que)
@@ -255,17 +255,28 @@ toca("Volver al audio de Estrimea", 4, baja=6); espera("vuelve el de la app", la
 toca("Final −1 s", 1, baja=4); toca("Guardar", 4, baja=6); cierres()
 espera("guarda el propio", lambda: "5655.wav" in sh(f"ls {D}/files/regalos"))
 if ".deprisa" in sh(f"ls {D}/files/regalos"): sys.exit("FALLA quedaron archivos temporales")
-sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+# Catorce audios más, de 15 segundos: con muchos, la exportación tarda y no debe quedar a medias.
+sh(f"am force-stop {APP}"); time.sleep(1)
+with tempfile.TemporaryDirectory() as d:
+    tono(d + "/b.wav", 15, 48000)
+    adb("push", d + "/b.wav", "/data/local/tmp/b.wav")
+mas = "".join(f"<string name=\\\"s_{i}\\\">0&#9;15000&#9;200&#9;1&#9;Audio {i}</string>" for i in range(1001, 1015))
+sh(f"for i in $(seq 1001 1014); do cp /data/local/tmp/b.wav {D}/files/regalos/$i.wav; done; sed -i \"s|</map>|{mas.replace('&', chr(92) + '&')}</map>|\" {D}/shared_prefs/sonidos_regalos.xml; "
+   f"chown -R $(stat -c %u:%g {D}) {D}/files {D}/shared_prefs; restorecon -R {D}")
+print(sh(f"grep -c s_1014 {D}/shared_prefs/sonidos_regalos.xml"))
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
 toca("Regalos", 4); foto("audios-tuyos", True)
 sh("rm -f /sdcard/Download/Audios*")
-toca("Exportar mis audios", 4, baja=2); toca("SAVE", 6); foto("audios-exportados", True); cierres()
+toca("Exportar mis audios", 4, baja=2); toca("SAVE", 1); foto("audios-avance", True)
+espera("avisa que terminó", lambda: busca("Listo: se guardaron los 16 audios")); foto("audios-exportados", True); cierres()
+if ".deprisa" in sh(f"ls {D}/files/regalos"): sys.exit("FALLA quedaron archivos temporales")
 with tempfile.TemporaryDirectory() as d:
     nombre = sh("ls /sdcard/Download | grep Audios").strip()
     adb("pull", f"/sdcard/Download/{nombre}", d + "/audios.zip")
     print(nombre, os.path.getsize(d + "/audios.zip"), "bytes")
     r = subprocess.run([sys.executable, "herramientas/poner_audios.py", d + "/audios.zip", d + "/regalos"], capture_output=True, text=True)
     print(r.stdout, r.stderr)
-    if "2 audios de fábrica" not in r.stdout: sys.exit("FALLA exportar los audios")
+    if "16 audios de fábrica" not in r.stdout: sys.exit("FALLA exportar los audios")
     print("BIEN exporta y entra como audio de fábrica")
 sh(f"am force-stop {APP}")
 

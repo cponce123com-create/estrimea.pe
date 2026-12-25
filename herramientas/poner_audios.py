@@ -30,6 +30,14 @@ def a_m4a(wav):
         return open(d + "/a.m4a", "rb").read()
 
 
+def titulo(t, id, regalo):
+    """Los videos bajados de TikTok se llaman como la cuenta y la fecha: se cambia por el nombre del regalo."""
+    t = limpio(t)
+    if not t or re.fullmatch(r".* \d{4}-\d\d-\d\d \d\d-\d\d-\d\d", t):
+        return "Audio de " + (regalo or {"-50": "50 a 99 monedas", "-100": "100 monedas para arriba"}.get(id, "regalo"))
+    return limpio(re.sub(r"\((MP3|M4A)[^)]*\)|\[MEGA\]", "", t))
+
+
 def limpio(t): return re.sub(r"\s+", " ", t).strip()
 
 
@@ -72,7 +80,7 @@ def main(origen, destino=DESTINO):
                 print("Sin su archivo, se deja fuera:", id, nombre)
                 continue
             open(archivo, "wb").write(datos)
-            c[4], c[5], c[6] = str(duracion(datos)), s[3], limpio(s[4]) or "Audio"
+            c[4], c[5], c[6] = str(duracion(datos)), s[3], titulo(s[4], id, nombre)
         elif "q_" + id in r:
             c[4], c[5], c[6] = "0", "1", ""
             if os.path.exists(archivo):

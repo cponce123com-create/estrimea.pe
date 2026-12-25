@@ -31,6 +31,21 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
     private val audio: TextView
     private val lista = ListView(a)
     private val precios = a.columna()
+    private var guardado: TextView? = null
+    private var exportar: TextView? = null
+
+    /** Cómo va la exportación. Vacío si no se ha pedido ninguna. */
+    private var como = ""
+    private var guardando = false
+    private var fallo = false
+
+    /** Muestra el avance de la exportación debajo del botón y deja el resultado a la vista. */
+    fun exportando(texto: String, sigue: Boolean, mal: Boolean = false) { como = texto; guardando = sigue; fallo = mal; pintaExportar() }
+
+    private fun pintaExportar() {
+        exportar?.apply { isEnabled = !guardando; alpha = if (guardando) 0.5f else 1f }
+        guardado?.apply { text = como; muestra(como.isNotEmpty()); setTextColor(if (fallo) Tema.ROJO else if (guardando) Tema.AMBAR else Tema.MENTA) }
+    }
 
     private class Fila(val imagen: ImageView, val nombre: TextView, val detalle: TextView, val boton: ImageView)
 
@@ -111,6 +126,7 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
     /** Arriba de la lista: un audio para todos los regalos de cierto precio. */
     private fun pintaPrecios() {
         precios.removeAllViews()
+        guardado = null; exportar = null
         if (texto.isNotEmpty()) return
         val c = precios.pon(a.tarjeta())
         c.pon(a.letra("Audio por precio", 17f, Tema.TEXTO, true))
@@ -137,7 +153,9 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
             }, arriba = 4)
             if (propios > 0) {
                 m.pon(a.letra(if (propios == 1) "Pusiste 1 audio." else "Pusiste $propios audios.", 14f, Tema.SUAVE), arriba = 6)
-                m.pon(a.boton("Exportar mis audios") { exporta() }, arriba = 10)
+                exportar = m.pon(a.boton("Exportar mis audios") { exporta() }, arriba = 10)
+                guardado = m.pon(a.letra("", 14f, Tema.MENTA), arriba = 10)
+                pintaExportar()
             }
         }
         precios.pon(View(a), 1, 12)
