@@ -27,7 +27,7 @@ class DatoBatalla(
     class Anfitrion(val id: Long, val usuario: String, val nombre: String)
     /** [paso]: 0 empieza, 1 avanza, 2 se cumplió o no, 3 premio. */
     class Reto(val paso: Int, val veces: Int, val duraS: Long, val resultado: Int)
-    /** [tipo]: 2 golpe crítico, 3 niebla, 5 tiempo extra. */
+    /** [tipo]: los números de [Potenciadores.TIPOS]. */
     class Tarjeta(val tipo: Int, val veces: Int, val duraS: Long, val quien: Long, val nombre: String)
 
     companion object {
@@ -163,10 +163,12 @@ class DatoBatalla(
             var id = 0L; var creado = 0L; var tipo = 0; var veces = 0; var dura = 0L; var quien = 0L; var nombre = ""
             while (p.sigue()) when (p.campo) {
                 1 -> creado = hora(p.mensaje()); 2 -> id = p.numero(); 3 -> tipo = p.numero().toInt()
-                5, 6, 8 -> { val c = p.campo; val u = p.mensaje()
+                5, 6, 8, 9, 10, 11, 13, 14, 15 -> { val c = p.campo; val u = p.mensaje()
                     while (u.sigue()) when (u.campo) {
                         1 -> { val i = u.mensaje(); while (i.sigue()) when (i.campo) {
-                            4 -> ficha(i.mensaje())?.let { nombre = it.nombre }
+                            1 -> if (c == 15) { val k = i.mensaje(); while (k.sigue()) if (k.campo == 4) ficha(k.mensaje())?.let { nombre = it.nombre } else k.salta() } else i.salta()
+                            3 -> if (c == 15) veces = i.numero().toInt() else i.salta()
+                            4 -> if (c == 15) i.salta() else ficha(i.mensaje())?.let { nombre = it.nombre }
                             5 -> if (c == 5) dura = i.numero() else i.salta()
                             8 -> if (c == 5) veces = i.numero().toInt() else i.salta()
                             9 -> if (c == 8) dura = i.numero() else i.salta()
@@ -175,7 +177,7 @@ class DatoBatalla(
                         else -> u.salta() } }
                 else -> p.salta()
             }
-            return if (tipo == 2 || tipo == 3 || tipo == 5) DatoBatalla(Clase.TARJETA, id, creado, tarjeta = Tarjeta(tipo, veces, dura, quien, nombre)) else null
+            return if (Potenciadores.tipo(tipo) != null) DatoBatalla(Clase.TARJETA, id, creado, tarjeta = Tarjeta(tipo, veces, dura, quien, nombre)) else null
         }
 
         private fun castigo(p: Proto): DatoBatalla {
@@ -198,6 +200,7 @@ class Narrador(
     /** Número de la cuenta que transmite, o 0 si no se sabe. */
     private val numero: () -> Long,
     private val decir: (nombre: String, usuario: String) -> String,
+    private val potenciadores: Potenciadores = Potenciadores({ "" }, {}),
     /** Batallas anteriores contra alguien: ganadas y perdidas. */
     private val antes: (usuario: String) -> Pair<Int, Int> = { 0 to 0 }
 ) {
@@ -406,13 +409,10 @@ class Narrador(
     private var multiploS = 0L
 
     private fun tarjeta(t: DatoBatalla.Tarjeta): List<Dicho> {
+        val p = Potenciadores.tipo(t.tipo) ?: return emptyList()
+        if (!potenciadores.seDice(p)) return emptyList()
         val nuestra = t.quien == 0L || t.quien == yo
-        val quien = if (t.nombre.isNotEmpty()) decir(t.nombre, "") else if (nuestra) "Alguien de los nuestros" else "Alguien del otro lado"
-        return listOf(Dicho(when (t.tipo) {
-            2 -> if (nuestra) "¡$quien activó el golpe crítico!" + (if (t.veces > 1) " Los puntos pueden valer por ${Numeros.solo(t.veces.toLong())}." else "") + " ¡Es el momento!" else "¡Cuidado! El otro lado activó un golpe crítico."
-            3 -> "¡Niebla en la batalla! $quien escondió el marcador."
-            else -> "¡Tiempo extra!" + if (t.duraS in 1..600) " Hay ${Numeros.cosa(t.duraS, "segundo", "segundos", false)} más." else ""
-        }))
+        return listOf(Dicho(fraseDe(p, potenciadores.nombre(p), nuestra, if (t.nombre.isNotEmpty() && nuestra) decir(t.nombre, "") else "", t.veces, t.duraS), p.sonido))
     }
 
     private fun termina(d: DatoBatalla?, ahora: Long, cortada: Boolean): Dicho {
@@ -441,6 +441,17 @@ class Narrador(
         const val RECTA = -202L
         const val VICTORIA = -203L
         const val DERROTA = -204L
+
+        /** Lo que se dice cuando alguien usa un potenciador. [quien] va vacío si no se sabe o si es del otro lado. */
+        fun fraseDe(p: Potenciadores.Tipo, nombre: String, nuestra: Boolean, quien: String, veces: Int, duraS: Long): String {
+            val usa = if (nuestra) "¡${quien.ifEmpty { "Alguien de los nuestros" }} usó $nombre!" else "¡Cuidado! El otro lado usó $nombre."
+            return usa + when (p.numero) {
+                2, 12 -> if (nuestra) (if (veces > 1) " Los puntos pueden valer por ${Numeros.solo(veces.toLong())}." else "") + " ¡Es el momento de los regalos!" else ""
+                3 -> " El marcador quedó escondido."
+                5 -> if (duraS in 1..600) " Hay ${Numeros.cosa(duraS, "segundo", "segundos", false)} más." else " Hay más tiempo."
+                else -> ""
+            }
+        }
     }
 }
 

@@ -15,7 +15,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
     private var historia: TextView? = null
     private val avances = HashMap<String, TextView>()
 
-    fun arma(c: LinearLayout) { avances.clear(); batalla(c); trivia(c); votacion(c); metas(c); sonidos(c) }
+    fun arma(c: LinearLayout) { avances.clear(); batalla(c); trivia(c); votacion(c); metas(c); potenciadores(c); sonidos(c) }
 
     private fun titulo(t: LinearLayout, texto: String) = t.pon(a.letra(texto, 17f, Tema.TEXTO, true))
     private fun nota(t: LinearLayout, texto: String, arriba: Int = 4) = t.pon(a.letra(texto, 14f, Tema.SUAVE), arriba = arriba)
@@ -53,6 +53,38 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         if (Motor.registro.hay) {
             nota(t, "¿El narrador se equivocó en algo? Exporta el registro y mándalo a quien hace la app. Lleva los nombres de quienes aportaron.", 12)
             t.pon(a.boton("Exportar registro de batallas") { exporta() }, arriba = 8)
+        }
+    }
+
+    private var verTodos = false
+
+    private fun potenciadores(c: LinearLayout) {
+        val t = c.pon(a.tarjeta(), arriba = 12)
+        titulo(t, "Potenciadores")
+        nota(t, "Cómo los nombra el narrador. Escríbelos con su artículo: «los guantes», «la neblina».")
+        fun pon(p: Potenciadores.Tipo) {
+            val e = Motor.potenciadores
+            val salio = e.visto(p).let { if (it > 0) "Salió el " + java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale("es", "PE")).format(java.util.Date(it)) else null }
+            if (p.conocido) t.pon(a.interruptor(p.hace, salio, e.seDice(p)) { e.cambia(p, seDice = it) }, arriba = 12)
+            else {
+                t.pon(a.letra(p.hace, 16f), arriba = 16)
+                t.pon(a.letra((if (salio != null) "$salio. " else "") + "Se anuncia cuando le pones nombre.", 14f, Tema.SUAVE), arriba = 2)
+            }
+            val f = t.pon(a.fila(), arriba = 4)
+            // Lo que se ve en gris es el nombre que se usa si no escribes otro.
+            val pista = if (e.propio(p).isEmpty()) e.nombre(p) else Potenciadores({ "" }, {}, { Motor.nombresDelPanel }).nombre(p)
+            f.pon(a.campoTexto(e.propio(p), pista) { e.cambia(p, nombre = it) }.apply {
+                contentDescription = "Nombre: ${p.hace}"
+                filters = arrayOf(android.text.InputFilter.LengthFilter(40))
+            }, 0, -2, 1f)
+            f.pon(a.icono(R.drawable.ic_leer, "Escuchar: ${p.hace}", Tema.MENTA) { Motor.pruebaPotenciador(p) }, 48, 48, izquierda = 4)
+        }
+        val otros = ArrayList<Potenciadores.Tipo>()
+        for (p in Potenciadores.TIPOS) if (p.conocido && p.numero != 12 || verTodos || Motor.potenciadores.visto(p) > 0 || Motor.potenciadores.propio(p).isNotEmpty()) pon(p) else otros.add(p)
+        if (otros.isNotEmpty()) {
+            nota(t, "TikTok tiene ${otros.size} más. Los que salgan en tus batallas aparecerán aquí con su fecha, para que les pongas nombre.", 14)
+            var b: android.view.View? = null
+            b = t.pon(a.boton("Ver todos") { verTodos = true; b?.quita(); for (p in otros) pon(p) }, arriba = 8)
         }
     }
 

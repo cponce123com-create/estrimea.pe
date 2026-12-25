@@ -29,6 +29,8 @@ class Puerta(c: Context, private val servidor: String = c.getString(R.string.ser
     /** Cuenta que hay que seguir, enlace del equipo y versión más nueva. Lo decide el administrador. */
     val seguir: String get() = p.getString("seguir", "") ?: ""
     val equipo: String get() = p.getString("equipo", "") ?: ""
+    /** Nombres de los potenciadores que puso el administrador. */
+    val potenciadores: String get() = p.getString("potenciadores", "") ?: ""
     val descarga: String get() = if (p.getInt("version", 0) > Informe.NUMERO) p.getString("descarga", "") ?: "" else ""
 
     // Estas tres funciones tocan la red: se llaman fuera del hilo principal.
@@ -63,7 +65,7 @@ class Puerta(c: Context, private val servidor: String = c.getString(R.string.ser
 
     private fun recuerda(r: Map<*, *>) {
         val e = p.edit()
-        for (k in listOf("seguir", "equipo", "descarga")) (r[k] as? String)?.let { e.putString(k, it) }
+        for (k in listOf("seguir", "equipo", "descarga", "potenciadores")) (r[k] as? String)?.let { e.putString(k, it) }
         (r["version"] as? String)?.toIntOrNull()?.let { e.putInt("version", it) }
         e.apply()
     }

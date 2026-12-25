@@ -72,6 +72,27 @@ class Ajustes(c: Context) {
     /** Cien Rosas seguidas cuentan como un regalo de cien monedas para los audios por precio. */
     var sumaRachas: Boolean get() = p.getBoolean("suma_rachas", false); set(v) = pon("suma_rachas", v)
 
+    /** Cuánto se nota el ánimo en la voz: 0 nada, 1 normal, 2 mucho. */
+    var expresion: Int get() = p.getInt("expresion", 1); set(v) = pon("expresion", v)
+    val gradoEmocion: Double get() = when (expresion) { 0 -> 0.0; 1 -> 1.0; else -> 1.6 }
+
+    // ---------- Voces por internet ----------
+    // Nada de esto va en el perfil que se exporta: la llave es de cada persona.
+    var vozNube: Boolean get() = p.getBoolean("nube", false); set(v) = pon("nube", v)
+    var nubeLlave: String get() = txt("nube_llave", ""); set(v) = pon("nube_llave", v)
+    var nubeRegion: String get() = txt("nube_region", "eastus"); set(v) = pon("nube_region", v)
+    var nubeVoces: String get() = txt("nube_voces", ""); set(v) = pon("nube_voces", v)
+    var nubeElegidas: Set<String> get() = grupo("nube_elegidas"); set(v) = pon("nube_elegidas", v)
+    var nubeInforme: String get() = txt("nube_informe", ""); set(v) = pon("nube_informe", v)
+    /** Letras enviadas este mes, contadas en el celular. */
+    val nubeLetras: Int get() = txt("nube_mes", "").split(':').let { if (it[0] == mes()) it.getOrNull(1)?.toIntOrNull() ?: 0 else 0 }
+    fun sumaNube(n: Int) = pon("nube_mes", "${mes()}:${nubeLetras + n}")
+    private fun mes(): String = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
+
+    /** Nombres de los potenciadores: los de esta persona, los del panel y cuándo salió cada uno. */
+    var potenciadores: String get() = txt("potenciadores", ""); set(v) = pon("potenciadores", v)
+    var potVistos: String get() = txt("pot_vistos", ""); set(v) = pon("pot_vistos", v)
+
     var filtroFuerte: Boolean get() = p.getBoolean("filtro_fuerte", true); set(v) = pon("filtro_fuerte", v)
 
     // ---------- Batallas ----------
@@ -139,8 +160,8 @@ class Ajustes(c: Context) {
             "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b', "calla_llamadas" to 'b',
             "filtro_fuerte" to 'b', "narra" to 'b', "recta_final" to 'b', "predice" to 'b', "castiga" to 'b', "castigos" to 's', "trivia_cada" to 'i', "preguntas" to 's',
             "solo_mias" to 'b', "vota_pregunta" to 's', "vota_opciones" to 's', "vota_seg" to 'i', "meta_seguidores" to 'i', "meta_taps" to 'i', "meta_compartidos" to 'i',
-            "meta_publico" to 'i', "meta_premio" to 's', "meta_sube" to 'b')
-        private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23, "trivia_cada" to 0..60, "vota_seg" to 15..300,
+            "meta_publico" to 'i', "meta_premio" to 's', "meta_sube" to 'b', "expresion" to 'i', "potenciadores" to 's')
+        private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23, "trivia_cada" to 0..60, "vota_seg" to 15..300, "expresion" to 0..2,
             "meta_seguidores" to 0..1_000_000, "meta_taps" to 0..100_000_000, "meta_compartidos" to 0..1_000_000, "meta_publico" to 0..1_000_000)
 
         const val GROSERIAS = "mierda, puta, puto, hijo de puta, concha tu madre, conchatumadre, ctm, csm, chucha, pinga, " +

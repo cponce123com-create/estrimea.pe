@@ -5,10 +5,12 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 ## Qué hace
 
 - Lee el chat de cualquier persona que esté en vivo, solo con su nombre de usuario y sin contraseña.
-- Usa 24 voces naturales que se generan en el celular, sin internet ni límite. Cada persona conserva la suya.
+- Usa 24 voces naturales que se generan en el celular, sin internet ni límite, con pronunciación latina. Cada persona conserva la suya.
+- Reconoce el ánimo de cada comentario y lo expresa: alegre, emocionada, triste, cariñosa, seria, molesta o con risa.
+- Si quieres, usa voces de Perú, México, Colombia y otros países por internet, con tu propia llave gratuita de Azure Speech.
 - En las respuestas con arroba dice quién le responde a quién.
 - Dice los regalos en español y permite ponerles un audio recortado en la app, uno por uno o por precio.
-- Narra las batallas: marcador, tiempo, quién más aporta, retos, tarjetas y resultado. El público puede predecir quién gana y votar un castigo.
+- Narra las batallas: marcador, tiempo, quién más aporta, retos, tarjetas y resultado. Los potenciadores llevan el nombre que tú elijas. El público puede predecir quién gana y votar un castigo.
 - Hace trivia y votaciones que se responden en el chat, y celebra metas de público, seguidores y taps.
 - Salta los comentarios con insultos, también si vienen con letras cambiadas o separadas.
 - Da informes cada cierto tiempo: público, seguidores, compartidos, taps, comentarios y regalos.
@@ -78,6 +80,9 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Batalla.kt`, `Registro.kt` | Narrador de batallas y registro de lo que envía TikTok durante cada una |
 | `Juegos.kt`, `PantallaJuegos.kt` | Trivia, votación y metas |
 | `Estadisticas.kt`, `Resumidor.kt` | Datos del live e informes |
+| `Emocion.kt` | Ánimo de cada comentario, pronunciación latina y números en palabras |
+| `VozNube.kt` | Voces latinas de Azure Speech |
+| `Potenciadores.kt` | Nombres de los potenciadores de las batallas |
 | `Lector.kt`, `VozNatural.kt`, `VozSistema.kt`, `Parlante.kt` | Cola de lectura, voces y reproducción |
 | `Perfil.kt` | Exportar y recuperar |
 | `Puerta.kt`, `PuertaActivity.kt` | Candado con PIN |
@@ -88,6 +93,14 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Informe.kt` | Informe de errores |
 
 `com/k2fsa/sherpa/onnx/Tts.kt` pertenece al motor de voz. No cambies su nombre ni sus campos: el motor los busca así.
+
+## Voces por internet
+
+Cada persona pone su propia llave de Azure Speech en la pestaña **Voces**. El plan Free F0 da 500 000 letras al mes y 20 frases por minuto. La llave se guarda solo en ese celular, no va en el perfil exportado y nunca debe subirse a este repositorio. Si Azure falla o se acaba el cupo, leen las voces del celular.
+
+## Nombres de los potenciadores
+
+Se cambian en la app (**Juegos > Potenciadores**) o, para todos, en el panel del servidor. El nombre que alguien pone en su celular vale más que el del panel.
 
 ## Conexión con TikTok
 

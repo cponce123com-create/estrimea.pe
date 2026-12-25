@@ -65,6 +65,7 @@ class MainActivity : Activity() {
         Motor.prepara(this)
         val antes = puerta.descarga
         if (b == null) Puerta.aparte({ if (puerta.saluda()) bloqueada = true }) {
+            Motor.nombresDelPanel = puerta.potenciadores
             if (!isDestroyed) if (bloqueada) { Motor.para(); startActivity(Intent(this, PuertaActivity::class.java)); finish() } else if (cual == 0 && puerta.descarga != antes) arma()
         }
         volumeControlStream = AudioManager.STREAM_MUSIC
@@ -330,9 +331,76 @@ class MainActivity : Activity() {
         t.pon(interruptor("Una voz distinta por persona", "Cada cuenta conserva la suya. Si lo apagas, se usa solo la primera voz encendida.", a.vozPorPersona) { a.vozPorPersona = it }, arriba = 8)
         t.pon(deslizador("Velocidad", 70, 160, a.velocidad, { "%.2f".format(it / 100f) + "×" }) { a.velocidad = it }, arriba = 14)
         t.pon(deslizador("Volumen de la voz", 10, 100, a.volumen, { "$it %" }) { a.volumen = it }, arriba = 14)
+        t.pon(letra("Emoción al hablar", 16f), arriba = 14)
+        t.pon(letra("Según el comentario, la voz suena alegre, emocionada, triste, cariñosa, molesta o con risa.", 14f, Tema.SUAVE), arriba = 2)
+        val grados = t.pon(fila(), arriba = 8)
+        val botones = ArrayList<TextView>()
+        fun marca() { for (b in botones) { val si = b.tag == a.expresion; b.isSelected = si; b.setTextColor(if (si) Tema.SOBRE_MENTA else Tema.TEXTO)
+            b.background = toque(forma(if (si) Tema.MENTA else Tema.PIEZA_ALTA, dp(14)), dp(14)) } }
+        for ((i, n) in listOf("Nada", "Normal", "Mucha").withIndex()) botones.add(grados.pon(letra(n, 15f, Tema.TEXTO, true).apply {
+            gravity = Gravity.CENTER; tag = i; setOnClickListener { a.expresion = i; marca() }
+        }, 0, 48, 1f, izquierda = if (i > 0) 6 else 0))
+        marca()
+        t.pon(letra("Escucha la diferencia", 14f, Tema.SUAVE), arriba = 12)
+        for (par in EJEMPLOS.chunked(3)) {
+            val f = t.pon(fila(), arriba = 6)
+            for ((i, x) in par.withIndex()) f.pon(letra(x.first.nombre, 14f, Tema.TEXTO, true).apply {
+                gravity = Gravity.CENTER; background = toque(forma(Tema.PIEZA_ALTA, dp(14)), dp(14)); setOnClickListener { l.pruebaEmocion(x.first, x.second) }
+            }, 0, 44, 1f, izquierda = if (i > 0) 6 else 0)
+        }
+        internet()
+        if (l.nube.usable) { porInternet(); return }
         if (a.vozNatural && l.natural.estado != VozNatural.Estado.FALLO) {
             if (l.usaNatural()) { naturales("Mujeres", VozNatural.MUJERES); naturales("Hombres", VozNatural.HOMBRES) }
         } else delCelular()
+    }
+
+    /** Voces latinas de Microsoft, con la llave de cada persona. */
+    private fun internet() {
+        val a = Motor.ajustes
+        val n = Motor.lector.nube
+        val t = cuerpo.pon(tarjeta(), arriba = 12)
+        if (!n.lista) t.pon(letra("Voces latinas por internet", 17f, Tema.TEXTO, true))
+        else t.pon(interruptor("Voces latinas por internet", "Si fallan, leen las de tu celular.", a.vozNube) { a.vozNube = it; arma() })
+        if (n.lista) {
+            t.pon(letra("Este mes llevas ${Numeros.cifra(a.nubeLetras.toLong())} letras. El plan gratis de Microsoft da 500\u00a0000.", 14f, Tema.SUAVE), arriba = 6)
+            if (n.motivo.isNotEmpty()) t.pon(letra(n.motivo, 14f, Tema.AMBAR), arriba = 6)
+            t.pon(boton("Quitar mi llave") { n.olvida(); arma() }, arriba = 10)
+            return
+        }
+        t.pon(letra("Son las más naturales: voces de Perú, México, Colombia y casi toda Latinoamérica, algunas con emociones propias. Usan una llave gratuita de Microsoft Azure, que es personal: no se la des a nadie.", 14f, Tema.SUAVE), arriba = 4)
+        val todo = columna().apply { muestra(false) }
+        var abrir: View? = null
+        abrir = t.pon(boton("Configurar") { todo.muestra(true); abrir?.quita() }, arriba = 10)
+        t.pon(todo)
+        val pasos = letra("1. Entra a portal.azure.com y crea una cuenta. Te pedirá una tarjeta para verificar que eres tú.\n2. Toca «Crear un recurso», busca «Speech» (Voz) y elige el de Microsoft.\n3. En «Plan de tarifa» elige Free F0, el gratuito. En región, East US.\n" +
+            "4. Al terminar, abre el recurso y entra a «Claves y punto de conexión».\n5. Copia la CLAVE 1 y la región, y pégalas aquí.", 14f)
+        todo.pon(pasos, arriba = 14)
+        todo.pon(boton("Abrir Azure") { abreEnlace("https://portal.azure.com") }, arriba = 8)
+        val llave = campoTexto("", "Clave 1") {}.apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; contentDescription = "Llave de Azure" }
+        val region = campoTexto(a.nubeRegion, "Región, por ejemplo eastus") {}
+        todo.pon(llave, arriba = 12)
+        todo.pon(region, arriba = 8)
+        val dice = todo.pon(letra("", 14f, Tema.AMBAR).apply { muestra(false) }, arriba = 8)
+        todo.pon(boton("Comprobar y guardar", true) {
+            escondeTeclado()
+            dice.text = "Comprobando"; dice.muestra(true)
+            n.comprueba(llave.text.toString(), region.text.toString()) { e ->
+                if (!isDestroyed) if (e == null) { aviso("Listo: ${n.voces.size} voces latinas"); if (cual == 1) arma() } else dice.text = e
+            }
+        }, arriba = 10)
+    }
+
+    private fun porInternet() {
+        val n = Motor.lector.nube
+        for ((pais, nombre) in VozNube.PAISES) {
+            val v = n.voces.filter { it.pais == pais }
+            if (v.isEmpty()) continue
+            cuerpo.pon(letra(nombre, 17f, Tema.TEXTO, true), arriba = 20)
+            val t = cuerpo.pon(tarjeta(), arriba = 8)
+            for (x in v) filaVoz(t, x.nombre + (if (x.alta) " HD" else ""), n.encendida(x), { Motor.lector.pruebaNube(x) }) { si -> n.enciende(x, si) }
+        }
+        cuerpo.pon(letra("Las HD eligen la emoción por su cuenta y tardan un poco más.", 13f, Tema.SUAVE), arriba = 10)
     }
 
     private fun naturales(titulo: String, cuales: List<Int>) {
@@ -463,7 +531,7 @@ class MainActivity : Activity() {
                 .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")), IMPORTA)
         }, arriba = 8)
         if (puerta.equipo.isNotEmpty()) cuerpo.pon(boton("Unirme al equipo en TikTok") { abreEnlace(puerta.equipo) }, arriba = 12)
-        cuerpo.pon(letra("Versión ${Informe.VERSION}. Voces: Supertonic 3, de Supertone Inc., con licencia OpenRAIL-M, que prohíbe usarlas para engañar o dañar a otros.", 13f, Tema.SUAVE), arriba = 16)
+        cuerpo.pon(letra("Versión ${Informe.VERSION}. Voces del celular: Supertonic 3, de Supertone Inc., con licencia OpenRAIL-M, que prohíbe usarlas para engañar o dañar a otros. Voces por internet: Azure Speech, de Microsoft.", 13f, Tema.SUAVE), arriba = 16)
         cuerpo.pon(letra("Ver la licencia de las voces", 13f, Tema.MENTA).apply {
             minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { abreEnlace("https://huggingface.co/Supertone/supertonic-3") } })
     }
@@ -567,6 +635,11 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private val EJEMPLOS = listOf(
+            Emocion.NEUTRA to "Hoy vamos a conversar un rato con ustedes", Emocion.ALEGRE to "Qué bonito está tu live, muchas felicidades", Emocion.EUFORICA to "Vamos, ganamos la batalla, son los mejores",
+            Emocion.TRISTE to "Hoy fue un día difícil, la extraño mucho", Emocion.TIERNA to "Te quiero mucho, un abrazo para tu mamá", Emocion.RISA to "Jajaja, no puedo más, qué risa contigo",
+            Emocion.SERIA to "Llevas una hora de transmisión y treinta personas viendo", Emocion.MOLESTA to "Ya basta, eso no me gustó nada")
+
         private const val AVISOS = "android.permission.POST_NOTIFICATIONS"
         private const val EXPORTA = 21
         private const val IMPORTA = 22

@@ -35,7 +35,10 @@ test("recorrido completo", async (t) => {
   const c = { cookie: g.split(";")[0] };
   assert.equal((await pon("/admin/datos/ajustes", { seguir: "@carlos", equipo: "javascript:alert(1)", descarga: "", version: "5" }, c)).status, 400);
   assert.equal((await pon("/admin/datos/ajustes", { seguir: "https://www.tiktok.com/@carlos.ponce?x=1", equipo: "https://vm.tiktok.com/abc", descarga: "", version: "6" }, c)).status, 200);
-  assert.deepEqual(await (await fetch(U + "/api/config")).json(), { seguir: "carlos.ponce", equipo: "https://vm.tiktok.com/abc", version: "6", descarga: "" });
+  assert.deepEqual(await (await fetch(U + "/api/config")).json(), { seguir: "carlos.ponce", equipo: "https://vm.tiktok.com/abc", version: "6", descarga: "", potenciadores: "" });
+  assert.equal((await pon("/admin/datos/potenciadores", { 2: "los guantes" })).status, 401);
+  assert.equal((await pon("/admin/datos/potenciadores", { 2: " los guantazos\t9 ", 3: "", 99: "x", 6: "el martillo\n5\tmalo" }, c)).status, 200);
+  assert.equal((await (await fetch(U + "/api/config")).json()).potenciadores, "2\tlos guantazos 9\n6\tel martillo 5 malo");
 
   const datos = async () => (await fetch(U + "/admin/datos", { headers: c })).json();
   const d = await datos();

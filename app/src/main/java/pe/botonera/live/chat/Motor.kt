@@ -25,6 +25,9 @@ object Motor {
     lateinit var juegos: Juegos; private set
     lateinit var historial: Historial; private set
     lateinit var registro: Registro; private set
+    val potenciadores = Potenciadores({ ajustes.potenciadores }, { ajustes.potenciadores = it }, { nombresDelPanel }, { ajustes.potVistos }, { ajustes.potVistos = it })
+    /** Los nombres que puso quien administra la app. */
+    var nombresDelPanel = ""
     var narrador = nuevoNarrador(); private set
     val metas = Metas()
     private var banco: List<Pregunta> = emptyList()
@@ -79,6 +82,7 @@ object Motor {
         historial = Historial({ ajustes.batallas }) { ajustes.batallas = it }
         registro = Registro(c.applicationContext.filesDir)
         banco = try { c.applicationContext.assets.open("trivia.txt").use { Pregunta.lista(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: java.io.IOException) { emptyList() }
+        nombresDelPanel = Puerta(c.applicationContext).potenciadores
         juegos = Juegos({ n, u -> llama(n, u) }, { dice(it, "juego${frases++}") }, { sacaPregunta() })
     }
 
@@ -163,11 +167,11 @@ object Motor {
 
     private fun llama(nombre: String, usuario: String) = Filtro.nombreHablado(nombre, usuario, ajustes.reglas().groserias)
 
-    private fun nuevoNarrador(): Narrador = Narrador({ cuenta }, { fuente?.numero ?: 0 }, { n, u -> llama(n, u) }) { historial.contra(it) }
+    private fun nuevoNarrador(): Narrador = Narrador({ cuenta }, { fuente?.numero ?: 0 }, { n, u -> llama(n, u) }, potenciadores) { historial.contra(it) }
 
     private fun dice(d: Dicho, clave: String) {
         val s = if (d.sonido != 0L) sonidos.de(d.sonido) else null
-        lector.urgente(if (s == null || s.gracias) d.texto else "", clave, s?.let { audio(it) })
+        lector.urgente(if (s == null || s.gracias) d.texto else "", clave, s?.let { audio(it) }, Emocion.de(d))
     }
 
     private fun narra(d: Dicho) {
@@ -273,6 +277,13 @@ object Motor {
     fun perfil(): Perfil = perfil ?: Perfil(ajustes, sonidos) { catalogo.busca(it) }.also { perfil = it }
 
     /** Después de recuperar un perfil, para usar las voces y los audios nuevos. */
+    /** Escucha cómo se anunciará un potenciador. */
+    fun pruebaPotenciador(t: Potenciadores.Tipo) {
+        val s = if (t.sonido != 0L) sonidos.de(t.sonido) else null
+        val d = Dicho(Narrador.fraseDe(t, potenciadores.nombre(t), true, "María", 5, 10), t.sonido)
+        lector.pruebaRegalo(if (s == null || s.gracias) d.texto else "", s?.let { audio(it) })
+    }
+
     fun cambioTodo() { version++; lector.enciende(); avisa() }
 
     /** Cuánta gente está viendo el live ahora, o -1 si no se sabe. */
@@ -298,6 +309,7 @@ object Motor {
 
     private fun recibe(llegado: Evento) {
         if (llegado.tipo == Tipo.BATALLA) {
+            llegado.batalla?.tarjeta?.let { potenciadores.anota(it.tipo, System.currentTimeMillis()) }
             for (d in narrador.llega(llegado.batalla ?: return, System.currentTimeMillis())) narra(d)
             avisa()
             return

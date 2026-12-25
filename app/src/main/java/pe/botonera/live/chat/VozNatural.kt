@@ -88,32 +88,35 @@ class VozNatural(private val contexto: Context, private val ajustes: Ajustes, pr
     }
 
     /** Genera el audio en segundo plano y lo entrega en el hilo principal. Entrega null si falla. */
-    fun prepara(texto: String, voz: Int, velocidad: Float, listo: (Audio?) -> Unit) {
+    fun prepara(texto: String, voz: Int, velocidad: Float, emocion: Emocion, grado: Double, listo: (Audio?) -> Unit) {
         fabrica.execute {
-            val a = try { genera(texto, voz, velocidad) } catch (_: Throwable) { null }
+            val a = try { genera(texto, voz, velocidad, emocion, grado) } catch (_: Throwable) { null }
             hilo.post { listo(a) }
         }
     }
 
-    private fun genera(texto: String, voz: Int, velocidad: Float): Audio? {
+    private fun genera(texto: String, voz: Int, velocidad: Float, e: Emocion = Emocion.NEUTRA, grado: Double = 0.0): Audio? {
         val m = motor ?: return null
-        val t = texto.trim()
+        val t = Habla.latina(if (grado > 0) Habla.conAnimo(texto.trim(), e) else texto.trim())
         val frase = if (t.isNotEmpty() && t.last().isLetterOrDigit()) "$t." else t
+        // El tono se cambia después, estirando el audio, y eso también cambia la duración: aquí se compensa.
+        val tono = Math.pow(2.0, e.tono * grado / 12)
+        val ritmo = velocidad * (1 + (e.ritmo - 1) * grado) * (if (grado > 0 && e == Emocion.EUFORICA) 1.12 else 1.0) / tono
         val antes = System.nanoTime()
-        val r = m.generateWithConfig(frase, GenerationConfig(silenceScale = 0.2f, speed = velocidad.coerceIn(0.7f, 1.6f),
+        val r = m.generateWithConfig(frase, GenerationConfig(silenceScale = 0.2f, speed = ritmo.toFloat().coerceIn(0.6f, 1.8f),
             sid = voz, numSteps = pasos, extra = mapOf("lang" to "es")))
         if (r.samples.isEmpty() || r.sampleRate <= 0) return null
         // Cuánto tarda por cada segundo de voz: si al celular le sobra fuerza, se usa en más calidad.
         val costo = (System.nanoTime() - antes) / 1e9 / (r.samples.size.toDouble() / r.sampleRate)
         if (costo < 0.35 && pasos < PASOS_MAXIMO) pasos++ else if (costo > 0.6 && pasos > PASOS_MINIMO) pasos--
-        return Audio(iguala(r.samples), r.sampleRate)
+        return Audio(iguala(Habla.tono(r.samples, tono), 1 + (e.fuerza - 1) * grado), r.sampleRate)
     }
 
     companion object {
         const val MODELO = "supertonic3_1"
         private const val HILOS = 2
         private const val PASOS_MINIMO = 5
-        private const val PASOS_MAXIMO = 8
+        private const val PASOS_MAXIMO = 10
         private val ARCHIVOS = listOf("duration_predictor.onnx", "text_encoder.onnx", "vector_estimator.onnx", "vocoder.onnx",
             "tts.json", "unicode_indexer.bin", "voces.bin")
 
@@ -126,11 +129,11 @@ class VozNatural(private val contexto: Context, private val ajustes: Ajustes, pr
         val HOMBRES = (5..9) + (17..23)
 
         /** Deja todas las voces a un volumen parecido y bien audible, sin que lleguen a saturar. */
-        fun iguala(x: FloatArray): ShortArray {
+        fun iguala(x: FloatArray, fuerza: Double = 1.0): ShortArray {
             var suma = 0.0; var n = 0
             for (v in x) if (abs(v) > 0.01f) { suma += v * v; n++ }
             val nivel = if (n > 0) sqrt(suma / n) else 0.0
-            val sube = if (nivel > 0.001) (0.16 / nivel).coerceIn(0.5, 5.0).toFloat() else 1f
+            val sube = if (nivel > 0.001) ((0.16 / nivel).coerceIn(0.5, 5.0) * fuerza).toFloat() else 1f
             return ShortArray(x.size) { i ->
                 val v = x[i] * sube
                 val a = abs(v)

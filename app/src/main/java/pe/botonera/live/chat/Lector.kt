@@ -9,7 +9,8 @@ import android.speech.tts.Voice
 class Lector(contexto: Context, private val ajustes: Ajustes, private val alCambiar: () -> Unit) {
 
     private class Turno(val texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
-                        val antes: Parlante.Parte? = null, val informe: Boolean = false, val evento: Evento? = null, val clave: String = "")
+                        val antes: Parlante.Parte? = null, val informe: Boolean = false, val evento: Evento? = null, val clave: String = "",
+                        val emocion: Emocion = Emocion.NEUTRA, val nube: VozNube.Voz? = null)
     private class Listo(val partes: List<Parlante.Parte>, val evento: Evento?)
 
     private val hilo = Handler(Looper.getMainLooper())
@@ -18,6 +19,8 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     private val reparto = Reparto()
 
     val natural: VozNatural = VozNatural(contexto, ajustes) { cambioNatural() }
+    val nube: VozNube = VozNube(contexto, ajustes) { hilo.post { alCambiar(); sigue() } }
+    private val repartoNube = Reparto()
     val sistema: VozSistema = VozSistema(contexto, ajustes) { acaboSistema() }
 
     /** Cambia cada vez que se vacía la cola, para descartar lo que se estaba generando. */
@@ -64,17 +67,18 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     /** La propia app hablándole a quien transmite, siempre con la misma voz. */
     fun informa(texto: String) {
         if (callado || cola.any { it.informe }) return
-        encola(Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), informe = true))
+        encola(Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), informe = true, emocion = Emocion.SERIA, nube = nube.deLaApp()))
     }
 
     /**
      * Algo que solo sirve si se dice ya, como el marcador de una batalla. Pasa delante de todo y reemplaza
      * a otro aviso con la misma [clave] que todavía no sonó, porque ese ya quedó viejo.
      */
-    fun urgente(texto: String, clave: String, audio: Parlante.Parte? = null) {
+    fun urgente(texto: String, clave: String, audio: Parlante.Parte? = null, emocion: Emocion = Emocion.NEUTRA) {
         if (callado) return
         if (audio == null) cola.removeAll { it.clave == clave && it.antes == null }
-        val t = Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = audio, clave = clave)
+        val t = Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = audio, clave = clave,
+            emocion = emocion, nube = nube.deLaApp())
         cola.add(cola.indexOfLast { it.clave.isNotEmpty() } + 1, t)
         sigue()
     }
@@ -86,13 +90,13 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     fun di(texto: String, usuario: String, importante: Boolean, evento: Evento? = null) {
         if (callado) return
-        encola(Turno(texto, usuario, importante, evento = evento))
+        encola(Turno(texto, usuario, importante, evento = evento, emocion = evento?.let { Emocion.de(it) } ?: Emocion.NEUTRA))
     }
 
     /** Un regalo: primero su audio, si tiene, y después el agradecimiento, si no está vacío. */
     fun regalo(texto: String, usuario: String, audio: Parlante.Parte?, evento: Evento? = null) {
         if (callado || (texto.isEmpty() && audio == null)) return
-        encola(Turno(texto, usuario, true, antes = audio, evento = evento))
+        encola(Turno(texto, usuario, true, antes = audio, evento = evento, emocion = evento?.let { Emocion.de(it) } ?: Emocion.ALEGRE))
     }
 
     private fun encola(t: Turno) {
@@ -106,6 +110,9 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         sigue()
     }
 
+    /** Para oír cómo cambia una voz con cada ánimo. Usa la de la app, o la primera encendida. */
+    fun pruebaEmocion(e: Emocion, texto: String) = prueba(Turno(texto, "", true, natural = naturalesEnUso().let { if (ajustes.vozInforme in it) ajustes.vozInforme else it[0] }, emocion = e, nube = if (nube.usable) nube.deLaApp() else null))
+    fun pruebaNube(v: VozNube.Voz) = prueba(Turno("Hola, soy ${v.nombre}, y así voy a leer tu chat", "", true, emocion = Emocion.ALEGRE, nube = v))
     fun pruebaNatural(voz: Int) = prueba(Turno("Hola, soy ${VozNatural.NOMBRES[voz]}, y así voy a leer tu chat", "", true, natural = voz))
     fun pruebaSistema(voz: Voice?) = prueba(Turno("Hola, así voy a leer los comentarios", "", true, sistema = voz))
 
@@ -115,7 +122,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     fun salta() { if (sonando) parlante.corta(); sistema.salta() }
 
-    fun limpia() { corta(); reparto.olvida() }
+    fun limpia() { corta(); reparto.olvida(); repartoNube.olvida() }
 
     private fun corta() {
         ronda++
@@ -130,31 +137,48 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     private fun sigue() {
         if (callado && !probando) return
-        if (!esperaNatural()) {
+        // Una voz del celular elegida a mano para probarla no pasa por internet.
+        val porNube = nube.usable && cola.firstOrNull().let { it == null || it.nube != null || (it.natural == null && it.sistema == null) }
+        if (!esperaNatural() && !porNube) {
             if (sonando || sistema.ocupado || sistema.estado != VozSistema.Estado.LISTO) return
             val t = cola.removeFirstOrNull() ?: run { probando = false; return }
             val mia = ronda
             leyendo = t.evento
             alCambiar()
-            if (t.antes == null) { sistema.di(t.texto, t.usuario, t.sistema); return }
+            if (t.antes == null) { sistema.di(t.texto, t.usuario, t.sistema, t.emocion, ajustes.gradoEmocion); return }
             sonando = true
             parlante.suena(listOf(t.antes)) {
                 sonando = false
-                if (mia == ronda && t.texto.isNotEmpty()) sistema.di(t.texto, t.usuario, t.sistema) else { if (mia == ronda) leyendo = null; sigue(); alCambiar() }
+                if (mia == ronda && t.texto.isNotEmpty()) sistema.di(t.texto, t.usuario, t.sistema, t.emocion, ajustes.gradoEmocion) else { if (mia == ronda) leyendo = null; sigue(); alCambiar() }
             }
             return
         }
-        if (!usaNatural()) return
+        if (!usaNatural() && !porNube) { if (listo != null) suena(); return }
         suena()
         // Mientras suena uno, se va generando el siguiente.
         if (fabricando || listo != null) return
         val t = cola.removeFirstOrNull() ?: run { if (!sonando) probando = false; return }
         if (t.texto.isEmpty()) { listo = Listo(listOfNotNull(t.antes), t.evento); sigue(); return }
+        if (porNube) {
+            val usa = nube.enUso()
+            val v = t.nube ?: usa[if (ajustes.vozPorPersona) repartoNube.voz(t.usuario, usa.indices.toList()) else 0]
+            val mia = ronda
+            fabricando = true
+            nube.prepara(t.texto, v, t.emocion, ajustes.gradoEmocion, ajustes.velocidad / 100f) { a ->
+                if (mia == ronda) {
+                    fabricando = false
+                    // Si internet falló, el mismo mensaje se lee con las voces del celular.
+                    if (a == null) cola.addFirst(t) else listo = Listo(listOfNotNull(t.antes, Parlante.Parte(ajustes.volumen / 100f) { a }), t.evento)
+                    sigue()
+                }
+            }
+            return
+        }
         val usa = naturalesEnUso()
         val voz = t.natural ?: if (ajustes.vozPorPersona) reparto.voz(t.usuario, usa) else usa[0]
         val mia = ronda
         fabricando = true
-        natural.prepara(t.texto, voz, ajustes.velocidad / 100f) { a ->
+        natural.prepara(t.texto, voz, ajustes.velocidad / 100f, t.emocion, ajustes.gradoEmocion) { a ->
             if (mia == ronda) {
                 fabricando = false
                 val dicho = a?.let { x -> Parlante.Parte(ajustes.volumen / 100f) { x } }

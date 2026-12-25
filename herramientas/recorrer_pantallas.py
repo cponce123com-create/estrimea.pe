@@ -116,12 +116,14 @@ foto("live"); cierres()
 
 toca("Voces"); foto("voces")
 for _ in range(24):
-    if busca("Mujeres") or busca("Voces de tu celular") or busca("Volver a intentar"):
+    if not busca("Preparándolas"):
         break
     time.sleep(5)
-foto("voces-listas")
-if busca("Escuchar Camila"):
-    toca("Escuchar Camila", 12); foto("voz-suena")
+foto("voces-listas", True)
+for x in ("Triste", "Emocionada", "Con risa"): toca(x, 5, baja=2)
+foto("emociones", True); toca("Configurar", 1, baja=3); foto("nube-pasos", True); sh("input swipe 540 1700 540 700 300"); time.sleep(1); foto("nube-llave", True)
+toca("Escuchar Camila", 8, baja=4); foto("voz-suena")
+sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); time.sleep(1)
 
 toca("Regalos", 15); foto("regalos")
 toca("Poner audio: De 50 a 99 monedas", 4); foto("elegir-archivo")
@@ -252,12 +254,37 @@ def orden(t):
     sys.exit("FALLA el live simulado no respondió")
 
 
+DICHO = "/tmp/dicho"
+def sin_teclado():
+    """«Atrás» cierra el teclado, pero si no está abierto cierra la app."""
+    time.sleep(1)
+    if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
+def dijo(t): return os.path.exists(DICHO) and t in open(DICHO).read()
+
+
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+# Voces por internet, con un Azure de mentira: primero una llave mala y después la buena.
+toca("Voces", 2); toca("Configurar", 1, baja=4); toca("Llave de Azure", 1, baja=3); sh("input text " + "z" * 32); sin_teclado(); time.sleep(1)
+toca("Comprobar y guardar", 2, baja=3); espera("rechaza una llave mala", lambda: busca("Azure no reconoce")); foto("nube-mala", True)
+toca("Llave de Azure", 1); sh("input keyevent 123"); [sh("input keyevent " + " ".join(["67"] * 16)) for _ in range(3)]; sh("input text " + "k" * 32); sin_teclado(); time.sleep(1)
+toca("Comprobar y guardar", 4, baja=3); sh("input swipe 540 1700 540 900 400"); time.sleep(1); espera("acepta la llave buena", lambda: busca("Este mes llevas") or busca("Perú")); foto("nube-lista", True)
+toca("Escuchar Dalia", 4, baja=5); foto("nube-voces", True); espera("Dalia suena por internet", lambda: dijo("soy Dalia")); cierres()
+if "k" * 32 in sh(f"cat {D}/files/*.txt"): sys.exit("FALLA la llave quedó en un archivo")
+sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); time.sleep(1)
 toca("Live", 1); toca("Leer este chat", 12, baja=2)
+espera("lee el chat por internet", lambda: dijo("Comentario número") or dijo("saludos desde La Merced"))
+espera("pone la emoción", lambda: dijo('style="cheerful"') or dijo('style="excited"') or dijo('pitch="+'))
 sh("input swipe 540 600 540 2000 200"); toca("Juegos", 2); foto("juegos", True)
 orden("abre"); espera("empieza la batalla", lambda: busca("Empate 0 a 0")); time.sleep(2)
 orden("chat|leysi|1"); orden("chat|pedro.a|2"); orden("marca|1500|400")
 espera("marcador en la app", lambda: busca("Ganando 1")); foto("juegos-batalla", True)
+orden("usa|2|5|111|Rosa"); espera("dice los guantes", lambda: dijo("usó los guantes"))
+orden("usa|6|9|222|Zed"); time.sleep(3); toca("Juegos", 1)
+toca("Nombre: Multiplica los puntos de los regalos", 1, baja=9); sh("input text los%sguantazos"); sin_teclado(); time.sleep(1); foto("potenciadores-nombre", True)
+orden("usa|2|5|222|Zed"); espera("dice el nombre nuevo", lambda: dijo("El otro lado usó los guantazos"))
+open("/tmp/sin-cupo", "w").close(); orden("chat|leysi|Se acabó el cupo"); time.sleep(6); cierres(); toca("Voces", 2); foto("nube-sin-cupo", True); toca("Juegos", 1); os.remove("/tmp/sin-cupo")
+for _ in range(5): sh("input swipe 540 500 540 2000 150")
+time.sleep(1)
 sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3)  # la burbuja quedó a la izquierda
 foto("panel-batalla", True)
 sh(f"input tap 540 {Y}"); time.sleep(2); foto("panel-jugar", True)

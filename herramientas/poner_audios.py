@@ -37,7 +37,8 @@ def titulo(t, id, regalo):
     t = limpio(t)
     if not t or re.fullmatch(r".* \d{4}-\d\d-\d\d \d\d-\d\d-\d\d", t):
         return "Audio de " + (regalo or {"-50": "50 a 99 monedas", "-100": "100 monedas para arriba", "-201": "inicio de batalla", "-202": "los últimos 30 segundos",
-                                          "-203": "victoria", "-204": "derrota", "-205": "meta cumplida", "-206": "respuesta correcta"}.get(id, "regalo"))
+                                          "-203": "victoria", "-204": "derrota", "-205": "meta cumplida", "-206": "respuesta correcta",
+                                          "-207": "guantes", "-208": "neblina", "-209": "tiempo extra"}.get(id, "regalo"))
     return limpio(re.sub(r"\((MP3|M4A)[^)]*\)|\[MEGA\]", "", t))
 
 

@@ -40,13 +40,13 @@ const texto = (v, max) => (typeof v === "string" ? v : "").replace(/[\u0000-\u00
 
 async function ajustes() {
   const { rows } = await bd.query("SELECT clave, valor FROM ajustes");
-  return { seguir: "", equipo: "", version: "0", descarga: "", vuelta: "0", ...Object.fromEntries(rows.map((r) => [r.clave, r.valor])) };
+  return { seguir: "", equipo: "", version: "0", descarga: "", vuelta: "0", potenciadores: "", ...Object.fromEntries(rows.map((r) => [r.clave, r.valor])) };
 }
 const guarda = (clave, valor) =>
   bd.query("INSERT INTO ajustes VALUES ($1, $2) ON CONFLICT (clave) DO UPDATE SET valor = $2", [clave, String(valor)]);
 
 /** Lo que la app necesita saber. Nunca incluye el PIN. */
-const publico = ({ seguir, equipo, version, descarga }) => ({ seguir, equipo, version, descarga });
+const publico = ({ seguir, equipo, version, descarga, potenciadores }) => ({ seguir, equipo, version, descarga, potenciadores });
 
 /** Cuenta fallos por dirección y en total, para que nadie pueda probar PIN tras PIN. */
 class Freno {
@@ -159,6 +159,14 @@ app.post("/admin/datos/ajustes", async (req, res) => {
   const version = texto(String(b.version ?? "0"), 6) || "0";
   if (!/^\d+$/.test(version)) return res.status(400).json({ error: "La versión es un número entero." });
   for (const [k, v] of Object.entries({ seguir, version, ...enlaces })) await guarda(k, v);
+  res.json({ bien: true });
+});
+/** Los números son los que usa TikTok. La app los lee uno por línea: número, tabulación, nombre. */
+const POTENCIADORES = [2, 3, 5, 12, 6, 7, 8, 10, 11];
+app.post("/admin/datos/potenciadores", async (req, res) => {
+  const b = req.body ?? {};
+  const lineas = POTENCIADORES.map((n) => [n, texto(b[n], 40)]).filter(([, t]) => t);
+  await guarda("potenciadores", lineas.map((l) => l.join("\t")).join("\n"));
   res.json({ bien: true });
 });
 app.post("/admin/datos/persona/:id", async (req, res) => {

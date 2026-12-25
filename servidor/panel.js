@@ -71,7 +71,9 @@ async function carga() {
   muestra(true);
   $("pin").textContent = datos.pin.slice(0, 4) + " " + datos.pin.slice(4);
   $("vence").textContent = `Sirve hasta el ${new Date(datos.vence - 60000).toLocaleString("es-PE", { timeZone: "America/Lima", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false })}. Quien ya entró no lo necesita más.`;
-  for (const [k, v] of Object.entries(datos.ajustes)) if (document.activeElement?.name !== k) $("ajustes").elements[k].value = k === "version" && v === "0" ? "" : v;
+  for (const [k, v] of Object.entries(datos.ajustes)) if (k !== "potenciadores" && document.activeElement?.name !== k) $("ajustes").elements[k].value = k === "version" && v === "0" ? "" : v;
+  const nombres = Object.fromEntries((datos.ajustes.potenciadores || "").split("\n").map((l) => l.split("\t")));
+  for (const c of $("potenciadores").querySelectorAll("input")) if (document.activeElement !== c) c.value = nombres[c.name] || "";
   pintaPersonas();
 }
 
@@ -98,6 +100,12 @@ $("ajustes").onsubmit = async (e) => {
   $("errorAjustes").hidden = true;
   try { await pide("/admin/datos/ajustes", Object.fromEntries(new FormData(e.target))); document.activeElement?.blur(); await carga(); nota("Guardado"); }
   catch (x) { $("errorAjustes").textContent = x.message; $("errorAjustes").hidden = false; }
+};
+
+$("potenciadores").onsubmit = async (e) => {
+  e.preventDefault();
+  try { await pide("/admin/datos/potenciadores", Object.fromEntries(new FormData(e.target))); document.activeElement?.blur(); await carga(); nota("Nombres guardados. Cada app los recibe al abrirse."); }
+  catch (x) { nota(x.message); }
 };
 
 carga().catch(() => muestra(false));

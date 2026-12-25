@@ -94,7 +94,7 @@ class VozSistema(private val contexto: Context, private val ajustes: Ajustes, pr
     fun enUso(): List<Voice> { val a = ajustes.vocesApagadas; return voces.filter { it.name !in a }.ifEmpty { voces } }
 
     /** Dice el texto. Al terminar llama a alCambiar, y ahí sigue la cola. */
-    fun di(texto: String, usuario: String, fija: Voice?) {
+    fun di(texto: String, usuario: String, fija: Voice?, e: Emocion = Emocion.NEUTRA, grado: Double = 0.0) {
         val t = tts ?: return
         val usa = enUso()
         val voz = fija ?: when {
@@ -103,8 +103,8 @@ class VozSistema(private val contexto: Context, private val ajustes: Ajustes, pr
             else -> usa[0]
         }
         if (voz != null) t.voice = voz
-        t.setPitch(if (ajustes.vozPorPersona && fija == null) TONOS[Reparto.numero("tono$usuario", TONOS.size)] else 1f)
-        t.setSpeechRate(ajustes.velocidad / 100f)
+        t.setPitch((if (ajustes.vozPorPersona && fija == null) TONOS[Reparto.numero("tono$usuario", TONOS.size)] else 1f) * Math.pow(2.0, e.tono * grado / 12).toFloat())
+        t.setSpeechRate(ajustes.velocidad / 100f * (1 + (e.ritmo - 1) * grado).toFloat())
         val id = "t${++numero}"
         actual = id
         val b = Bundle()

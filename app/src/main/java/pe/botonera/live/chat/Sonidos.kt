@@ -121,6 +121,9 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
             Momento(Narrador.RECTA, "Últimos 30 segundos", "¡Treinta segundos! ¡Todo por el todo!"),
             Momento(Narrador.VICTORIA, "Cuando ganamos", "¡Ganamos la batalla!"),
             Momento(Narrador.DERROTA, "Cuando perdemos", "Esta vez nos ganaron. ¡Vamos por la revancha!"),
+            Momento(Potenciadores.GUANTES, "Cuando usan guantes", "¡María usó los guantes! ¡Es el momento de los regalos!"),
+            Momento(Potenciadores.NEBLINA, "Cuando usan neblina", "¡María usó la neblina! El marcador quedó escondido."),
+            Momento(Potenciadores.TIEMPO, "Cuando agregan tiempo", "¡María usó el cronómetro! Hay diez segundos más."),
             Momento(Metas.CUMPLIDA, "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!"),
             Momento(Juegos.ACIERTO, "Respuesta correcta", "¡María acertó!"))
 
