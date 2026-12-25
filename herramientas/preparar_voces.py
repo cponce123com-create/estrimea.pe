@@ -19,6 +19,12 @@ HUELLAS = {
     "jniLibs/armeabi-v7a/libonnxruntime.so": "7a8f17a707e52e0ac3a026be319272876d9eae61f4bb19585292772d785f7744",
     "jniLibs/armeabi-v7a/libsherpa-onnx-jni.so": "7067242e3b26f083758521b37de52adb259b15a1e2c1b94546b7936ff22ffdbb",
 }
+# Solo para probar en el emulador de Android, que usa procesador Intel. No va en el APK de los celulares.
+if "--emulador" in sys.argv:
+    HUELLAS.update({
+        "jniLibs/x86_64/libonnxruntime.so": "087e84297cad64acb823c3d901d6e0cc934e91add7cdb20da802cd1c0bea5c3e",
+        "jniLibs/x86_64/libsherpa-onnx-jni.so": "eff096090559b1eb0d830117a31753217a3fd77eb9ad1454152079bd194a50ae",
+    })
 MODELO = "@3sln/donki-lle-voice-multi"          # Supertonic 3, repartido en tres paquetes
 MOTOR = ("@siteed/sherpa-onnx.rn", "3.0.0")     # sherpa-onnx 2.0.4 compilado para Android
 

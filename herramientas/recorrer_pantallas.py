@@ -32,6 +32,12 @@ def foto(nombre):
     global n
     n += 1
     open(f"pantallas/{n:02d}-{nombre}.png", "wb").write(adb("exec-out", "screencap", "-p", binario=True))
+    print(f"=== {n:02d} {nombre}")
+    for x in nodos():
+        v = x.get("text") or x.get("content-desc")
+        if v:
+            print("  ", x.get("bounds"), x.get("class").split(".")[-1], "|", v.replace("\n", " / ")[:160])
+    sys.stdout.flush()
 
 
 def nodos():
