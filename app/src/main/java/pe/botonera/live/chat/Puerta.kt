@@ -36,7 +36,7 @@ class Puerta(c: Context, private val servidor: String = c.getString(R.string.ser
         val r = pide("/api/activar", mapOf("usuario" to usuario, "pin" to pin, "siguio" to siguio.toString(),
             "modelo" to "${Build.MANUFACTURER} ${Build.MODEL}", "version" to Informe.VERSION))
         val llave = r["llave"] as? String
-        if (llave.isNullOrEmpty()) throw IOException("El servidor respondió incompleto.")
+        if (llave.isNullOrEmpty()) throw Aviso("El servidor respondió incompleto.")
         p.edit().putString("llave", llave).remove("bloqueo").commit()
         recuerda(r)
     }
@@ -80,10 +80,13 @@ class Puerta(c: Context, private val servidor: String = c.getString(R.string.ser
             val codigo = c.responseCode
             val t = (if (codigo >= 400) c.errorStream else c.inputStream)?.use { it.readBytes() }?.let { String(it, Charsets.UTF_8) }.orEmpty()
             val r = try { Json(t).recorre { } as? Map<*, *> } catch (_: IllegalArgumentException) { null }
-            if (codigo != 200) throw IOException((r?.get("error") as? String) ?: "El servidor no respondió bien ($codigo). Intenta en un momento.")
-            return r ?: throw IOException("El servidor no respondió bien. Intenta en un momento.")
+            if (codigo != 200) throw Aviso((r?.get("error") as? String) ?: "El servidor no respondió bien ($codigo). Intenta en un momento.")
+            return r ?: throw Aviso("El servidor no respondió bien. Intenta en un momento.")
         } finally { c.disconnect() }
     }
+
+    /** Un error con un mensaje que la persona sí puede leer. */
+    private class Aviso(mensaje: String) : IOException(mensaje)
 
     companion object {
         fun json(m: Map<String, String>): String = m.entries.joinToString(",", "{", "}") { "${cita(it.key)}:${cita(it.value)}" }
@@ -102,9 +105,8 @@ class Puerta(c: Context, private val servidor: String = c.getString(R.string.ser
         fun aparte(hace: () -> Unit, listo: (String?) -> Unit) {
             val h = Handler(Looper.getMainLooper())
             Thread {
-                val e = try { hace(); null } catch (x: IOException) {
-                    if (x is java.net.UnknownHostException || x is java.net.ConnectException || x is java.net.SocketTimeoutException) "No hay conexión con el servidor. Revisa tu internet y vuelve a intentar."
-                    else x.message ?: "No se pudo conectar."
+                val e = try { hace(); null } catch (x: Aviso) { x.message } catch (_: IOException) {
+                    "No hay conexión con el servidor. Revisa tu internet y vuelve a intentar."
                 } catch (_: Exception) { "No se pudo conectar." }
                 h.post { listo(e) }
             }.start()

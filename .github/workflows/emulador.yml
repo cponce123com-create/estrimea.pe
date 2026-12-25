@@ -1,7 +1,6 @@
 name: Probar en un celular virtual
+# Se lanza a mano desde la pestaña Actions.
 on:
-  push:
-    branches: [prueba-emulador]
   workflow_dispatch:
 permissions:
   contents: read
