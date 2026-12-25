@@ -59,7 +59,7 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Perfil.kt` | Exportar y recuperar |
 | `Puerta.kt`, `PuertaActivity.kt` | Candado con PIN |
 | `Motor.kt`, `Ajustes.kt` | Une todo y recuerda los ajustes |
-| `ServicioFlotante.kt` | Burbuja, panel y notificación |
+| `ServicioFlotante.kt`, `Fotos.kt` | Burbuja, panel, notificación y fotos de perfil |
 | `MainActivity.kt`, `Tema.kt` | Pantallas |
 | `Informe.kt` | Informe de errores |
 
