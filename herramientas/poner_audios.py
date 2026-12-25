@@ -4,6 +4,8 @@
 Uso: python3 herramientas/poner_audios.py "Audios Estrimea 2026-12-25.zip" [carpeta]
 Suma a los que ya hay, reemplaza los repetidos y saca los que se quitaron en la app. Del archivo solo usa los audios
 y cómo se dice cada regalo. También acepta un perfil completo; en ese caso necesita ffmpeg.
+
+python3 herramientas/poner_audios.py --parejo [carpeta]   deja todos con el mismo volumen (necesita ffmpeg)
 """
 import os, re, struct, subprocess, sys, tempfile, zipfile
 from urllib.parse import unquote_plus
@@ -34,8 +36,34 @@ def titulo(t, id, regalo):
     """Los videos bajados de TikTok se llaman como la cuenta y la fecha: se cambia por el nombre del regalo."""
     t = limpio(t)
     if not t or re.fullmatch(r".* \d{4}-\d\d-\d\d \d\d-\d\d-\d\d", t):
-        return "Audio de " + (regalo or {"-50": "50 a 99 monedas", "-100": "100 monedas para arriba"}.get(id, "regalo"))
+        return "Audio de " + (regalo or {"-50": "50 a 99 monedas", "-100": "100 monedas para arriba", "-201": "inicio de batalla", "-202": "los últimos 30 segundos",
+                                          "-203": "victoria", "-204": "derrota", "-205": "meta cumplida", "-206": "respuesta correcta"}.get(id, "regalo"))
     return limpio(re.sub(r"\((MP3|M4A)[^)]*\)|\[MEGA\]", "", t))
+
+
+def sonoridad(ruta):
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", ruta, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r)[-1])
+
+
+def empareja(destino, meta=-12.0):
+    """Deja todos los audios igual de fuertes. Un limitador evita que los que suben se distorsionen."""
+    for x in sorted(os.listdir(destino)):
+        if not x.endswith(".m4a"):
+            continue
+        ruta, sube = os.path.join(destino, x), 0.0
+        antes = sonoridad(ruta)
+        with tempfile.TemporaryDirectory() as d:
+            for _ in range(4):  # el limitador se come parte de lo que sube, así que se corrige
+                falta = meta - (sonoridad(d + "/b.m4a") if os.path.exists(d + "/b.m4a") else antes)
+                if abs(falta) < 0.4:
+                    break
+                sube += falta
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", ruta, "-af", f"volume={sube}dB,alimiter=limit=0.82:level=false:attack=2:release=60", "-c:a", "aac", "-b:a", "128k", d + "/b.m4a"], check=True)
+            if os.path.exists(d + "/b.m4a"):
+                datos = open(d + "/b.m4a", "rb").read()
+                open(ruta, "wb").write(datos)
+        print(f"{x}: {antes:.1f} -> {sonoridad(ruta):.1f} LUFS")
 
 
 def limpio(t): return re.sub(r"\s+", " ", t).strip()
@@ -98,4 +126,7 @@ def main(origen, destino=DESTINO):
 
 if len(sys.argv) < 2:
     sys.exit(__doc__)
-main(*sys.argv[1:3])
+if sys.argv[1] == "--parejo":
+    empareja(*(sys.argv[2:3] or [DESTINO]))
+else:
+    main(*sys.argv[1:3])

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Imita los servicios de TikTok con un live inventado, para probar la app en el emulador."""
-import base64, hashlib, json, struct, time
+import base64, hashlib, json, os, struct, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PUERTO = 8799
 SALA = "7300000000000000001"
+YO = 111
+ORDEN = "/tmp/orden"  # la prueba escribe aquí qué debe pasar en el live
 
 
 def var(n):
@@ -33,6 +35,30 @@ GENTE = {k: c(1, i + 10) + c(3, n) + (c(9, c(1, foto(f))) if f else b"") + c(38,
 def chat(q, t): return "WebcastChatMessage", c(2, GENTE[q]) + c(3, t)
 def entra(q): return "WebcastMemberMessage", c(2, GENTE[q])
 def regalo(q, n, nombre, m): return "WebcastGiftMessage", c(2, n) + c(5, 1) + c(7, GENTE[q]) + c(9, 1) + c(15, c(5, n) + c(11, 1) + c(12, m) + c(16, nombre))
+def bandos(nuestros, suyos, inicio, estado=1):
+    """El marcador de una batalla de cinco minutos contra @rival.pe."""
+    marco = c(1, 9001) + c(2, inicio * 1000) + c(3, 300) + c(5, estado) + c(10, (inicio + 300) * 1000)
+    comun = c(1, c(4, int(time.time() * 1000))) + c(2, 9001)
+    lado = lambda quien, puntos, nombre: c(1, quien) + c(2, c(1, c(1, 12) + c(2, puntos) + c(3, nombre)) + c(2, puntos))
+    return marco, comun, lado(YO, nuestros, "Geral Eche"), lado(222, suyos, "Otra persona")
+
+
+def abre(inicio):
+    marco, comun, _, _ = bandos(0, 0, inicio)
+    gente = b"".join(c(10, c(1, i) + c(2, c(1, c(1, i) + c(2, n) + c(4, u)))) for i, u, n in ((YO, "piateria.happyworld", "Piatería"), (222, "rival.pe", "Los Rivales")))
+    return "WebcastLinkMicBattle", comun + c(3, marco) + c(4, 4) + gente
+
+
+def marca(a, b, inicio):
+    marco, comun, x, y = bandos(a, b, inicio)
+    return "WebcastLinkMicArmies", comun + c(3, x) + c(3, y) + c(7, 1) + c(18, marco)
+
+
+def cierra(inicio):
+    marco, comun, _, _ = bandos(0, 0, inicio, 2)
+    return "WebcastLinkMicBattle", comun + c(3, marco) + c(4, 5) + c(5, c(1, 222) + c(2, c(1, 222) + c(2, 1)))+ c(5, c(1, YO) + c(2, c(1, YO)))
+
+
 def publico(n): return "WebcastRoomUserSeqMessage", c(3, n) + c(7, n * 9)
 
 
@@ -42,6 +68,7 @@ GUION = [publico(1234), chat("leysi", "Hola a todos, saludos desde La Merced"), 
 
 
 class M(BaseHTTPRequestHandler):
+    inicio = 0
     protocol_version = "HTTP/1.1"
 
     def log_message(self, f, *a): print("servidor", f % a, flush=True)
@@ -56,7 +83,7 @@ class M(BaseHTTPRequestHandler):
         if self.headers.get("Upgrade", "").lower() == "websocket":
             return self.ws()
         if self.path.startswith("/api-live"):
-            return self.da(json.dumps({"data": {"user": {"avatarMedium": foto(1027), "roomId": SALA}, "liveRoom": {"startTime": int(time.time()) - 900, "status": 2}}, "statusCode": 0}).encode())
+            return self.da(json.dumps({"data": {"user": {"id": str(YO), "avatarMedium": foto(1027), "roomId": SALA}, "liveRoom": {"startTime": int(time.time()) - 900, "status": 2}}, "statusCode": 0}).encode())
         if self.path.startswith("/webcast/gift"):
             return self.da(json.dumps({"data": {"gifts": [{"id": 5655, "name": "Rosa", "diamond_count": 1}, {"id": 777, "name": "Guantes de boxeo", "diamond_count": 299}]}}).encode())
         if "/connect" in self.path:
@@ -70,11 +97,20 @@ class M(BaseHTTPRequestHandler):
         n = 0
         try:
             while True:
-                metodo, cuerpo = GUION[n] if n < len(GUION) else (chat(list(GENTE)[n % 6], f"Comentario número {n}") if n % 2 else publico(1200 + n))
+                metodo, cuerpo = GUION[n] if n < len(GUION) else (chat(list(GENTE)[n % 6], f"Comentario número {n}") if n % 5 == 1 else publico(1200 + n))
+                orden = ""
+                if os.path.exists(ORDEN):
+                    orden = open(ORDEN).read().strip(); os.remove(ORDEN)
+                if orden:
+                    que, *x = orden.split("|")
+                    if que == "abre":
+                        M.inicio = int(time.time())
+                    metodo, cuerpo = {"abre": lambda: abre(M.inicio), "marca": lambda: marca(int(x[0]), int(x[1]), M.inicio), "cierra": lambda: cierra(M.inicio),
+                                      "chat": lambda: chat(x[0], x[1])}[que]()
                 n += 1
                 d = c(2, 1) + c(6, "pb") + c(7, "msg") + c(8, c(1, c(1, metodo) + c(2, cuerpo) + c(3, 7000000000000000000 + n)))
                 self.wfile.write(b"\x82" + (bytes([len(d)]) if len(d) < 126 else b"\x7e" + struct.pack(">H", len(d))) + d)
-                self.wfile.flush(); time.sleep(0.3 if n < len(GUION) else 4)
+                self.wfile.flush(); time.sleep(0.3 if n < len(GUION) else 1)
         except OSError:
             pass
 

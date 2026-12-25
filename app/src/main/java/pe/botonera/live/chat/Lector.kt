@@ -9,7 +9,7 @@ import android.speech.tts.Voice
 class Lector(contexto: Context, private val ajustes: Ajustes, private val alCambiar: () -> Unit) {
 
     private class Turno(val texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
-                        val antes: Parlante.Parte? = null, val informe: Boolean = false, val evento: Evento? = null)
+                        val antes: Parlante.Parte? = null, val informe: Boolean = false, val evento: Evento? = null, val clave: String = "")
     private class Listo(val partes: List<Parlante.Parte>, val evento: Evento?)
 
     private val hilo = Handler(Looper.getMainLooper())
@@ -67,6 +67,18 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         encola(Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), informe = true))
     }
 
+    /**
+     * Algo que solo sirve si se dice ya, como el marcador de una batalla. Pasa delante de todo y reemplaza
+     * a otro aviso con la misma [clave] que todavía no sonó, porque ese ya quedó viejo.
+     */
+    fun urgente(texto: String, clave: String, audio: Parlante.Parte? = null) {
+        if (callado) return
+        if (audio == null) cola.removeAll { it.clave == clave && it.antes == null }
+        val t = Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = audio, clave = clave)
+        cola.add(cola.indexOfLast { it.clave.isNotEmpty() } + 1, t)
+        sigue()
+    }
+
     fun naturalesEnUso(): List<Int> {
         val fuera = ajustes.naturalesApagadas
         return VozNatural.NOMBRES.indices.filter { it.toString() !in fuera }.ifEmpty { VozNatural.NOMBRES.indices.toList() }
@@ -89,7 +101,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         // Si el chat va más rápido que la voz, se saltan los comentarios más viejos y se conservan los regalos.
         while (cola.size > ajustes.cola) {
             val i = cola.indexOfFirst { !it.importante }
-            cola.removeAt(if (i >= 0) i else 0)
+            cola.removeAt(if (i >= 0) i else cola.indexOfFirst { it.clave.isEmpty() }.coerceAtLeast(0))
         }
         sigue()
     }

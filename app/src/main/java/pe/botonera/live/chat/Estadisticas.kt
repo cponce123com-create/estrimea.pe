@@ -44,7 +44,7 @@ class Estadisticas(val cuenta: String, val sala: String, val inicioMs: Long, val
                 regalos += e.cantidad; monedas += valor
                 suma(porRegalar, e, valor)
             }
-            Tipo.FIN -> {}
+            Tipo.FIN, Tipo.BATALLA -> {}
         }
     }
 
@@ -87,6 +87,9 @@ object Numeros {
         if (resto > 0) p.add(menosDeMil(resto, ella))
         return p.joinToString(" ")
     }
+
+    /** Sin una palabra detrás: «uno», «veintiuno». */
+    fun solo(n: Long): String { val t = antes(n, false); return if (t.endsWith("veintiún")) t.dropLast(2) + "uno" else if (t == "un" || t.endsWith(" un")) t + "o" else t }
 
     private fun menosDeMil(n: Int, ella: Boolean): String {
         if (n == 100) return "cien"

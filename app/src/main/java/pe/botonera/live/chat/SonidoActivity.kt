@@ -89,7 +89,8 @@ class SonidoActivity : Activity() {
         val t = columna()
         t.pon(letra(regalo.nombre, 20f, Tema.TEXTO, true))
         val esRango = regalo.id < 0
-        t.pon(letra(if (esRango) "Para los regalos sin audio propio" else if (regalo.monedas == 1) "1 moneda" else "${regalo.monedas} monedas", 14f, Tema.SUAVE), arriba = 2)
+        val esJuego = Sonidos.DE_JUEGOS.any { it.id == regalo.id }
+        t.pon(letra(if (esJuego) "Batallas y juegos" else if (esRango) "Para los regalos sin audio propio" else if (regalo.monedas == 1) "1 moneda" else "${regalo.monedas} monedas", 14f, Tema.SUAVE), arriba = 2)
         f.pon(t, 0, -2, 1f, izquierda = 12)
 
         val a = audio
@@ -122,7 +123,7 @@ class SonidoActivity : Activity() {
             z.pon(boton("Acercar") { o.acerca(2f) }, 0, -2, 1f)
             z.pon(boton("Alejar") { o.acerca(0.5f) }, 0, -2, 1f, izquierda = 8)
             c.pon(deslizador("Volumen", 10, 200, volumen, { "$it %" }) { volumen = it }, arriba = 14)
-            c.pon(interruptor("Agradecer también con voz", "Primero suena el audio y después el agradecimiento.", gracias) { gracias = it }, arriba = 8)
+            c.pon(interruptor(if (esJuego) "Decir también la frase" else "Agradecer también con voz", if (esJuego) "Primero suena el audio y después la voz." else "Primero suena el audio y después el agradecimiento.", gracias) { gracias = it }, arriba = 8)
             pintaTiempos()
         }
 

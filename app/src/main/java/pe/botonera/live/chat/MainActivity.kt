@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var cuerpo: LinearLayout
     private lateinit var rollo: ScrollView
     private lateinit var regalos: PanelRegalos
+    private lateinit var juegos: PantallaJuegos
     private lateinit var puerta: Puerta
     @Volatile private var bloqueada = false
     private val pestanas = ArrayList<TextView>()
@@ -75,8 +76,9 @@ class MainActivity : Activity() {
         cabeza.pon(textos, 0, -2, 1f)
         todo.pon(cabeza)
         val barra = fila().apply { setPadding(dp(12), dp(8), dp(12), dp(8)) }
-        for ((i, n) in listOf("Live", "Voces", "Regalos", "Informes", "Ajustes").withIndex()) {
-            val t = letra(n, 14f, Tema.TEXTO, true).apply { gravity = Gravity.CENTER; maxLines = 1; setOnClickListener { cual = i; arma() } }
+        for ((i, n) in listOf("Live", "Voces", "Regalos", "Juegos", "Informes", "Ajustes").withIndex()) {
+            // En dp y no en sp: con la letra del celular agrandada, seis nombres no caben.
+            val t = letra(n, 13f, Tema.TEXTO, true).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f); gravity = Gravity.CENTER; maxLines = 1; setOnClickListener { cual = i; arma() } }
             pestanas.add(barra.pon(t, 0, 48, 1f, izquierda = if (i > 0) 2 else 0))
         }
         todo.pon(barra)
@@ -84,6 +86,10 @@ class MainActivity : Activity() {
         rollo = todo.pon(ScrollView(this).apply { addView(cuerpo); isFillViewport = true }, -1, 0, 1f)
         regalos = PanelRegalos(this, { edita(it, true) }, { edita(it, false) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
         todo.pon(regalos.vista, -1, 0, 1f)
+        juegos = PantallaJuegos(this, { edita(it, false) }) {
+            val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Estrimea $hoy.txt"), EXPORTA_BATALLAS)
+        }
         setContentView(todo)
         cual = b?.getInt("cual") ?: 0
         if (b != null || !va(intent)) arma()
@@ -101,7 +107,7 @@ class MainActivity : Activity() {
                     postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(this, 0) }, 250)
                 }
             }
-            AJUSTES -> { cual = 4; escondeTeclado(); arma() }
+            AJUSTES -> { cual = 5; escondeTeclado(); arma() }
             else -> return false
         }
         return true
@@ -126,11 +132,13 @@ class MainActivity : Activity() {
         alFrente = true
         // Al volver de Ajustes, puede haber cambiado el permiso, la batería o las voces instaladas.
         val libre = Cuidado.libre(this)
-        if (cual == 4 && libre != eraLibre) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
+        if (cual == 5 && libre != eraLibre) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
         eraLibre = libre
         if (faltaVoz()) Motor.lector.sistema.arranca()
         if (Motor.encendido) ServicioFlotante.enciende(this)
         regalos.olvida()
+        // Al volver del editor de audio, se muestra el título nuevo.
+        if (cual == 3) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
         pinta()
     }
 
@@ -147,7 +155,7 @@ class MainActivity : Activity() {
         estadoVoz = comoVoz()
         rollo.muestra(cual != 2)
         regalos.vista.muestra(cual == 2)
-        when (cual) { 0 -> live(); 1 -> voces(); 2 -> { escondeTeclado(); Motor.catalogo.actualiza() }; 3 -> informes(); else -> { filtros(); perfil(); privacidad() } }
+        when (cual) { 0 -> live(); 1 -> voces(); 2 -> { escondeTeclado(); Motor.catalogo.actualiza() }; 3 -> { escondeTeclado(); juegos.arma(cuerpo) }; 4 -> informes(); else -> { filtros(); perfil(); privacidad() } }
         rollo.scrollTo(0, 0)
         pinta()
     }
@@ -268,6 +276,7 @@ class MainActivity : Activity() {
         val l = Motor.lector
         if (cual == 1) { if (estadoVoz != comoVoz()) arma(); return }
         if (cual == 2) { regalos.refresca(); return }
+        if (cual == 3) { juegos.pinta(); return }
         if (cual == 3) { pintaTablero(); return }
         if (cual != 0) return
         val color = Motor.color()
@@ -485,6 +494,8 @@ class MainActivity : Activity() {
             }, "No se pudo guardar. Revisa si queda espacio.") {
                 regalos.exportando(it ?: if (n == 1) "Listo: se guardó 1 audio. Ya puedes enviar el archivo." else "Listo: se guardaron los $n audios. Ya puedes enviar el archivo.", false, it != null)
             }
+        } else if (pedido == EXPORTA_BATALLAS) {
+            Puerta.aparte({ Motor.registro.exporta(contentResolver.openOutputStream(u) ?: throw Aviso("No se pudo escribir ahí.")) }, "No se pudo guardar. Revisa si queda espacio.") { aviso(it ?: "Listo, registro guardado") }
         } else if (pedido == IMPORTA) {
             aviso("Abriendo el perfil")
             var n = 0
@@ -526,7 +537,8 @@ class MainActivity : Activity() {
 
         val g = cuerpo.pon(tarjeta(), arriba = 12)
         g.pon(letra("Palabras prohibidas", 17f, Tema.TEXTO, true))
-        g.pon(letra("Un comentario con alguna de estas palabras no se lee. Sepáralas con comas.", 14f, Tema.SUAVE), arriba = 4)
+        g.pon(interruptor("Filtro de insultos", "Trae más de cien, y también los reconoce con letras cambiadas o separadas. TikTok te hace responsable de lo que la app lea.", a.filtroFuerte) { a.filtroFuerte = it }, arriba = 6)
+        g.pon(letra("Agrega las tuyas, separadas con comas. Un comentario que las tenga no se lee.", 14f, Tema.SUAVE), arriba = 8)
         g.pon(campoTexto(a.groserias, "") { a.groserias = it }.apply {
             setSingleLine(false); minLines = 3; gravity = Gravity.TOP
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -559,6 +571,7 @@ class MainActivity : Activity() {
         private const val EXPORTA = 21
         private const val IMPORTA = 22
         private const val EXPORTA_AUDIOS = 23
+        private const val EXPORTA_BATALLAS = 24
         const val IR = "ir"
         const val CUENTA = "cuenta"
         const val AJUSTES = "ajustes"

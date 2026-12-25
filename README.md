@@ -8,6 +8,9 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 - Usa 24 voces naturales que se generan en el celular, sin internet ni límite. Cada persona conserva la suya.
 - En las respuestas con arroba dice quién le responde a quién.
 - Dice los regalos en español y permite ponerles un audio recortado en la app, uno por uno o por precio.
+- Narra las batallas: marcador, tiempo, quién más aporta, retos, tarjetas y resultado. El público puede predecir quién gana y votar un castigo.
+- Hace trivia y votaciones que se responden en el chat, y celebra metas de público, seguidores y taps.
+- Salta los comentarios con insultos, también si vienen con letras cambiadas o separadas.
 - Da informes cada cierto tiempo: público, seguidores, compartidos, taps, comentarios y regalos.
 - Muestra una burbuja encima de otras apps. Arrastrarla arriba cierra todo; abajo, la oculta.
 - Se calla durante las llamadas y retoma la lectura si el celular la cierra.
@@ -38,7 +41,12 @@ La app puede traer audios para los regalos. Cada persona puede cambiarlos, quita
 
 1. En la app, pon los audios en la pestaña **Regalos** y toca **Exportar mis audios**.
 2. Ejecuta `python3 herramientas/poner_audios.py "Audios Estrimea AAAA-MM-DD.zip"`. Los deja en `app/src/main/assets/regalos/`.
-3. Sube la versión y compila.
+3. Ejecuta `python3 herramientas/poner_audios.py --parejo` para que todos suenen igual de fuerte.
+4. Sube la versión y compila.
+
+## Trivia
+
+Las preguntas están en `app/src/main/assets/trivia.txt`, una por línea: la pregunta, un signo igual y las respuestas válidas separadas por comas.
 
 ## Poner en marcha el candado
 
@@ -67,6 +75,8 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Filtro.kt`, `Respuestas.kt` | Qué se lee, cómo se limpia y quién le responde a quién |
 | `Regalos.kt`, `Imagenes.kt`, `PanelRegalos.kt` | Lista de regalos |
 | `Sonidos.kt`, `SonidoActivity.kt`, `OndaView.kt` | Audios de los regalos y su editor |
+| `Batalla.kt`, `Registro.kt` | Narrador de batallas y registro de lo que envía TikTok durante cada una |
+| `Juegos.kt`, `PantallaJuegos.kt` | Trivia, votación y metas |
 | `Estadisticas.kt`, `Resumidor.kt` | Datos del live e informes |
 | `Lector.kt`, `VozNatural.kt`, `VozSistema.kt`, `Parlante.kt` | Cola de lectura, voces y reproducción |
 | `Perfil.kt` | Exportar y recuperar |

@@ -43,7 +43,7 @@ class Filtro {
             Tipo.SIGUE -> if (r.seguidores && !repetido("s|" + e.usuario, ahora)) "$nombre empezó a seguir la cuenta" else null
             Tipo.COMPARTE -> if (r.seguidores && !repetido("c|" + e.usuario, ahora)) "$nombre compartió el live" else null
             Tipo.ENTRA -> if (r.entradas && !repetido("e|" + e.usuario, ahora)) "Hola, $nombre" else null
-            Tipo.TAP, Tipo.PUBLICO, Tipo.FIN -> null
+            Tipo.TAP, Tipo.PUBLICO, Tipo.FIN, Tipo.BATALLA -> null
         }
     }
 
@@ -139,7 +139,8 @@ class Filtro {
                     // "m!erda" sí es un disfraz, pero el signo al final de una palabra es solo un signo.
                     '!' -> if (i > 0 && todo[i - 1].isLetter() && todo.getOrNull(i + 1)?.isLetter() == true) 'i' else c
                      '3' -> 'e'; '4', '@' -> 'a'; '5', '$' -> 's'; else -> c }
-                if (k.isLetter()) { if (k != antes) s.append(k) } else if (antes != ' ') s.append(' ')
+                // La erre y la ele dobles se conservan: «perra» no es «pera».
+                if (k.isLetter()) { if (k != antes || (k == 'r' || k == 'l') && (s.length < 2 || s[s.length - 2] != k)) s.append(k) } else if (antes != ' ') s.append(' ')
                 antes = if (k.isLetter()) k else ' '
             }
             return s.toString().trim()
@@ -148,9 +149,35 @@ class Filtro {
         /** Compara palabras completas, sin tildes ni letras repetidas ni números disfrazados. */
         fun tieneGroseria(t: String, lista: Set<String>): Boolean {
             if (lista.isEmpty()) return false
-            val texto = " ${llano(t)} "
-            return lista.any { g -> val p = llano(g); p.isNotEmpty() && (" $p " in texto || " ${p}s " in texto) }
+            val limpio = llano(t)
+            // Las letras separadas se juntan: «p u t a», «p.u.t.a».
+            val junto = SUELTAS.replace(limpio) { it.value.replace(" ", "") }
+            val textos = listOf(" $limpio ", " $junto ")
+            val claves = if (lista == antes) clavesAntes else lista.map { llano(it) }.filter { it.isNotEmpty() }.also { antes = lista; clavesAntes = it }
+            if (claves.any { p -> textos.any { " $p " in it || " ${p}s " in it } }) return true
+            // Una letra tapada con un signo: «p*ta», «m#erda».
+            return TAPADAS.findAll(t.lowercase()).any { m ->
+                val r = Regex(m.value.map { c -> if (c.isLetterOrDigit()) Regex.escape(c.toString()) else "\\p{L}" }.joinToString(""))
+                if (llano(m.value.filter { it.isLetterOrDigit() }) in claves) return@any true
+                m.value.count { it.isLetter() } >= 2 && claves.any { ' ' !in it && r.matches(it) }
+            }
         }
+
+        // La lista casi nunca cambia: se prepara una sola vez.
+        private var antes: Set<String> = emptySet()
+        private var clavesAntes: List<String> = emptyList()
+
+        private val SUELTAS = Regex("(?<= |^)\\p{L}(?: \\p{L}){2,}(?= |$)")
+        private val TAPADAS = Regex("\\p{L}+[*#_%x.\\-]{1,3}\\p{L}+")
+
+        /** Insultos y ataques que no se leen, además de los que agregue cada persona. TikTok hace responsable a quien transmite. */
+        val INSULTOS: Set<String> = ("mierda, puta, puto, putita, putaza, hijo de puta, hija de puta, hijueputa, hijoeputa, jueputa, reputa, putamadre, puta madre, concha tu madre, conchatumadre, " +
+            "conchatumare, conchasumadre, conchasumare, concha de tu madre, ctm, ctmre, ctmr, csm, csmre, hdp, hpta, chucha, chuchatumadre, pinga, verga, vergon, picha, cojudo, cojuda, cojudazo, huevon, huevona, " +
+            "webon, weon, wevon, ahuevado, ahuevada, awevado, pendejo, pendeja, maricon, marica, mariconazo, rosquete, cabro, cabron, cabrona, perra, zorra, zorro de mierda, ramera, prostituta, " +
+            "malparido, malparida, gonorrea, carechimba, careverga, comemierda, imbecil, estupido, estupida, idiota, tarado, tarada, mongolico, retrasado, retrasada, baboso, babosa, " +
+            "chupapinga, chupaverga, mamahuevo, mamaguevo, mamaverga, culo, culiao, culiado, culero, cachar, cachero, cachera, tirar contigo, follar, coger contigo, tetas, vagina, pene, " +
+            "cholo de mierda, serrano de mierda, serrano apestoso, indio de mierda, negro de mierda, veneco, veneca, muerete, matate, ojala te mueras, te voy a matar, fuck, fucking, bitch, motherfucker, nigger, nigga, faggot, asshole")
+            .split(',').map { it.trim() }.toSet()
     }
 }
 

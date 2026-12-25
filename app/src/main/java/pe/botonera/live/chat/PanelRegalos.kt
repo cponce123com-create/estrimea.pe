@@ -151,6 +151,13 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
             if (Motor.sonidos.hayFabrica) m.pon(a.interruptor("Usar los audios de Estrimea", "Los tuyos siempre tienen prioridad.", Motor.ajustes.deFabrica) {
                 Motor.ajustes.deFabrica = it; olvida(); lista.post { refresca() }
             }, arriba = 4)
+            val repetidos = Motor.sonidos.repetidos()
+            if (repetidos.isNotEmpty()) m.pon(a.boton("Cambiar los míos por los de Estrimea") {
+                android.app.AlertDialog.Builder(a).setTitle("¿Cambiar ${if (repetidos.size == 1) "1 audio" else "${repetidos.size} audios"}?")
+                    .setMessage("Se borran tus audios de los regalos que ya traen uno de Estrimea. Los demás se quedan como están.")
+                    .setPositiveButton("Cambiar") { _, _ -> for (id in repetidos) Motor.sonidos.restaura(id); olvida(); refresca() }
+                    .setNegativeButton("Cancelar", null).show()
+            }, arriba = 10)
             if (propios > 0) {
                 m.pon(a.letra(if (propios == 1) "Pusiste 1 audio." else "Pusiste $propios audios.", 14f, Tema.SUAVE), arriba = 6)
                 exportar = m.pon(a.boton("Exportar mis audios") { exporta() }, arriba = 10)

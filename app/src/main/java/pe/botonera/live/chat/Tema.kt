@@ -201,7 +201,7 @@ class FilaChat(c: Context, l: Motor.Linea, tam: Float) : LinearLayout(c) {
             Tipo.SIGUE -> "  empezó a seguir la cuenta"
             Tipo.COMPARTE -> "  compartió el live"
             Tipo.ENTRA -> "  entró"
-            Tipo.TAP, Tipo.PUBLICO, Tipo.FIN -> ""
+            Tipo.TAP, Tipo.PUBLICO, Tipo.FIN, Tipo.BATALLA -> ""
         })
         val color = when { e.tipo == Tipo.REGALO -> Tema.AMBAR; e.tipo != Tipo.CHAT || !l.leida -> Tema.SUAVE; else -> Tema.TEXTO }
         t.setSpan(ForegroundColorSpan(color), desde, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

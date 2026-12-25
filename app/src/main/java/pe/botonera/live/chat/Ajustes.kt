@@ -72,6 +72,33 @@ class Ajustes(c: Context) {
     /** Cien Rosas seguidas cuentan como un regalo de cien monedas para los audios por precio. */
     var sumaRachas: Boolean get() = p.getBoolean("suma_rachas", false); set(v) = pon("suma_rachas", v)
 
+    var filtroFuerte: Boolean get() = p.getBoolean("filtro_fuerte", true); set(v) = pon("filtro_fuerte", v)
+
+    // ---------- Batallas ----------
+    var narra: Boolean get() = p.getBoolean("narra", true); set(v) = pon("narra", v)
+    var rectaFinal: Boolean get() = p.getBoolean("recta_final", true); set(v) = pon("recta_final", v)
+    var predice: Boolean get() = p.getBoolean("predice", true); set(v) = pon("predice", v)
+    var castiga: Boolean get() = p.getBoolean("castiga", false); set(v) = pon("castiga", v)
+    /** De dos a cuatro castigos, uno por línea. */
+    var castigos: String get() = txt("castigos", "bailar\ncantar una canción\nhacer diez sentadillas"); set(v) = pon("castigos", v)
+    /** Las batallas anteriores, solo en este celular. */
+    var batallas: String get() = txt("batallas", ""); set(v) = pon("batallas", v)
+
+    // ---------- Trivia, votación y metas ----------
+    /** Cada cuántos minutos sale una pregunta sola; 0 es nunca. */
+    var triviaCada: Int get() = p.getInt("trivia_cada", 0); set(v) = pon("trivia_cada", v)
+    var preguntas: String get() = txt("preguntas", ""); set(v) = pon("preguntas", v)
+    var soloMias: Boolean get() = p.getBoolean("solo_mias", false); set(v) = pon("solo_mias", v)
+    /** Preguntas que ya salieron, para no repetirlas. */
+    var triviaUsadas: Set<String> get() = grupo("trivia_usadas"); set(v) = pon("trivia_usadas", v)
+    var votaPregunta: String get() = txt("vota_pregunta", "¿Qué hacemos ahora?"); set(v) = pon("vota_pregunta", v)
+    var votaOpciones: String get() = txt("vota_opciones", "bailar\ncantar"); set(v) = pon("vota_opciones", v)
+    var votaSeg: Int get() = p.getInt("vota_seg", 60); set(v) = pon("vota_seg", v)
+    fun meta(clave: String): Int = p.getInt("meta_$clave", 0)
+    fun ponMeta(clave: String, v: Int) = pon("meta_$clave", v)
+    var metaPremio: String get() = txt("meta_premio", ""); set(v) = pon("meta_premio", v)
+    var metaSube: Boolean get() = p.getBoolean("meta_sube", true); set(v) = pon("meta_sube", v)
+
     /** Lo que va en el perfil. La llave y los datos propios de este celular se quedan fuera. */
     fun todo(): Map<String, Any?> = p.all.filterKeys { it in TIPOS }
 
@@ -82,14 +109,14 @@ class Ajustes(c: Context) {
             when (TIPOS[k]) {
                 'b' -> if (v is Boolean) pon(k, v)
                 'i' -> if (v is Int) pon(k, v.coerceIn(LIMITES[k] ?: 0..1000))
-                's' -> if (v is String) pon(k, v.take(5000))
+                's' -> if (v is String) pon(k, v.take(20_000))
                 'g' -> if (v is Set<*>) pon(k, v)
             }
         }
     }
 
     fun reglas(todo: Boolean = false) = Reglas(decirNombre, soloConSigno && !todo, maximo,
-        groserias.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
+        groserias.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.toSet() + if (filtroFuerte) Filtro.INSULTOS else emptySet(),
         silenciados, regalos || todo, seguidores || todo, entradas || todo)
 
     private fun txt(k: String, d: String): String = p.getString(k, d) ?: d
@@ -109,8 +136,12 @@ class Ajustes(c: Context) {
         private val TIPOS = mapOf("usuario" to 's', "natural" to 'b', "naturales_apagadas" to 'g', "voz_persona" to 'b', "velocidad" to 'i',
             "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "saluda_entrada" to 'b', "de_fabrica" to 'b',
             "maximo" to 'i', "cola" to 'i', "groserias" to 's', "silenciados" to 'g', "informes" to 'b', "cada_min" to 'i', "logros" to 'b',
-            "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b', "calla_llamadas" to 'b')
-        private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23)
+            "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b', "calla_llamadas" to 'b',
+            "filtro_fuerte" to 'b', "narra" to 'b', "recta_final" to 'b', "predice" to 'b', "castiga" to 'b', "castigos" to 's', "trivia_cada" to 'i', "preguntas" to 's',
+            "solo_mias" to 'b', "vota_pregunta" to 's', "vota_opciones" to 's', "vota_seg" to 'i', "meta_seguidores" to 'i', "meta_taps" to 'i', "meta_compartidos" to 'i',
+            "meta_publico" to 'i', "meta_premio" to 's', "meta_sube" to 'b')
+        private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23, "trivia_cada" to 0..60, "vota_seg" to 15..300,
+            "meta_seguidores" to 0..1_000_000, "meta_taps" to 0..100_000_000, "meta_compartidos" to 0..1_000_000, "meta_publico" to 0..1_000_000)
 
         const val GROSERIAS = "mierda, puta, puto, hijo de puta, concha tu madre, conchatumadre, ctm, csm, chucha, pinga, " +
             "verga, cojudo, cojuda, huevon, huevona, pendejo, pendeja, maricon, cabro, cabron, perra, zorra"

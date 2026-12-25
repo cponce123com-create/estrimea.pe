@@ -10,8 +10,8 @@ import java.net.URLEncoder
 import java.util.TimeZone
 import java.util.zip.GZIPInputStream
 
-/** TAP, PUBLICO y FIN no se leen en voz alta: sirven para los informes. */
-enum class Tipo { CHAT, REGALO, SIGUE, COMPARTE, ENTRA, TAP, PUBLICO, FIN }
+/** TAP, PUBLICO y FIN no se leen en voz alta: sirven para los informes. BATALLA la cuenta el narrador. */
+enum class Tipo { CHAT, REGALO, SIGUE, COMPARTE, ENTRA, TAP, PUBLICO, FIN, BATALLA }
 
 /** Algo que pasó en el live. */
 class Evento(
@@ -30,10 +30,11 @@ class Evento(
     /** En TAP, los taps de todo el live. En PUBLICO, las personas que han pasado. */
     val total: Long = 0,
     /** Dirección de su foto de perfil, si TikTok la envió. */
-    val foto: String = ""
+    val foto: String = "",
+    val batalla: DatoBatalla? = null
 ) {
     fun con(texto: String = this.texto, respondeA: List<String> = this.respondeA) =
-        Evento(tipo, usuario, nombre, texto, cantidad, id, menciones, respondeA, regalo, monedas, total, foto)
+        Evento(tipo, usuario, nombre, texto, cantidad, id, menciones, respondeA, regalo, monedas, total, foto, batalla)
 }
 
 enum class Fase { APAGADO, CONECTANDO, ESPERANDO, EN_VIVO, REINTENTANDO, ERROR }
@@ -60,7 +61,9 @@ class TikTokLive(
     private val alCambiar: (Fase, String) -> Unit,
     /** Avisa el número de sala, a qué hora empezó el live (0 si no se sabe) y la foto de la cuenta. */
     private val alHallarSala: (String, Long, String) -> Unit,
-    private val alLlegar: (Evento) -> Unit
+    private val alLlegar: (Evento) -> Unit,
+    /** Recibe tal cual los mensajes de batalla, para poder corregir la app si TikTok los cambia. */
+    private val registra: (String, ByteArray) -> Unit = { _, _ -> }
 ) {
 
     @Volatile private var activo = false
@@ -69,6 +72,8 @@ class TikTokLive(
     private val vistos = LinkedHashSet<Long>()
     private var inicioMs = 0L
     private var foto = ""
+    /** Número de la cuenta que transmite, o 0 si no se sabe. */
+    @Volatile var numero = 0L; private set
 
     fun empieza() {
         activo = true
@@ -139,6 +144,7 @@ class TikTokLive(
             val estado = estadoLive(t)
             inicioMs = (numeroLive(t, "startTime") ?: 0) * 1000
             foto = fotoCuenta(t)
+            numero = numeroCuenta(t)
             val sala = numeroSala(t)
             // 4 significa que el live terminó; 2, que está al aire.
             if (estado == 4) return null
@@ -154,6 +160,7 @@ class TikTokLive(
                 val estado = estadoLive(parte)
                 inicioMs = (numeroLive(parte, "startTime") ?: 0) * 1000
                 foto = fotoCuenta(parte)
+                numero = numeroCuenta(parte)
                 val sala = numeroSala(parte)
                 if (estado == 4 || sala == null) return null
                 return sala
@@ -295,12 +302,14 @@ class TikTokLive(
             while (c.sigue()) if (c.campo == 2) { val a = c.numero(); return a == 3L || a == 4L } else c.salta()
             return false
         }
+        if ("inkMicBattle" in metodo || "inkmicBattle" in metodo || metodo == "WebcastLinkMicArmies") registra(metodo, cuerpo)
         val evento = lee(metodo, cuerpo, id) ?: return false
         if (id != 0L) {
             if (!vistos.add(id)) return false
             if (vistos.size > 600) vistos.iterator().let { it.next(); it.remove() }
         }
-        if (!viejo && activo) alLlegar(evento)
+        // De una batalla sí interesa lo anterior: así se sabe contra quién es si ya había empezado.
+        if ((!viejo || evento.tipo == Tipo.BATALLA) && activo) alLlegar(evento)
         return false
     }
 
@@ -357,10 +366,13 @@ class TikTokLive(
         }
 
         fun estadoLive(json: String): Int? = numeroLive(json, "status")?.toInt()
+        fun numeroCuenta(json: String): Long = numeroEn(json, "user", "id") ?: 0
 
         /** Un número que está directamente dentro de "liveRoom", sin confundirlo con otros del mismo nombre. */
-        fun numeroLive(json: String, campo: String): Long? {
-            var i = json.indexOf("\"liveRoom\"")
+        fun numeroLive(json: String, campo: String): Long? = numeroEn(json, "liveRoom", campo)
+
+        private fun numeroEn(json: String, objeto: String, campo: String): Long? {
+            var i = json.indexOf("\"$objeto\"")
             if (i < 0) return null
             i = json.indexOf('{', i)
             if (i < 0) return null
@@ -373,7 +385,7 @@ class TikTokLive(
                         var j = i + 1
                         while (j < json.length && json[j] != '"') j += if (json[j] == '\\') 2 else 1
                         if (nivel == 1 && j - i == campo.length + 1 && json.startsWith(campo, i + 1)) {
-                            val m = Regex("\\s*:\\s*(\\d+)").find(json, j + 1)
+                            val m = Regex("\\s*:\\s*\"?(\\d+)").find(json, j + 1)
                             if (m != null && m.range.first == j + 1) return m.groupValues[1].toLongOrNull()
                         }
                         i = j
@@ -386,6 +398,7 @@ class TikTokLive(
 
         /** Convierte un mensaje de TikTok en un evento, o null si no interesa. */
         fun lee(metodo: String, datos: ByteArray, id: Long): Evento? {
+            DatoBatalla.lee(metodo, Proto(datos))?.let { return Evento(Tipo.BATALLA, "", "", id = id, batalla = it) }
             val p = Proto(datos)
             var quien = Persona("", "")
             when (metodo) {

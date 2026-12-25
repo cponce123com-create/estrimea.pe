@@ -79,6 +79,9 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
 
     fun con(): Set<Long> = propios() + fabrica.keys.filter { deFabrica(it) != null }
 
+    /** Los que la persona puso aunque la app ya traía otro. */
+    fun repetidos(): List<Long> = propios().filter { tieneFabrica(it) }
+
     fun propios(): Set<Long> = p.all.keys.filter { it.startsWith("s_") }.mapNotNull { it.drop(2).toLongOrNull() }.toSet()
 
     /**
@@ -110,6 +113,17 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
 
     companion object {
         private val CLAVE = Regex("([snq])_(-?\\d{1,18})")
+        /** Un sonido para un momento de la batalla o de un juego. */
+        class Momento(val id: Long, val nombre: String, val ejemplo: String)
+
+        val DE_JUEGOS = listOf(
+            Momento(Narrador.INICIO, "Cuando empieza la batalla", "¡Empieza la batalla! ¡Todos a dar taps!"),
+            Momento(Narrador.RECTA, "Últimos 30 segundos", "¡Treinta segundos! ¡Todo por el todo!"),
+            Momento(Narrador.VICTORIA, "Cuando ganamos", "¡Ganamos la batalla!"),
+            Momento(Narrador.DERROTA, "Cuando perdemos", "Esta vez nos ganaron. ¡Vamos por la revancha!"),
+            Momento(Metas.CUMPLIDA, "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!"),
+            Momento(Juegos.ACIERTO, "Respuesta correcta", "¡María acertó!"))
+
         val RANGOS = listOf(
             Rango(100, Int.MAX_VALUE, -100, "De 100 monedas para arriba"),
             Rango(50, 99, -50, "De 50 a 99 monedas"))

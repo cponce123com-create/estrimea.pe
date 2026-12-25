@@ -54,6 +54,12 @@ class ServicioFlotante : Service() {
     private var estado: TextView? = null
     private var nota: TextView? = null
     private var pausa: Boton? = null
+    private var marcador: TextView? = null
+    private var jugar: Boton? = null
+    private var juego: ScrollView? = null
+    private var comoVa: TextView? = null
+    private var corta: View? = null
+    private var jugando = false
     private val filas = LinkedHashMap<Motor.Linea, FilaChat>()
     private var lista: LinearLayout? = null
     private var rollo: ScrollView? = null
@@ -285,7 +291,10 @@ class ServicioFlotante : Service() {
         estado = textos.pon(letra("", 13f, Tema.SUAVE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, arriba = 1)
         cabeza.pon(icono(R.drawable.ic_minimizar, "Volver a la burbuja") { quitaTodo(); muestraBurbuja() }, 48, 48)
         c.pon(cabeza)
+        marcador = c.pon(letra("", 15f, Tema.MENTA, true).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(8)); muestra(false) })
         c.pon(View(this).apply { setBackgroundColor(Tema.PIEZA_ALTA) }, -1, 1)
+        juego = c.pon(ScrollView(this).apply { addView(vistaJuegos()); isVerticalScrollBarEnabled = false; muestra(false) }, -1, 0, 1f)
+        jugando = false
         vacio = c.pon(letra("Los comentarios aparecerán aquí.", 14f, Tema.SUAVE).apply { gravity = Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24)) }, -1, 0, 1f)
         lista = columna(6)
         rollo = c.pon(ScrollView(this).apply { addView(lista); isVerticalScrollBarEnabled = false }, -1, 0, 1f)
@@ -297,6 +306,7 @@ class ServicioFlotante : Service() {
         val barra = c.pon(fila().apply { setPadding(dp(4), dp(4), dp(4), dp(4)) })
         pausa = barra.pon(Boton(this, R.drawable.ic_pausa, "Pausar") { Motor.lector.pausado = !Motor.lector.pausado }, 0, 56, 1f)
         barra.pon(Boton(this, R.drawable.ic_saltar, "Saltar") { Motor.lector.salta() }, 0, 56, 1f)
+        jugar = barra.pon(Boton(this, R.drawable.ic_jugar, "Jugar") { jugando = !jugando; pintada = -1; pinta() }, 0, 56, 1f)
         barra.pon(Boton(this, R.drawable.ic_cuenta, "Cuenta") { abreApp(MainActivity.CUENTA) }, 0, 56, 1f)
         barra.pon(Boton(this, R.drawable.ic_ajustes, "Ajustes") { abreApp(MainActivity.AJUSTES) }, 0, 56, 1f)
         val p = lugar(anchoPanel(), altoPanel(), px, py)
@@ -310,7 +320,21 @@ class ServicioFlotante : Service() {
         burbuja?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         panel?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         burbuja = null; panel = null
-        foto = null; titulo = null; estado = null; nota = null; pausa = null; filas.clear(); lista = null; rollo = null; vacio = null
+        foto = null; titulo = null; estado = null; nota = null; pausa = null; filas.clear(); marcador = null; jugar = null; juego = null; comoVa = null; corta = null; lista = null; rollo = null; vacio = null
+    }
+
+    /** Los juegos, para lanzarlos sin salir de TikTok. */
+    private fun vistaJuegos(): View {
+        val c = columna(14)
+        comoVa = c.pon(letra("", 14f, Tema.MENTA).apply { setPadding(0, 0, 0, dp(10)); muestra(false) })
+        corta = c.pon(boton("Terminar el juego") { Motor.terminaJuego(); pinta() })
+        fun lanza(e: String?) { if (e != null) aviso(e) else pinta() }
+        val f = c.pon(fila(), arriba = 8)
+        f.pon(boton("Una pregunta", true) { lanza(Motor.lanzaTrivia(1)) }, 0, -2, 1f)
+        f.pon(boton("Ronda de 5") { lanza(Motor.lanzaTrivia(5)) }, 0, -2, 1f, izquierda = 8)
+        c.pon(boton("Votación: ${Motor.ajustes.votaPregunta.take(40)}") { lanza(Motor.lanzaVotacion()) }, arriba = 8)
+        c.pon(boton("Decir cómo vamos") { lanza(Motor.diceComoVamos()) }, arriba = 8)
+        return c
     }
 
     /** Un botón de la barra de abajo: dibujo y nombre. */
@@ -364,7 +388,20 @@ class ServicioFlotante : Service() {
         val que = if (suena != null) "Leyendo a ${suena.nombre}" else texto
         estado?.text = if (Motor.fase == Fase.EN_VIVO && gente >= 0) "${Numeros.cifra(gente)} viendo · $que" else que
         pausa?.cambia(if (pausado) R.drawable.ic_leer else R.drawable.ic_pausa, if (pausado) "Seguir" else "Pausar")
-        if (lista != null) pintaChat()
+        val ahora = System.currentTimeMillis()
+        marcador?.apply {
+            val m = Motor.narrador.marcador(ahora)
+            muestra(m.isNotEmpty()); text = m
+            setTextColor(if (m.startsWith("Perdiendo")) Tema.ROJO else if (m.startsWith("Empate")) Tema.AMBAR else Tema.MENTA)
+        }
+        jugar?.cambia(if (jugando) R.drawable.ic_leer else R.drawable.ic_jugar, if (jugando) "Chat" else "Jugar")
+        juego?.muestra(jugando)
+        if (jugando) {
+            vacio?.muestra(false); rollo?.muestra(false); if (!Motor.ajustes.noAbre) nota?.muestra(false)
+            val t = PantallaJuegos.estadoVotos(ahora).ifEmpty { PantallaJuegos.estadoTrivia().ifEmpty { Motor.juegos.ultimo } }
+            comoVa?.apply { text = t; muestra(t.isNotEmpty()) }
+            corta?.muestra(Motor.juegos.activo)
+        } else if (lista != null) pintaChat()
         for ((l, v) in filas) v.suena(suena != null && l.evento === suena)
         if (avisoFase != texto) {
             avisoFase = texto

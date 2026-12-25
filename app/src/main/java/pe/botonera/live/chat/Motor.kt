@@ -22,6 +22,14 @@ object Motor {
     lateinit var lector: Lector; private set
     lateinit var catalogo: Catalogo; private set
     lateinit var sonidos: Sonidos; private set
+    lateinit var juegos: Juegos; private set
+    lateinit var historial: Historial; private set
+    lateinit var registro: Registro; private set
+    var narrador = nuevoNarrador(); private set
+    val metas = Metas()
+    private var banco: List<Pregunta> = emptyList()
+    private var proximaTrivia = 0L
+    private var frases = 0
 
     /** Nombres vistos en el chat, para reconocerlos cuando alguien los nombra con arroba. */
     private val conocidos = LinkedHashSet<String>()
@@ -38,7 +46,7 @@ object Motor {
     private var audio: AudioManager? = null
     /** Android no avisa de las llamadas sin pedir permiso para el teléfono, así que se mira cada segundo si hay una. */
     private val oreja = object : Runnable {
-        override fun run() { if (encendido) { lector.enLlamada = ajustes.callaLlamadas && hayLlamada(); hilo.postDelayed(this, 1_000) } }
+        override fun run() { if (encendido) { lector.enLlamada = ajustes.callaLlamadas && hayLlamada(); juega(); hilo.postDelayed(this, 1_000) } }
     }
 
     // Las llamadas por internet se marcan igual que un live con invitados (modo 3): si se tomaran en cuenta, la app callaría en esos lives.
@@ -68,6 +76,10 @@ object Motor {
         sonidos = Sonidos(c.applicationContext) { ajustes.deFabrica }
         catalogo = Catalogo(c.applicationContext, ajustes) { avisa() }
         lector = Lector(c.applicationContext, ajustes) { avisa() }
+        historial = Historial({ ajustes.batallas }) { ajustes.batallas = it }
+        registro = Registro(c.applicationContext.filesDir)
+        banco = try { c.applicationContext.assets.open("trivia.txt").use { Pregunta.lista(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: java.io.IOException) { emptyList() }
+        juegos = Juegos({ n, u -> llama(n, u) }, { dice(it, "juego${frases++}") }, { sacaPregunta() })
     }
 
     /** La cuenta que se estaba leyendo cuando el celular cerró la app. */
@@ -94,6 +106,7 @@ object Motor {
         ajustes.leyendoA = quien
         lineas.clear(); version++
         conocidos.clear()
+        narrador = nuevoNarrador()
         lector.pausado = false
         fase = Fase.CONECTANDO
         detalle = "Conectando"
@@ -101,7 +114,7 @@ object Motor {
         val cambia = { f: Fase, t: String -> hilo.post { if (mio == turno) { fase = f; detalle = t; avisa() } }; Unit }
         val sala = { t: String, inicio: Long, f: String -> hilo.post { if (mio == turno) { if (f.isNotEmpty()) foto = f; empiezaSala(t, inicio) } }; Unit }
         val llega = { e: Evento -> hilo.post { if (mio == turno) recibe(e) }; Unit }
-        fuente = TikTokLive(cuenta, ajustes.llave, cambia, sala, llega).also { it.empieza() }
+        fuente = TikTokLive(cuenta, ajustes.llave, cambia, sala, llega) { m, b -> registro.suma(m, b) }.also { it.empieza() }
         hilo.removeCallbacks(reloj)
         hilo.postDelayed(reloj, 5_000)
         hilo.removeCallbacks(oreja)
@@ -117,6 +130,9 @@ object Motor {
         val ahora = System.currentTimeMillis()
         datos = Estadisticas(cuenta, sala, inicio, ahora)
         resumidor = nuevoResumidor()
+        metas.olvida()
+        juegos.borraPuntos()
+        proximaTrivia = ahora + ajustes.triviaCada * 60_000L
         proximoInforme = ahora + ajustes.cadaMin * 60_000L
     }
 
@@ -129,14 +145,118 @@ object Motor {
 
     private fun revisa() {
         val d = datos ?: return
-        if (fase != Fase.EN_VIVO || !ajustes.informes || lector.callado) return
+        if (fase != Fase.EN_VIVO || lector.callado) return
         val ahora = System.currentTimeMillis()
+        val enBatalla = ajustes.narra && narrador.activa
+        if (!(enBatalla && narrador.recta(ahora))) miraMetas(d, ahora)
+        // En plena batalla manda el marcador: el informe espera.
+        if (!ajustes.informes || enBatalla) return
         val logro = if (ajustes.logros) resumidor.logro(d, ahora, apodo()) else null
         if (logro != null) lector.informa(logro)
         else if (ahora >= proximoInforme) {
             proximoInforme = ahora + ajustes.cadaMin * 60_000L
             lector.informa(resumidor.informe(d, ahora, apodo()))
         }
+    }
+
+    // ---------- Batallas y juegos ----------
+
+    private fun llama(nombre: String, usuario: String) = Filtro.nombreHablado(nombre, usuario, ajustes.reglas().groserias)
+
+    private fun nuevoNarrador(): Narrador = Narrador({ cuenta }, { fuente?.numero ?: 0 }, { n, u -> llama(n, u) }) { historial.contra(it) }
+
+    private fun dice(d: Dicho, clave: String) {
+        val s = if (d.sonido != 0L) sonidos.de(d.sonido) else null
+        lector.urgente(if (s == null || s.gracias) d.texto else "", clave, s?.let { audio(it) })
+    }
+
+    private fun narra(d: Dicho) {
+        val ahora = System.currentTimeMillis()
+        when (d.que) {
+            Dicho.Que.EMPIEZA -> {
+                juegos.termina()
+                if (!ajustes.narra) return
+                dice(d, "batalla!")
+                if (ajustes.predice && !lector.callado && narrador.queda(ahora).let { it < 0 || it > 100_000 })
+                    juegos.vota("¿Quién gana?", listOf("nosotros", narrador.rival.ifEmpty { "el rival" }), 40, ahora, Votacion.Clase.PREDICCION)
+            }
+            Dicho.Que.TERMINA -> {
+                val f = narrador.fin
+                val acierto = if (f != null) juegos.revela(f.gano) else { juegos.termina(); "" }
+                if (f != null) historial.suma(f, ahora)
+                if (!ajustes.narra) return
+                dice(Dicho("${d.texto} $acierto".trim(), d.sonido), "batalla!")
+                if (f != null && f.gano < 0 && ajustes.castiga && !lector.callado)
+                    juegos.vota("El público elige el castigo.", ajustes.castigos.split('\n'), 40, ahora, Votacion.Clase.CASTIGO)
+            }
+            Dicho.Que.NADA -> if (ajustes.narra) dice(d, "batalla")
+        }
+    }
+
+    /** Una vez por segundo: el reloj de la batalla y de los juegos. */
+    private fun juega() {
+        val ahora = System.currentTimeMillis()
+        for (d in narrador.tic(ahora)) narra(d)
+        juegos.tic(ahora)
+        if (ajustes.triviaCada > 0 && ahora >= proximaTrivia && fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa) {
+            proximaTrivia = ahora + ajustes.triviaCada * 60_000L
+            juegos.trivia(ahora, 1)
+        }
+        if (narrador.activa || juegos.activo) avisa()
+    }
+
+    fun reprogramaTrivia() { proximaTrivia = System.currentTimeMillis() + ajustes.triviaCada * 60_000L }
+
+    private fun miraMetas(d: Estadisticas, ahora: Long) {
+        val recien = ahora - d.conectadoMs < 45_000
+        for (clave in Metas.NOMBRES.keys) {
+            val v = valorMeta(d, clave)
+            if (v < 0) continue
+            metas.mira(clave, v, ajustes.meta(clave).toLong(), ajustes.metaSube, ajustes.metaPremio, ahora, recien)?.let { dice(it, "meta"); return }
+        }
+    }
+
+    /** Lo que va de una meta, o -1 si no se sabe. */
+    fun valorMeta(d: Estadisticas?, clave: String): Long = if (d == null) -1 else when (clave) {
+        "seguidores" -> d.siguieron.size.toLong(); "taps" -> d.taps; "compartidos" -> d.compartidas
+        else -> if (d.hayPublico) d.viendo else -1
+    }
+
+    private fun sacaPregunta(): Pregunta? {
+        val mias = Pregunta.lista(ajustes.preguntas)
+        val todas = if (ajustes.soloMias && mias.isNotEmpty()) mias else mias + banco
+        if (todas.isEmpty()) return null
+        val usadas = ajustes.triviaUsadas
+        val clave = { p: Pregunta -> enLlano(p.texto).hashCode().toString() }
+        val libres = todas.filter { clave(it) !in usadas }
+        val p = libres.ifEmpty { todas }.random()
+        ajustes.triviaUsadas = (if (libres.isEmpty()) emptySet() else usadas) + clave(p)
+        return p
+    }
+
+    /** Por qué no se puede jugar ahora, o null si se puede. */
+    private fun noSePuede(): String? = when {
+        fase != Fase.EN_VIVO -> "Primero conéctate a un live"
+        lector.callado -> "Quita la pausa primero"
+        else -> null
+    }
+
+    fun lanzaTrivia(cuantas: Int): String? = noSePuede() ?: run {
+        juegos.cierraVotacion(); juegos.termina()
+        if (juegos.trivia(System.currentTimeMillis(), cuantas)) { avisa(); null } else "No hay preguntas"
+    }
+
+    fun lanzaVotacion(): String? = noSePuede() ?: run {
+        juegos.termina()
+        if (juegos.vota(ajustes.votaPregunta.trim().ifEmpty { "¿Qué eligen?" }, ajustes.votaOpciones.split('\n'), ajustes.votaSeg, System.currentTimeMillis())) { avisa(); null }
+        else "Escribe al menos dos opciones en la pestaña Juegos"
+    }
+
+    fun terminaJuego() { if (juegos.votacion != null) juegos.cierraVotacion() else juegos.termina(); avisa() }
+
+    fun diceComoVamos(): String? = noSePuede() ?: run {
+        val t = if (narrador.activa) narrador.comoVa(System.currentTimeMillis()) else juegos.tabla()
+        if (t == null) "Todavía no hay puntos" else { dice(Dicho(t), "comovamos"); null }
     }
 
     /** Al cambiar cada cuánto se informa, el plazo empieza de nuevo. */
@@ -171,10 +291,17 @@ object Motor {
         detalle = ""
         if (this::ajustes.isInitialized) ajustes.leyendoA = ""
         if (this::lector.isInitialized) { lector.limpia(); lector.enLlamada = false }
+        if (this::juegos.isInitialized) juegos.termina()
+        narrador = nuevoNarrador()
         avisa()
     }
 
     private fun recibe(llegado: Evento) {
+        if (llegado.tipo == Tipo.BATALLA) {
+            for (d in narrador.llega(llegado.batalla ?: return, System.currentTimeMillis())) narra(d)
+            avisa()
+            return
+        }
         datos?.anota(llegado)
         if (foto.isEmpty() && llegado.foto.isNotEmpty() && llegado.usuario.equals(cuenta, true)) foto = llegado.foto
         if (llegado.tipo == Tipo.TAP || llegado.tipo == Tipo.PUBLICO || llegado.tipo == Tipo.ENTRA) {
@@ -185,13 +312,20 @@ object Motor {
         }
         if (llegado.tipo == Tipo.FIN) {
             val d = datos
+            juegos.termina()
             if (d != null && ajustes.informes) lector.informa(resumidor.cierre(d, System.currentTimeMillis(), apodo()))
             return
         }
         if (llegado.usuario.lowercase() in ajustes.silenciados) return
         val e = completa(llegado)
-        val frase = filtro.frase(e, ajustes.reglas(), SystemClock.elapsedRealtime())
+        var frase = filtro.frase(e, ajustes.reglas(), SystemClock.elapsedRealtime())
         if (e.tipo == Tipo.ENTRA && frase == null) return
+        if (e.tipo == Tipo.CHAT) {
+            val ahora = System.currentTimeMillis()
+            // Las respuestas y los votos se cuentan, pero no se leen uno por uno. Quien transmite no juega en su propio live.
+            val juega = !e.usuario.equals(cuenta, true) && juegos.llega(e.usuario, e.nombre, llegado.texto, ahora)
+            if (juega || (ajustes.narra && ajustes.rectaFinal && narrador.recta(ahora))) frase = null
+        }
         lineas.addLast(Linea(e, frase != null && !lector.callado))
         while (lineas.size > 40) lineas.removeFirst()
         version++
@@ -233,7 +367,8 @@ object Motor {
     /** Suena tal como sonará en el live. */
     fun pruebaRegalo(r: Regalo) {
         val s = sonidos.de(r.id)
-        val t = if (s == null || s.gracias) "María regaló " + (if (r.id < 0) "un regalo de ${-r.id} monedas" else Decir.regalo(comoSeDice(r), 1)) + ". ¡Muchas gracias!" else ""
+        val juego = Sonidos.DE_JUEGOS.firstOrNull { it.id == r.id }
+        val t = if (s != null && !s.gracias) "" else if (juego != null) juego.ejemplo else if (s == null || s.gracias) "María regaló " + (if (r.id < 0) "un regalo de ${-r.id} monedas" else Decir.regalo(comoSeDice(r), 1)) + ". ¡Muchas gracias!" else ""
         lector.pruebaRegalo(t, s?.let { audio(it) })
     }
 
