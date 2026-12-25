@@ -238,7 +238,8 @@ class ServicioFlotante : Service() {
         foto?.apply { pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
         titulo?.text = "@${Motor.cuenta}"
         val gente = Motor.viendo()
-        estado?.text = if (Motor.fase == Fase.EN_VIVO && gente >= 0) "$texto · ${Numeros.cifra(gente)} viendo" else texto
+        val que = if (suena != null) "Leyendo a ${suena.nombre}" else texto
+        estado?.text = if (Motor.fase == Fase.EN_VIVO && gente >= 0) "${Numeros.cifra(gente)} viendo · $que" else que
         pausa?.cambia(if (pausado) R.drawable.ic_leer else R.drawable.ic_pausa, if (pausado) "Seguir" else "Pausar")
         if (lista != null) pintaChat()
         for ((l, v) in filas) v.suena(suena != null && l.evento === suena)

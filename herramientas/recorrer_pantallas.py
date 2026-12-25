@@ -154,7 +154,9 @@ toca("@usuario", 1); sh("input text piateria.happyworld"); time.sleep(1); sh("in
 toca("Leer este chat", 14); foto("live-conectado", True)
 sh("input keyevent 3"); time.sleep(3); foto("burbuja", True)
 sh("input tap 981 620"); time.sleep(4); foto("panel", True); cierres()
-time.sleep(8); foto("panel-despues", True)
+sh("input tap 540 1085")  # repetir el último mensaje: se resalta mientras suena
+for i in range(5):
+    time.sleep(0.5); foto(f"suena-{i}", True)
 Y = 1380
 sh(f"input tap 189 {Y}"); time.sleep(2); foto("panel-pausa", True); sh(f"input tap 189 {Y}"); time.sleep(1)
 sh(f"input tap 656 {Y}"); time.sleep(5); foto("vuelve-cuenta", True); cierres()
