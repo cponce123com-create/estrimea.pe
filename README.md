@@ -9,7 +9,8 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 - En las respuestas con arroba dice quién le responde a quién.
 - Dice los regalos en español y permite ponerles un audio recortado en la app, uno por uno o por precio.
 - Da informes cada cierto tiempo: público, seguidores, compartidos, taps, comentarios y regalos.
-- Muestra una burbuja encima de otras apps.
+- Muestra una burbuja encima de otras apps. Arrastrarla arriba cierra todo; abajo, la oculta.
+- Se calla durante las llamadas y retoma la lectura si el celular la cierra.
 - Exporta y recupera el perfil, con ajustes y audios.
 - Pide un PIN semanal a quien recién la instala, si se configura el servidor.
 
@@ -19,13 +20,15 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 | --- | --- |
 | `app/` | La app |
 | `servidor/` | El candado con PIN y el panel de administración |
-| `herramientas/` | Descarga del motor y del modelo de voz |
+| `herramientas/` | Descarga de las voces, firma y prueba en un celular virtual |
 
 ## Compilar la app
 
 Cada cambio ejecuta "Compilar APK" en la pestaña **Actions**. Al terminar, el archivo queda en **Artifacts**.
 
-Para que el APK se pueda instalar encima del anterior, hay que firmarlo siempre con la misma llave. No está en el repositorio: guárdala como secreto con el nombre `LLAVE_FIRMA` en **Settings > Secrets and variables > Actions**, convertida a base64.
+Android solo deja instalar una versión encima de otra si las dos llevan la misma firma. La llave no está en el repositorio: vive en `Estrimea-firma.zip`, que hay que guardar en un lugar privado y con copia. Sin ella no se puede actualizar la app.
+
+Para que Actions entregue el APK ya firmado, crea en **Settings > Secrets and variables > Actions** un secreto llamado `FIRMA` y pega el contenido de `FIRMA.txt`, que viene en ese zip. Hazlo solo con el repositorio en privado. `herramientas/firmar.sh` firma un APK a mano.
 
 Con cada versión nueva, sube de uno en uno `versionCode` en `app/build.gradle.kts` y `NUMERO` en `Informe.kt`.
 
@@ -40,6 +43,8 @@ Con cada versión nueva, sube de uno en uno `versionCode` en `app/build.gradle.k
 El PIN cambia los lunes a medianoche de Lima. Quien ya entró no lo necesita más, ni siquiera al actualizar. Si desinstala la app, sí.
 
 TikTok no permite comprobar si alguien siguió una cuenta: el panel muestra quién tocó el botón **Seguir**.
+
+El aviso de privacidad está en `/privacidad` y también dentro de la app. Si cambia uno, cambia el otro.
 
 `npm test` dentro de `servidor/` prueba todo el recorrido. Necesita una base de datos vacía en `DATABASE_URL`.
 
@@ -61,6 +66,7 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Motor.kt`, `Ajustes.kt` | Une todo y recuerda los ajustes |
 | `ServicioFlotante.kt`, `Fotos.kt` | Burbuja, panel, notificación y fotos de perfil |
 | `MainActivity.kt`, `Tema.kt` | Pantallas |
+| `Cuidado.kt` | Guía de batería por marca y aviso de privacidad |
 | `Informe.kt` | Informe de errores |
 
 `com/k2fsa/sherpa/onnx/Tts.kt` pertenece al motor de voz. No cambies su nombre ni sus campos: el motor los busca así.
