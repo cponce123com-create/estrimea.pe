@@ -465,6 +465,11 @@ class MainActivity : Activity() {
         t.pon(deslizador("Comentarios en espera", 1, 20, a.cola, { "$it" }) { a.cola = it }, arriba = 10)
         t.pon(letra("Si llegan más, se saltan los más antiguos para que la voz no se atrase.", 13f, Tema.SUAVE))
 
+        val b = cuerpo.pon(tarjeta(), arriba = 12)
+        b.pon(letra("Burbuja flotante", 17f, Tema.TEXTO, true))
+        b.pon(letra("Arrástrala hacia arriba para cerrar todo, o hacia abajo para ocultarla y seguir leyendo.", 14f, Tema.SUAVE), arriba = 4)
+        b.pon(interruptor("Aclarar cuando no la uso", "Así no tapa el video.", a.atenuar) { a.atenuar = it }, arriba = 8)
+
         val g = cuerpo.pon(tarjeta(), arriba = 12)
         g.pon(letra("Palabras prohibidas", 17f, Tema.TEXTO, true))
         g.pon(letra("Un comentario con alguna de estas palabras no se lee. Sepáralas con comas.", 14f, Tema.SUAVE), arriba = 4)

@@ -1,6 +1,8 @@
 package pe.botonera.live.chat
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,7 +12,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -18,6 +22,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -35,6 +40,9 @@ class ServicioFlotante : Service() {
     private var burbuja: Foto? = null
     private var panel: LinearLayout? = null
     private var abierto = false
+    private var oculta = false
+    private var zonaCerrar: Zona? = null
+    private var zonaOcultar: Zona? = null
     private var bx = 0
     private var by = 0
     private var px = 0
@@ -61,7 +69,10 @@ class ServicioFlotante : Service() {
         super.onCreate()
         Motor.prepara(this)
         ventanas = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        bx = ancho() - dp(LADO + 8); by = dp(180)
+        // La burbuja vuelve al lado y a la altura donde la dejaste.
+        val a = Motor.ajustes
+        bx = if (a.burbujaIzquierda) dp(8) else ancho() - dp(LADO + 8)
+        by = if (a.burbujaAltura < 0) dp(180) else alto() * a.burbujaAltura / 1000
         px = (ancho() - anchoPanel()) / 2; py = dp(90)
         Motor.oye(refresca)
     }
@@ -71,11 +82,12 @@ class ServicioFlotante : Service() {
         val n = notificacion()
         if (Build.VERSION.SDK_INT >= 29) startForeground(AVISO, n, TIPO_MEDIOS) else startForeground(AVISO, n)
         when (i?.action) {
-            APAGA -> { Motor.para(); stopSelf(); return START_NOT_STICKY }
+            APAGA -> { cierraTodo(); return START_NOT_STICKY }
             PAUSA -> Motor.lector.pausado = !Motor.lector.pausado
+            else -> if (oculta) { oculta = false; notifica() }
         }
         if (!Motor.encendido) { stopSelf(); return START_NOT_STICKY }
-        if (Settings.canDrawOverlays(this) && burbuja == null && panel == null) muestraBurbuja()
+        if (Settings.canDrawOverlays(this) && !oculta && burbuja == null && panel == null) muestraBurbuja()
         return START_NOT_STICKY
     }
 
@@ -118,8 +130,97 @@ class ServicioFlotante : Service() {
             setOnClickListener { quitaTodo(); muestraPanel() }
         }
         val p = lugar(lado, lado, bx, by)
-        mueve(v, v, p, true) { x, y -> bx = x; by = y }
-        if (agrega(v, p)) { burbuja = v; abierto = false; pinta() }
+        mueve(v, v, p, true) { x, y ->
+            bx = x; by = y
+            Motor.ajustes.burbujaIzquierda = x + lado / 2 < ancho() / 2
+            Motor.ajustes.burbujaAltura = y * 1000 / maxOf(1, alto())
+        }
+        if (agrega(v, p)) { burbuja = v; abierto = false; pinta(); hilo.postDelayed(atenua, 4_000) }
+    }
+
+    /** Sin uso, la burbuja se aclara para no tapar el video. */
+    private val atenua = Runnable { if (Motor.ajustes.atenuar) burbuja?.animate()?.alpha(0.5f)?.setDuration(400)?.start() }
+
+    private fun despierta() {
+        hilo.removeCallbacks(atenua)
+        burbuja?.animate()?.alpha(1f)?.setDuration(120)?.start()
+    }
+
+    // ---------- Arrastrar para cerrar u ocultar ----------
+
+    /** Una franja que aparece al arrastrar la burbuja. Se enciende cuando el dedo está encima. */
+    private class Zona(c: Context, private val arriba: Boolean, dibujo: Int, private val invita: String, private val suelta: String, private val color: Int) : LinearLayout(c) {
+        private val pastilla = c.fila()
+        private val icono = ImageView(c)
+        private val texto = c.letra(invita, 15f, Tema.TEXTO, true)
+        private val donde = IntArray(2)
+        var encima = false; private set
+
+        init {
+            setGravity(Gravity.CENTER)
+            background = GradientDrawable(if (arriba) GradientDrawable.Orientation.TOP_BOTTOM else GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(Color.argb(235, 15, 17, 23), Color.argb(170, 15, 17, 23), Color.TRANSPARENT))
+            icono.setImageResource(dibujo)
+            pastilla.setPadding(c.dp(18), c.dp(12), c.dp(20), c.dp(12))
+            pastilla.pon(icono, 24, 24)
+            pastilla.pon(texto, -2, -2, izquierda = 10)
+            pon(pastilla, -2, -2)
+            pinta()
+        }
+
+        /** Devuelve verdadero si el dedo acaba de entrar. */
+        fun mira(y: Float): Boolean {
+            if (!isLaidOut) return false
+            getLocationOnScreen(donde)
+            val ahora = if (arriba) y < donde[1] + height else y >= donde[1]
+            if (ahora == encima) return false
+            encima = ahora; pinta()
+            return ahora
+        }
+
+        private fun pinta() {
+            pastilla.background = if (encima) forma(color, context.dp(28)) else forma(Tema.PIEZA_ALTA, context.dp(28))
+            val c = if (encima) Tema.FONDO else Tema.TEXTO
+            texto.text = if (encima) suelta else invita
+            texto.setTextColor(c); icono.imageTintList = ColorStateList.valueOf(c)
+        }
+    }
+
+    private fun muestraZonas() {
+        if (zonaCerrar != null) return
+        val c = Zona(this, true, R.drawable.ic_cerrar, "Cerrar Estrimea", "Suelta para cerrar", Tema.ROJO)
+        val o = Zona(this, false, R.drawable.ic_ocultar, "Ocultar y seguir leyendo", "Suelta para ocultar", Tema.MENTA)
+        if (agregaZona(c, Gravity.TOP)) zonaCerrar = c
+        if (agregaZona(o, Gravity.BOTTOM)) zonaOcultar = o
+    }
+
+    private fun agregaZona(z: Zona, lado: Int): Boolean {
+        val p = WindowManager.LayoutParams(-1, dp(112), VENTANA_ENCIMA,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT)
+        p.gravity = lado
+        p.windowAnimations = android.R.style.Animation_Toast
+        return agrega(z, p)
+    }
+
+    private fun quitaZonas() {
+        for (z in listOfNotNull(zonaCerrar, zonaOcultar)) try { ventanas.removeView(z) } catch (_: Exception) {}
+        zonaCerrar = null; zonaOcultar = null
+    }
+
+    private fun oculta() {
+        oculta = true
+        quitaTodo()
+        notifica()
+        aviso("Sigo leyendo. Abre Estrimea para verla otra vez.")
+    }
+
+    /** Desconecta, quita la burbuja y la notificación, y cierra también la app. */
+    private fun cierraTodo() {
+        Motor.para()
+        quitaTodo()
+        try { for (t in (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).appTasks) t.finishAndRemoveTask() } catch (_: Exception) {}
+        stopSelf()
+        aviso("Estrimea se cerró")
     }
 
     /** Permite arrastrar [ventana] desde [asa]. Un toque corto cuenta como clic. */
@@ -129,27 +230,44 @@ class ServicioFlotante : Service() {
         var x0 = 0; var y0 = 0; var tx = 0f; var ty = 0f; var arrastra = false
         asa.setOnTouchListener { v, m ->
             when (m.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = p.x; y0 = p.y; tx = m.rawX; ty = m.rawY; arrastra = false }
+                MotionEvent.ACTION_DOWN -> { if (alBorde) despierta(); x0 = p.x; y0 = p.y; tx = m.rawX; ty = m.rawY; arrastra = false }
                 MotionEvent.ACTION_MOVE -> {
-                    if (abs(m.rawX - tx) > margen || abs(m.rawY - ty) > margen) arrastra = true
+                    if (abs(m.rawX - tx) > margen || abs(m.rawY - ty) > margen) { if (!arrastra && alBorde) muestraZonas(); arrastra = true }
                     if (arrastra) {
                         p.x = (x0 + (m.rawX - tx).toInt()).coerceIn(0, maxOf(0, ancho() - ventana.width))
                         p.y = (y0 + (m.rawY - ty).toInt()).coerceIn(0, maxOf(0, alto() - ventana.height))
                         if (ventana.isAttachedToWindow) ventanas.updateViewLayout(ventana, p)
+                        val entro = zonaCerrar?.mira(m.rawY) == true
+                        if (zonaOcultar?.mira(m.rawY) == true || entro) v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     }
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (!arrastra) v.performClick()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val soltado = m.actionMasked == MotionEvent.ACTION_UP
+                    val cierra = soltado && zonaCerrar?.encima == true
+                    val esconde = soltado && zonaOcultar?.encima == true
+                    quitaZonas()
+                    if (cierra) cierraTodo()
+                    else if (esconde) oculta()
                     else {
-                        if (alBorde) {
-                            p.x = if (p.x + ventana.width / 2 < ancho() / 2) dp(8) else ancho() - ventana.width - dp(8)
-                            if (ventana.isAttachedToWindow) ventanas.updateViewLayout(ventana, p)
+                        if (!arrastra) { if (soltado) v.performClick() }
+                        else {
+                            val x = if (!alBorde) p.x else if (p.x + ventana.width / 2 < ancho() / 2) dp(8) else ancho() - ventana.width - dp(8)
+                            guarda(x, p.y)
+                            if (x != p.x) desliza(ventana, p, x)
                         }
-                        guarda(p.x, p.y)
+                        if (alBorde) { hilo.removeCallbacks(atenua); hilo.postDelayed(atenua, 4_000) }
                     }
                 }
             }
             true
+        }
+    }
+
+    private fun desliza(ventana: View, p: WindowManager.LayoutParams, x: Int) {
+        ValueAnimator.ofInt(p.x, x).apply {
+            duration = 180
+            addUpdateListener { if (ventana.isAttachedToWindow) { p.x = it.animatedValue as Int; ventanas.updateViewLayout(ventana, p) } }
+            start()
         }
     }
 
@@ -184,6 +302,8 @@ class ServicioFlotante : Service() {
     }
 
     private fun quitaTodo() {
+        hilo.removeCallbacks(atenua)
+        quitaZonas()
         burbuja?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         panel?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         burbuja = null; panel = null
@@ -245,7 +365,7 @@ class ServicioFlotante : Service() {
         for ((l, v) in filas) v.suena(suena != null && l.evento === suena)
         if (avisoFase != texto) {
             avisoFase = texto
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(AVISO, notificacion())
+            notifica()
         }
     }
 
@@ -267,6 +387,8 @@ class ServicioFlotante : Service() {
 
     // ---------- Notificación ----------
 
+    private fun notifica() { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(AVISO, notificacion()) }
+
     private fun notificacion(): Notification {
         val n = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         n.createNotificationChannel(NotificationChannel(CANAL, "Lector de chat", 2 /* baja: sin sonido */))
@@ -279,7 +401,8 @@ class ServicioFlotante : Service() {
             .setContentIntent(abre)
             .setOngoing(true)
             .addAction(accion(PAUSA, 1, if (pausado) "Seguir" else "Pausar"))
-            .addAction(accion(APAGA, 2, "Desconectar"))
+            .apply { if (oculta) addAction(accion(MUESTRA, 3, "Mostrar burbuja")) }
+            .addAction(accion(APAGA, 2, "Cerrar"))
             .build()
     }
 
@@ -294,9 +417,10 @@ class ServicioFlotante : Service() {
         private const val LADO = 56
         private const val APAGA = "apaga"
         private const val PAUSA = "pausa"
+        private const val MUESTRA = "muestra"
         private const val TIPO_MEDIOS = 2          // FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         private const val VENTANA_ENCIMA = 2038    // TYPE_APPLICATION_OVERLAY
-        private val PANEL = android.graphics.Color.argb(248, 15, 17, 23)
+        private val PANEL = Color.argb(248, 15, 17, 23)
 
         fun enciende(c: Context) { c.startForegroundService(Intent(c, ServicioFlotante::class.java)) }
     }

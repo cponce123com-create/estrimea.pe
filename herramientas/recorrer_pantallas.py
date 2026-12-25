@@ -164,6 +164,41 @@ if not busca("Usuario de TikTok"): sys.exit("El botón Cuenta no abrió la app")
 sh("input keyevent 4"); sh("input keyevent 3"); time.sleep(2)
 sh("input tap 981 620"); time.sleep(3); sh(f"input tap 890 {Y}"); time.sleep(5); foto("vuelve-ajustes", True); cierres()
 if not busca("Qué se lee"): sys.exit("El botón Ajustes no abrió la app")
+
+
+# Arrastrar la burbuja: ocultar abajo, volver, moverla de lado y cerrar arriba.
+def servicio(): return "ServicioFlotante" in sh(f"dumpsys activity services {APP}")
+def ventanas(): return len(re.findall(r"Window #\d+ Window\{\S+ \S+ " + re.escape(APP) + r"\}", sh("dumpsys window windows")))
+def dedo(que, x, y): sh(f"input motionevent {que} {x} {y}"); time.sleep(0.15)
+def espera(que, cumple):
+    for _ in range(16):
+        if cumple(): print("BIEN", que); return
+        time.sleep(0.5)
+    foto("falla", True); sys.exit("FALLA " + que)
+
+
+def arrastra(y, nombre, x=540):
+    dedo("DOWN", 981, 620); dedo("MOVE", 900, 700); dedo("MOVE", 700, 900); time.sleep(0.8); foto(nombre + "-1", True)
+    dedo("MOVE", x, (y + 900) // 2); dedo("MOVE", x, y); time.sleep(0.5); foto(nombre + "-2", True)
+    dedo("UP", x, y); time.sleep(0.7); foto(nombre + "-3", True); cierres()
+
+
+sh("input keyevent 3"); time.sleep(6); foto("burbuja-clara", True)
+espera("burbuja visible", lambda: ventanas() == 1)
+arrastra(2150, "ocultar")
+espera("sin burbuja", lambda: ventanas() == 0)
+espera("sigue leyendo", servicio)
+print(re.findall(r'"[^"]+" -> ', sh("dumpsys notification --noredact | grep -A40 'pkg=" + APP + "' | grep ' -> '")))
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2); sh("input keyevent 3"); time.sleep(1)
+espera("la burbuja vuelve", lambda: ventanas() == 1)
+arrastra(30, "cerrar")
+espera("sin burbuja", lambda: ventanas() == 0)
+espera("servicio cerrado", lambda: not servicio())
+espera("fuera de recientes", lambda: APP not in sh("dumpsys activity recents | grep 'Recent #'"))
+espera("sin notificación", lambda: f"pkg={APP}" not in sh("dumpsys notification --noredact | sed -n '/Notification List/,/mAlertList/p'"))
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); toca("Leer este chat", 8); sh("input keyevent 3"); time.sleep(2)
+espera("abre de nuevo después de cerrar", lambda: servicio() and ventanas() == 1)
+sh("input swipe 981 620 150 1200 900"); time.sleep(2); foto("burbuja-izquierda", True)
 sh(f"am force-stop {APP}")
 
 sh(f"am start -W -n {APP}/.PuertaActivity"); time.sleep(4); foto("puerta"); cierres()

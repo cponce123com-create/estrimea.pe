@@ -29,6 +29,11 @@ class Ajustes(c: Context) {
 
     /** El celular no dejó abrir la app desde la ventana flotante. */
     var noAbre: Boolean get() = p.getBoolean("no_abre", false); set(v) = pon("no_abre", v)
+    /** Dónde se dejó la burbuja. La altura va en milésimas de la pantalla; -1 si nunca se movió. */
+    var burbujaIzquierda: Boolean get() = p.getBoolean("burbuja_izq", false); set(v) = pon("burbuja_izq", v)
+    var burbujaAltura: Int get() = p.getInt("burbuja_alt", -1); set(v) = pon("burbuja_alt", v)
+    /** Aclarar la burbuja mientras no se usa. */
+    var atenuar: Boolean get() = p.getBoolean("atenuar", true); set(v) = pon("atenuar", v)
     /** Cuántas veces se mostró la pista de la ventana flotante. */
     var pistas: Int get() = p.getInt("pistas", 0); set(v) = pon("pistas", v)
 
@@ -90,7 +95,7 @@ class Ajustes(c: Context) {
         private val TIPOS = mapOf("usuario" to 's', "natural" to 'b', "naturales_apagadas" to 'g', "voz_persona" to 'b', "velocidad" to 'i',
             "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "entradas" to 'b',
             "maximo" to 'i', "cola" to 'i', "groserias" to 's', "silenciados" to 'g', "informes" to 'b', "cada_min" to 'i', "logros" to 'b',
-            "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b')
+            "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b')
         private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23)
 
         const val GROSERIAS = "mierda, puta, puto, hijo de puta, concha tu madre, conchatumadre, ctm, csm, chucha, pinga, " +
