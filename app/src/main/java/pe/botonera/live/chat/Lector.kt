@@ -9,8 +9,8 @@ import android.speech.tts.Voice
 class Lector(contexto: Context, private val ajustes: Ajustes, private val alCambiar: () -> Unit) {
 
     private class Turno(val texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
-                        val antes: Parlante.Parte? = null, val informe: Boolean = false)
-    private class Listo(val partes: List<Parlante.Parte>)
+                        val antes: Parlante.Parte? = null, val informe: Boolean = false, val evento: Evento? = null)
+    private class Listo(val partes: List<Parlante.Parte>, val evento: Evento?)
 
     private val hilo = Handler(Looper.getMainLooper())
     private val cola = ArrayDeque<Turno>()
@@ -18,7 +18,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     private val reparto = Reparto()
 
     val natural: VozNatural = VozNatural(contexto, ajustes) { cambioNatural() }
-    val sistema: VozSistema = VozSistema(contexto, ajustes) { alCambiar(); sigue() }
+    val sistema: VozSistema = VozSistema(contexto, ajustes) { acaboSistema() }
 
     /** Cambia cada vez que se vacía la cola, para descartar lo que se estaba generando. */
     private var ronda = 0
@@ -26,6 +26,9 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     private var listo: Listo? = null
     private var sonando = false
     private var probando = false
+
+    /** El mensaje que está sonando ahora. */
+    var leyendo: Evento? = null; private set
 
     var pausado = false
         set(v) { field = v; if (v) corta() else sigue(); alCambiar() }
@@ -44,6 +47,8 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     private fun esperaNatural(): Boolean = ajustes.vozNatural &&
         (natural.estado == VozNatural.Estado.LISTA || natural.estado == VozNatural.Estado.PREPARANDO)
 
+    private fun acaboSistema() { if (!sonando && !sistema.ocupado) leyendo = null; alCambiar(); sigue() }
+
     private fun cambioNatural() {
         // Si las voces naturales fallan, se lee con las del celular para no quedarse en silencio.
         if (ajustes.vozNatural && natural.estado == VozNatural.Estado.FALLO) hilo.post { sistema.arranca() }
@@ -61,15 +66,15 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         return VozNatural.NOMBRES.indices.filter { it.toString() !in fuera }.ifEmpty { VozNatural.NOMBRES.indices.toList() }
     }
 
-    fun di(texto: String, usuario: String, importante: Boolean) {
+    fun di(texto: String, usuario: String, importante: Boolean, evento: Evento? = null) {
         if (pausado) return
-        encola(Turno(texto, usuario, importante))
+        encola(Turno(texto, usuario, importante, evento = evento))
     }
 
     /** Un regalo: primero su audio, si tiene, y después el agradecimiento, si no está vacío. */
-    fun regalo(texto: String, usuario: String, audio: Parlante.Parte?) {
+    fun regalo(texto: String, usuario: String, audio: Parlante.Parte?, evento: Evento? = null) {
         if (pausado || (texto.isEmpty() && audio == null)) return
-        encola(Turno(texto, usuario, true, antes = audio))
+        encola(Turno(texto, usuario, true, antes = audio, evento = evento))
     }
 
     private fun encola(t: Turno) {
@@ -98,6 +103,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         ronda++
         cola.clear()
         listo = null
+        leyendo = null
         fabricando = false
         probando = false
         parlante.corta()
@@ -110,11 +116,13 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
             if (sonando || sistema.ocupado || sistema.estado != VozSistema.Estado.LISTO) return
             val t = cola.removeFirstOrNull() ?: run { probando = false; return }
             val mia = ronda
+            leyendo = t.evento
+            alCambiar()
             if (t.antes == null) { sistema.di(t.texto, t.usuario, t.sistema); return }
             sonando = true
             parlante.suena(listOf(t.antes)) {
                 sonando = false
-                if (mia == ronda && t.texto.isNotEmpty()) sistema.di(t.texto, t.usuario, t.sistema) else sigue()
+                if (mia == ronda && t.texto.isNotEmpty()) sistema.di(t.texto, t.usuario, t.sistema) else { if (mia == ronda) leyendo = null; sigue(); alCambiar() }
             }
             return
         }
@@ -123,7 +131,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         // Mientras suena uno, se va generando el siguiente.
         if (fabricando || listo != null) return
         val t = cola.removeFirstOrNull() ?: run { if (!sonando) probando = false; return }
-        if (t.texto.isEmpty()) { listo = Listo(listOfNotNull(t.antes)); sigue(); return }
+        if (t.texto.isEmpty()) { listo = Listo(listOfNotNull(t.antes), t.evento); sigue(); return }
         val usa = naturalesEnUso()
         val voz = t.natural ?: if (ajustes.vozPorPersona) reparto.voz(t.usuario, usa) else usa[0]
         val mia = ronda
@@ -132,7 +140,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
             if (mia == ronda) {
                 fabricando = false
                 val dicho = a?.let { x -> Parlante.Parte(ajustes.volumen / 100f) { x } }
-                listOfNotNull(t.antes, dicho).let { if (it.isNotEmpty()) listo = Listo(it) }
+                listOfNotNull(t.antes, dicho).let { if (it.isNotEmpty()) listo = Listo(it, t.evento) }
                 sigue()
             }
         }
@@ -143,6 +151,8 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         if (sonando || sistema.ocupado) return
         listo = null
         sonando = true
-        parlante.suena(l.partes) { sonando = false; sigue() }
+        leyendo = l.evento
+        alCambiar()
+        parlante.suena(l.partes) { sonando = false; if (leyendo === l.evento) leyendo = null; sigue(); alCambiar() }
     }
 }

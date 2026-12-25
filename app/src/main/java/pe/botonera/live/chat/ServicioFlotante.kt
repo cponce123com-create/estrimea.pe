@@ -11,10 +11,12 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -30,7 +32,7 @@ import kotlin.math.abs
 class ServicioFlotante : Service() {
 
     private lateinit var ventanas: WindowManager
-    private var burbuja: ImageView? = null
+    private var burbuja: Foto? = null
     private var panel: LinearLayout? = null
     private var abierto = false
     private var bx = 0
@@ -38,9 +40,13 @@ class ServicioFlotante : Service() {
     private var px = 0
     private var py = 0
 
-    private var punto: View? = null
+    private val hilo = Handler(Looper.getMainLooper())
+    private var foto: Foto? = null
     private var titulo: TextView? = null
-    private var pausa: ImageView? = null
+    private var estado: TextView? = null
+    private var nota: TextView? = null
+    private var pausa: Boton? = null
+    private val filas = LinkedHashMap<Motor.Linea, FilaChat>()
     private var lista: LinearLayout? = null
     private var rollo: ScrollView? = null
     private var vacio: TextView? = null
@@ -75,6 +81,7 @@ class ServicioFlotante : Service() {
 
     override fun onDestroy() {
         Motor.deja(refresca)
+        hilo.removeCallbacksAndMessages(null)
         quitaTodo()
         super.onDestroy()
     }
@@ -89,8 +96,8 @@ class ServicioFlotante : Service() {
 
     private fun ancho() = resources.displayMetrics.widthPixels
     private fun alto() = resources.displayMetrics.heightPixels
-    private fun anchoPanel() = minOf(dp(320), ancho() - dp(24))
-    private fun altoPanel() = minOf(dp(340), alto() - dp(120))
+    private fun anchoPanel() = minOf(dp(340), ancho() - dp(24))
+    private fun altoPanel() = minOf(dp(420), alto() - dp(120))
 
     private fun lugar(w: Int, h: Int, x: Int, y: Int) = WindowManager.LayoutParams(
         w, h, VENTANA_ENCIMA, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
@@ -105,10 +112,8 @@ class ServicioFlotante : Service() {
 
     private fun muestraBurbuja() {
         val lado = dp(LADO)
-        val v = ImageView(this).apply {
-            setImageResource(R.drawable.ic_voz)
-            imageTintList = ColorStateList.valueOf(Tema.TEXTO)
-            scaleType = ImageView.ScaleType.CENTER
+        val v = Foto(this).apply {
+            background = forma(PANEL, dp(LADO))
             contentDescription = "Abrir el lector de chat"
             setOnClickListener { quitaTodo(); muestraPanel() }
         }
@@ -152,19 +157,27 @@ class ServicioFlotante : Service() {
 
     private fun muestraPanel() {
         val c = columna().apply { background = forma(PANEL, dp(20), Tema.PIEZA_ALTA, dp(1)); clipToOutline = true }
-        val cabeza = fila().apply { setPadding(dp(14), dp(4), dp(4), dp(4)) }
-        punto = cabeza.pon(View(this), 10, 10)
-        titulo = cabeza.pon(letra("", 14f, Tema.TEXTO, true).apply { maxLines = 1 }, 0, -2, 1f, izquierda = 8)
-        pausa = cabeza.pon(icono(R.drawable.ic_pausa, "Pausar la lectura") { Motor.lector.pausado = !Motor.lector.pausado }, 48, 48)
-        cabeza.pon(icono(R.drawable.ic_saltar, "Saltar este comentario") { Motor.lector.salta() }, 48, 48)
+        val cabeza = fila().apply { setPadding(dp(10), dp(8), dp(4), dp(8)) }
+        foto = cabeza.pon(Foto(this), 48, 48)
+        val textos = cabeza.pon(columna(), 0, -2, 1f, izquierda = 10)
+        titulo = textos.pon(letra("", 15f, Tema.TEXTO, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        estado = textos.pon(letra("", 13f, Tema.SUAVE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, arriba = 1)
         cabeza.pon(icono(R.drawable.ic_minimizar, "Volver a la burbuja") { quitaTodo(); muestraBurbuja() }, 48, 48)
         c.pon(cabeza)
         c.pon(View(this).apply { setBackgroundColor(Tema.PIEZA_ALTA) }, -1, 1)
         vacio = c.pon(letra("Los comentarios aparecerán aquí.", 14f, Tema.SUAVE).apply { gravity = Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24)) }, -1, 0, 1f)
         lista = columna(6)
         rollo = c.pon(ScrollView(this).apply { addView(lista); isVerticalScrollBarEnabled = false }, -1, 0, 1f)
-        c.pon(letra("Toca un mensaje para repetirlo. Mantén presionado para silenciar a esa persona.", 12f, Tema.SUAVE)
-            .apply { setPadding(dp(14), dp(8), dp(14), dp(12)) })
+        val a = Motor.ajustes
+        nota = c.pon(letra("Toca un mensaje para repetirlo. Mantén presionado para silenciar a esa persona.", 12f, Tema.SUAVE)
+            .apply { setPadding(dp(14), dp(6), dp(14), dp(8)); muestra(a.pistas < 4) })
+        if (a.pistas < 4) a.pistas++
+        c.pon(View(this).apply { setBackgroundColor(Tema.PIEZA_ALTA) }, -1, 1)
+        val barra = c.pon(fila().apply { setPadding(dp(4), dp(4), dp(4), dp(4)) })
+        pausa = barra.pon(Boton(this, R.drawable.ic_pausa, "Pausar") { Motor.lector.pausado = !Motor.lector.pausado }, 0, 56, 1f)
+        barra.pon(Boton(this, R.drawable.ic_saltar, "Saltar") { Motor.lector.salta() }, 0, 56, 1f)
+        barra.pon(Boton(this, R.drawable.ic_cuenta, "Cuenta") { abreApp(MainActivity.CUENTA) }, 0, 56, 1f)
+        barra.pon(Boton(this, R.drawable.ic_ajustes, "Ajustes") { abreApp(MainActivity.AJUSTES) }, 0, 56, 1f)
         val p = lugar(anchoPanel(), altoPanel(), px, py)
         mueve(cabeza, c, p, false) { x, y -> px = x; py = y }
         if (agrega(c, p)) { panel = c; abierto = true; pintada = -1; pinta() }
@@ -174,34 +187,81 @@ class ServicioFlotante : Service() {
         burbuja?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         panel?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         burbuja = null; panel = null
-        punto = null; titulo = null; pausa = null; lista = null; rollo = null; vacio = null
+        foto = null; titulo = null; estado = null; nota = null; pausa = null; filas.clear(); lista = null; rollo = null; vacio = null
+    }
+
+    /** Un botón de la barra de abajo: dibujo y nombre. */
+    private class Boton(c: Context, dibujo: Int, nombre: String, alTocar: () -> Unit) : LinearLayout(c) {
+        private val icono = ImageView(c)
+        private val texto = c.letra(nombre, 12f)
+
+        init {
+            orientation = VERTICAL
+            setGravity(Gravity.CENTER)
+            background = toque(null, c.dp(14))
+            icono.imageTintList = ColorStateList.valueOf(Tema.TEXTO)
+            texto.maxLines = 1
+            pon(icono, 24, 24)
+            pon(texto, -2, -2, arriba = 2)
+            setOnClickListener { alTocar() }
+            cambia(dibujo, nombre)
+        }
+
+        fun cambia(dibujo: Int, nombre: String) { icono.setImageResource(dibujo); texto.text = nombre; contentDescription = nombre }
+    }
+
+    /** Vuelve a la app. Algunos celulares (Xiaomi, por ejemplo) lo bloquean sin avisar: por eso se comprueba. */
+    private fun abreApp(donde: String) {
+        try { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.IR, donde).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        hilo.removeCallbacksAndMessages(null)
+        hilo.postDelayed({ compruebaApp(12) }, 300)
+    }
+
+    private fun compruebaApp(quedan: Int) {
+        if (panel == null) return
+        if (MainActivity.alFrente) { Motor.ajustes.noAbre = false; quitaTodo(); muestraBurbuja() }
+        else if (quedan > 0) hilo.postDelayed({ compruebaApp(quedan - 1) }, 300)
+        else {
+            Motor.ajustes.noAbre = true
+            nota?.apply { text = "Tu celular no dejó abrir la app desde aquí. Ábrela desde su ícono: ahí te digo qué permiso activar."; setTextColor(Tema.AMBAR); muestra(true) }
+        }
     }
 
     private fun pinta() {
         if (!Motor.encendido) { stopSelf(); return }
         val pausado = Motor.lector.pausado
         val color = if (pausado) Tema.AMBAR else Tema.fase(Motor.fase)
-        val texto = if (pausado) "En pausa" else if (Motor.fase == Fase.EN_VIVO) "@${Motor.cuenta}" else Tema.nombre(Motor.fase)
-        burbuja?.background = forma(PANEL, dp(LADO), color, dp(3))
-        punto?.background = forma(color, dp(5))
-        titulo?.text = texto
-        pausa?.apply {
-            setImageResource(if (pausado) R.drawable.ic_leer else R.drawable.ic_pausa)
-            contentDescription = if (pausado) "Seguir leyendo" else "Pausar la lectura"
-        }
-        val l = lista
-        if (l != null && pintada != Motor.version) {
-            pintada = Motor.version
-            l.removeAllViews()
-            for (m in Motor.lineas.toList().takeLast(25)) l.pon(lineaChat(m, 14f))
-            vacio?.muestra(Motor.lineas.isEmpty())
-            rollo?.muestra(!Motor.lineas.isEmpty())
-            rollo?.let { r -> r.post { r.fullScroll(View.FOCUS_DOWN) } }
-        }
+        val texto = if (pausado) "En pausa" else Tema.nombre(Motor.fase)
+        val suena = Motor.lector.leyendo
+        // La burbuja muestra a quien se está leyendo y, en los silencios, la cuenta del live.
+        burbuja?.apply { if (suena != null) pon(suena.usuario, suena.nombre, suena.foto) else pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
+        foto?.apply { pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
+        titulo?.text = "@${Motor.cuenta}"
+        val gente = Motor.viendo()
+        estado?.text = if (Motor.fase == Fase.EN_VIVO && gente >= 0) "$texto · ${Numeros.cifra(gente)} viendo" else texto
+        pausa?.cambia(if (pausado) R.drawable.ic_leer else R.drawable.ic_pausa, if (pausado) "Seguir" else "Pausar")
+        if (lista != null) pintaChat()
+        for ((l, v) in filas) v.suena(suena != null && l.evento === suena)
         if (avisoFase != texto) {
             avisoFase = texto
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(AVISO, notificacion())
         }
+    }
+
+    /** Agrega solo los mensajes nuevos. Si subiste a leer los anteriores, no te mueve de ahí. */
+    private fun pintaChat() {
+        val l = lista ?: return
+        val r = rollo ?: return
+        if (pintada == Motor.version) return
+        pintada = Motor.version
+        val abajo = filas.isEmpty() || r.scrollY + r.height >= l.height - dp(40)
+        val ahora = Motor.lineas.toList().takeLast(25)
+        val i = filas.entries.iterator()
+        while (i.hasNext()) { val x = i.next(); if (x.key !in ahora) { l.removeView(x.value); i.remove() } }
+        for (m in ahora) if (m !in filas) filas[m] = l.pon(FilaChat(this, m, 14f))
+        vacio?.muestra(ahora.isEmpty())
+        r.muestra(ahora.isNotEmpty())
+        if (abajo) r.post { r.fullScroll(View.FOCUS_DOWN) }
     }
 
     // ---------- Notificación ----------
@@ -235,7 +295,7 @@ class ServicioFlotante : Service() {
         private const val PAUSA = "pausa"
         private const val TIPO_MEDIOS = 2          // FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         private const val VENTANA_ENCIMA = 2038    // TYPE_APPLICATION_OVERLAY
-        private val PANEL = android.graphics.Color.argb(238, 15, 17, 23)
+        private val PANEL = android.graphics.Color.argb(248, 15, 17, 23)
 
         fun enciende(c: Context) { c.startForegroundService(Intent(c, ServicioFlotante::class.java)) }
     }

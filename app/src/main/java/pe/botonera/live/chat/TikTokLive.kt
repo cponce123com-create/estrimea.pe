@@ -28,10 +28,12 @@ class Evento(
     val regalo: Long = 0,
     val monedas: Int = 0,
     /** En TAP, los taps de todo el live. En PUBLICO, las personas que han pasado. */
-    val total: Long = 0
+    val total: Long = 0,
+    /** Dirección de su foto de perfil, si TikTok la envió. */
+    val foto: String = ""
 ) {
     fun con(texto: String = this.texto, respondeA: List<String> = this.respondeA) =
-        Evento(tipo, usuario, nombre, texto, cantidad, id, menciones, respondeA, regalo, monedas, total)
+        Evento(tipo, usuario, nombre, texto, cantidad, id, menciones, respondeA, regalo, monedas, total, foto)
 }
 
 enum class Fase { APAGADO, CONECTANDO, ESPERANDO, EN_VIVO, REINTENTANDO, ERROR }
@@ -56,8 +58,8 @@ class TikTokLive(
     private val usuario: String,
     private val llave: String,
     private val alCambiar: (Fase, String) -> Unit,
-    /** Avisa el número de sala y a qué hora empezó el live (0 si no se sabe). */
-    private val alHallarSala: (String, Long) -> Unit,
+    /** Avisa el número de sala, a qué hora empezó el live (0 si no se sabe) y la foto de la cuenta. */
+    private val alHallarSala: (String, Long, String) -> Unit,
     private val alLlegar: (Evento) -> Unit
 ) {
 
@@ -66,6 +68,7 @@ class TikTokLive(
     private var hilo: Thread? = null
     private val vistos = LinkedHashSet<Long>()
     private var inicioMs = 0L
+    private var foto = ""
 
     fun empieza() {
         activo = true
@@ -93,7 +96,7 @@ class TikTokLive(
                     pausa = 20_000
                 } else {
                     avisa(Fase.CONECTANDO, "Conectando al chat")
-                    alHallarSala(sala, inicioMs)
+                    alHallarSala(sala, inicioMs, foto)
                     var desde = 0L
                     val fin = escucha(sala) { desde = System.nanoTime(); avisa(Fase.EN_VIVO, "Conectado a @$usuario") }
                     if (fin) { fallos = 0; if (activo) alLlegar(Evento(Tipo.FIN, "", "")); avisa(Fase.ESPERANDO, "El live terminó."); pausa = 30_000 }
@@ -135,6 +138,7 @@ class TikTokLive(
             if (t.contains("user_not_found")) throw FalloLive("No encuentro la cuenta @$usuario. Revisa cómo está escrita.", true)
             val estado = estadoLive(t)
             inicioMs = (numeroLive(t, "startTime") ?: 0) * 1000
+            foto = fotoCuenta(t)
             val sala = numeroSala(t)
             // 4 significa que el live terminó; 2, que está al aire.
             if (estado == 4) return null
@@ -149,6 +153,7 @@ class TikTokLive(
             if (!parte.isNullOrEmpty()) {
                 val estado = estadoLive(parte)
                 inicioMs = (numeroLive(parte, "startTime") ?: 0) * 1000
+                foto = fotoCuenta(parte)
                 val sala = numeroSala(parte)
                 if (estado == 4 || sala == null) return null
                 return sala
@@ -341,6 +346,16 @@ class TikTokLive(
         fun numeroSala(json: String): String? =
             Regex("\"roomId\"\\s*:\\s*\"?(\\d+)").findAll(json).map { it.groupValues[1] }.firstOrNull { it.length > 5 }
 
+        /** Foto de quien transmite. */
+        fun fotoCuenta(json: String): String {
+            for (campo in listOf("avatarMedium", "avatarThumb", "avatarLarger")) {
+                val t = Regex("\"$campo\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: continue
+                val u = t.replace("\\u002F", "/", true).replace("\\u0026", "&").replace("\\/", "/")
+                if (u.startsWith("https://")) return u
+            }
+            return ""
+        }
+
         fun estadoLive(json: String): Int? = numeroLive(json, "status")?.toInt()
 
         /** Un número que está directamente dentro de "liveRoom", sin confundirlo con otros del mismo nombre. */
@@ -383,7 +398,7 @@ class TikTokLive(
                         12, 28 -> { val o = persona(p.mensaje()); if (!o.vacia) otros.add(Mencion(o.usuario, o.nombre)) }
                         else -> p.salta()
                     }
-                    return if (t.isBlank() || quien.vacia) null else Evento(Tipo.CHAT, quien.usuario, quien.nombre, t, 1, id, otros)
+                    return if (t.isBlank() || quien.vacia) null else Evento(Tipo.CHAT, quien.usuario, quien.nombre, t, 1, id, otros, foto = quien.foto)
                 }
                 "WebcastGiftMessage" -> {
                     var veces = 1; var termina = false; var regalo = ""; var racha = false; var numero = 0L; var monedas = 0
@@ -399,7 +414,7 @@ class TikTokLive(
                     }
                     // Los regalos en racha avisan muchas veces: solo cuenta el final.
                     if (quien.vacia || (racha && !termina)) return null
-                    return Evento(Tipo.REGALO, quien.usuario, quien.nombre, regalo.trim(), maxOf(1, veces), id, regalo = numero, monedas = monedas)
+                    return Evento(Tipo.REGALO, quien.usuario, quien.nombre, regalo.trim(), maxOf(1, veces), id, regalo = numero, monedas = monedas, foto = quien.foto)
                 }
                 "WebcastSocialMessage" -> {
                     var clave = ""
@@ -412,8 +427,8 @@ class TikTokLive(
                     }
                     if (quien.vacia) return null
                     return when {
-                        "follow" in clave -> Evento(Tipo.SIGUE, quien.usuario, quien.nombre, id = id)
-                        "share" in clave -> Evento(Tipo.COMPARTE, quien.usuario, quien.nombre, id = id)
+                        "follow" in clave -> Evento(Tipo.SIGUE, quien.usuario, quien.nombre, id = id, foto = quien.foto)
+                        "share" in clave -> Evento(Tipo.COMPARTE, quien.usuario, quien.nombre, id = id, foto = quien.foto)
                         else -> null
                     }
                 }
@@ -429,21 +444,31 @@ class TikTokLive(
                 }
                 "WebcastMemberMessage" -> {
                     while (p.sigue()) when (p.campo) { 2 -> quien = persona(p.mensaje()); else -> p.salta() }
-                    return if (quien.vacia) null else Evento(Tipo.ENTRA, quien.usuario, quien.nombre, id = id)
+                    return if (quien.vacia) null else Evento(Tipo.ENTRA, quien.usuario, quien.nombre, id = id, foto = quien.foto)
                 }
             }
             return null
         }
 
-        private class Persona(val usuario: String, val nombre: String) { val vacia get() = usuario.isEmpty() }
+        private class Persona(val usuario: String, val nombre: String, val foto: String = "") { val vacia get() = usuario.isEmpty() }
 
         private fun persona(p: Proto): Persona {
-            var numero = 0L; var nombre = ""; var usuario = ""
+            var numero = 0L; var nombre = ""; var usuario = ""; var foto = ""
             while (p.sigue()) when (p.campo) {
-                1 -> numero = p.numero(); 3 -> nombre = p.texto(); 38 -> usuario = p.texto(); else -> p.salta()
+                1 -> numero = p.numero(); 3 -> nombre = p.texto(); 38 -> usuario = p.texto()
+                9, 10 -> { val m = p.mensaje(); if (foto.isEmpty()) foto = imagen(m) }
+                else -> p.salta()
             }
             val u = usuario.ifEmpty { if (numero != 0L) numero.toString() else nombre }
-            return Persona(u, nombre.ifBlank { u })
+            return Persona(u, nombre.ifBlank { u }, foto)
+        }
+
+        /** La misma foto viene en varias direcciones. Se evita HEIC, que no todos los celulares abren. */
+        private fun imagen(p: Proto): String {
+            val todas = ArrayList<String>()
+            try { while (p.sigue()) if (p.campo == 1) todas.add(p.texto()) else p.salta() } catch (_: IllegalStateException) { /* sin foto, pero el mensaje se lee */ }
+            val buenas = todas.filter { it.startsWith("https://") }
+            return buenas.firstOrNull { ".heic" !in it } ?: buenas.firstOrNull().orEmpty()
         }
 
         private class Respuesta(val codigo: Int, val cuerpo: ByteArray, private val cabeceras: Map<String?, List<String>>) {

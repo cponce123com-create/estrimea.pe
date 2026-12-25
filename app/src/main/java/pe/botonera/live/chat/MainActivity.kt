@@ -37,6 +37,9 @@ class MainActivity : Activity() {
     private var estado: TextView? = null
     private var detalle: TextView? = null
     private var punto: View? = null
+    private var foto: Foto? = null
+    private var campo: EditText? = null
+    private var sinAbrir: View? = null
     private var acciones: LinearLayout? = null
     private var permiso: View? = null
     private var sinVoz: View? = null
@@ -56,8 +59,9 @@ class MainActivity : Activity() {
         puerta = Puerta(this)
         if (puerta.cerrada) { startActivity(Intent(this, PuertaActivity::class.java)); finish(); return }
         Motor.prepara(this)
+        val antes = puerta.descarga
         if (b == null) Puerta.aparte({ if (puerta.saluda()) bloqueada = true }) {
-            if (!isDestroyed) if (bloqueada) { Motor.para(); startActivity(Intent(this, PuertaActivity::class.java)); finish() } else if (cual == 0) arma()
+            if (!isDestroyed) if (bloqueada) { Motor.para(); startActivity(Intent(this, PuertaActivity::class.java)); finish() } else if (cual == 0 && puerta.descarga != antes) arma()
         }
         volumeControlStream = AudioManager.STREAM_MUSIC
         val todo = columna().apply { setBackgroundColor(Tema.FONDO); fitsSystemWindows = true }
@@ -79,8 +83,28 @@ class MainActivity : Activity() {
         todo.pon(regalos.vista, -1, 0, 1f)
         setContentView(todo)
         cual = b?.getInt("cual") ?: 0
-        arma()
+        if (b != null || !va(intent)) arma()
     }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (this::rollo.isInitialized) va(i) }
+
+    /** Abre la parte que se pidió desde la ventana flotante. */
+    private fun va(i: Intent?): Boolean {
+        when (i?.getStringExtra(IR)) {
+            CUENTA -> {
+                cual = 0; arma()
+                campo?.apply {
+                    requestFocus(); selectAll()
+                    postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(this, 0) }, 250)
+                }
+            }
+            AJUSTES -> { cual = 4; escondeTeclado(); arma() }
+            else -> return false
+        }
+        return true
+    }
+
+    override fun onPause() { alFrente = false; super.onPause() }
 
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual) }
 
@@ -96,6 +120,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        alFrente = true
         // Al volver de Ajustes, puede haber cambiado el permiso o las voces instaladas.
         if (faltaVoz()) Motor.lector.sistema.arranca()
         if (Motor.encendido) ServicioFlotante.enciende(this)
@@ -111,7 +136,7 @@ class MainActivity : Activity() {
             t.background = toque(forma(if (activa) Tema.PIEZA_ALTA else Tema.FONDO, dp(14)), dp(14))
         }
         cuerpo.removeAllViews()
-        estado = null; detalle = null; punto = null; acciones = null; permiso = null; sinVoz = null; aviso = null; chat = null; informe = null
+        estado = null; detalle = null; punto = null; foto = null; campo = null; sinAbrir = null; acciones = null; permiso = null; sinVoz = null; aviso = null; chat = null; informe = null
         pintada = -1; botones = ""; tablero = null; visto = ""
         estadoVoz = comoVoz()
         rollo.muestra(cual != 2)
@@ -135,13 +160,16 @@ class MainActivity : Activity() {
         val t = cuerpo.pon(tarjeta(), arriba = if (informe != null || nueva.isNotEmpty()) 12 else 0)
         val f = t.pon(fila())
         punto = f.pon(View(this), 10, 10)
+        foto = f.pon(Foto(this), 52, 52)
         estado = f.pon(letra("", 18f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 10)
         detalle = t.pon(letra("", 14f, Tema.SUAVE), arriba = 6)
         aviso = t.pon(letra("Preparando las voces naturales. La primera vez puede tardar un poco.", 14f, Tema.AMBAR), arriba = 6)
         t.pon(letra("Usuario de TikTok", 14f, Tema.SUAVE), arriba = 16)
         val campo = t.pon(campoTexto(a.usuario, "@usuario") { a.usuario = TikTokLive.limpiaUsuario(it); pinta() }, arriba = 6)
         campo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_VARIATION_URI
-        campo.imeOptions = EditorInfo.IME_ACTION_DONE
+        campo.imeOptions = EditorInfo.IME_ACTION_GO
+        campo.setOnEditorActionListener { _, _, _ -> if (otroLive()) conecta() else escondeTeclado(); true }
+        this.campo = campo
         t.pon(letra("El tuyo o el de cualquier persona que esté en vivo ahora. También puedes pegar el enlace. No hace falta contraseña.", 13f, Tema.SUAVE), arriba = 6)
         acciones = t.pon(columna(), arriba = 16)
 
@@ -151,6 +179,16 @@ class MainActivity : Activity() {
             pon(boton("Dar permiso") {
                 abre(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")), Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
             }, arriba = 12)
+        }, arriba = 12)
+
+        sinAbrir = cuerpo.pon(tarjeta().apply {
+            pon(letra("Vuelve aquí desde la ventana flotante", 17f, Tema.TEXTO, true))
+            pon(letra("Tu celular bloqueó los botones Cuenta y Ajustes. En los permisos de la app, activa «Abrir ventanas nuevas mientras se ejecuta en segundo plano». El nombre puede variar un poco.", 14f, Tema.SUAVE), arriba = 6)
+            pon(boton("Abrir permisos") {
+                abre(Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", packageName),
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }, arriba = 12)
+            pon(boton("Ahora no") { a.noAbre = false; this@MainActivity.pinta() }, arriba = 8)
         }, arriba = 12)
 
         sinVoz = cuerpo.pon(avisoVoces(), arriba = 12)
@@ -192,6 +230,9 @@ class MainActivity : Activity() {
         ServicioFlotante.enciende(this)
     }
 
+    /** Hay un usuario escrito que no es el que ya se está leyendo. */
+    private fun otroLive() = !Motor.encendido || (Motor.ajustes.usuario.isNotEmpty() && !Motor.ajustes.usuario.equals(Motor.cuenta, true))
+
     private fun comoVoz() = Motor.lector.let { "${it.natural.estado} ${it.sistema.estado}" }
     private fun faltaVoz() = Motor.lector.let { l ->
         !(Motor.ajustes.vozNatural && l.natural.estado != VozNatural.Estado.FALLO) &&
@@ -204,7 +245,11 @@ class MainActivity : Activity() {
         if (cual == 2) { regalos.refresca(); return }
         if (cual == 3) { pintaTablero(); return }
         if (cual != 0) return
-        punto?.background = forma(if (l.pausado && Motor.encendido) Tema.AMBAR else Tema.fase(Motor.fase), dp(5))
+        val color = if (l.pausado && Motor.encendido) Tema.AMBAR else Tema.fase(Motor.fase)
+        punto?.background = forma(color, dp(5))
+        punto?.muestra(!Motor.encendido)
+        foto?.apply { muestra(Motor.encendido); pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
+        sinAbrir?.muestra(Motor.ajustes.noAbre)
         estado?.text = if (Motor.encendido && l.pausado) "En pausa" else Tema.nombre(Motor.fase)
         detalle?.text = when {
             !Motor.encendido -> "Escribe el usuario de alguien que esté en vivo para escuchar su chat."
@@ -214,7 +259,7 @@ class MainActivity : Activity() {
         sinVoz?.muestra(faltaVoz())
         aviso?.muestra(Motor.ajustes.vozNatural && l.natural.estado == VozNatural.Estado.PREPARANDO)
         // Si cambias el usuario mientras escuchas otro live, vuelve a aparecer el botón para conectarte.
-        val otro = !Motor.encendido || (Motor.ajustes.usuario.isNotEmpty() && !Motor.ajustes.usuario.equals(Motor.cuenta, true))
+        val otro = otroLive()
         val cuales = "${Motor.encendido} $otro"
         if (botones != cuales) {
             botones = cuales
@@ -230,7 +275,7 @@ class MainActivity : Activity() {
             c.removeAllViews()
             if (Motor.lineas.isEmpty()) c.pon(letra("Los comentarios aparecerán aquí.", 14f, Tema.SUAVE), arriba = 4)
             else c.pon(letra("Toca un mensaje para repetirlo. Mantén presionado para silenciar a esa persona.", 13f, Tema.SUAVE), arriba = 4)
-            for (m in Motor.lineas.toList().asReversed().take(30)) c.pon(lineaChat(m, 15f), arriba = 2)
+            for (m in Motor.lineas.toList().asReversed().take(30)) c.pon(FilaChat(this, m, 15f), arriba = 2)
         }
     }
 
@@ -450,5 +495,14 @@ class MainActivity : Activity() {
         currentFocus?.let { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); it.clearFocus() }
     }
 
-    private companion object { const val AVISOS = "android.permission.POST_NOTIFICATIONS"; const val EXPORTA = 21; const val IMPORTA = 22 }
+    companion object {
+        private const val AVISOS = "android.permission.POST_NOTIFICATIONS"
+        private const val EXPORTA = 21
+        private const val IMPORTA = 22
+        const val IR = "ir"
+        const val CUENTA = "cuenta"
+        const val AJUSTES = "ajustes"
+        /** La app está en pantalla. */
+        var alFrente = false; private set
+    }
 }

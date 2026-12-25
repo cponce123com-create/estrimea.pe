@@ -161,32 +161,51 @@ fun Context.campoTexto(valor: String, pista: String, alEscribir: (String) -> Uni
     })
 }
 
-/** Un mensaje del chat: nombre en su color y lo que dijo. */
-fun Context.lineaChat(l: Motor.Linea, tam: Float): TextView {
-    val e = l.evento
-    val t = SpannableStringBuilder()
-    t.append(e.nombre)
-    t.setSpan(ForegroundColorSpan(Tema.persona(e.usuario)), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    t.setSpan(StyleSpan(Typeface.BOLD), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    val desde = t.length
-    t.append(when (e.tipo) {
-        Tipo.CHAT -> (if (e.respondeA.isEmpty()) "  " else "  a " + e.respondeA.joinToString(" y ") + ": ") + e.texto
-        Tipo.REGALO -> "  regaló ${Decir.regalo(e.texto, e.cantidad)}"
-        Tipo.SIGUE -> "  empezó a seguir la cuenta"
-        Tipo.COMPARTE -> "  compartió el live"
-        Tipo.ENTRA -> "  entró"
-        Tipo.TAP, Tipo.PUBLICO, Tipo.FIN -> ""
-    })
-    val color = when { e.tipo == Tipo.REGALO -> Tema.AMBAR; e.tipo != Tipo.CHAT || !l.leida -> Tema.SUAVE; else -> Tema.TEXTO }
-    t.setSpan(ForegroundColorSpan(color), desde, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    return letra(t, tam).apply {
-        maxLines = 4
-        ellipsize = TextUtils.TruncateAt.END
-        setLineSpacing(0f, 1.12f)
-        setPadding(dp(10), dp(8), dp(10), dp(8))
-        background = toque(null, dp(12))
+/** Un mensaje del chat: la foto de quien lo escribió, su nombre en su color y lo que dijo. */
+class FilaChat(c: Context, l: Motor.Linea, tam: Float) : LinearLayout(c) {
+    private val foto = Foto(c)
+    private var marcada = false
+
+    init {
+        val e = l.evento
+        orientation = HORIZONTAL
+        setGravity(Gravity.CENTER_VERTICAL)
+        setPadding(c.dp(6), c.dp(4), c.dp(10), c.dp(4))
+        minimumHeight = c.dp(48)
+        background = toque(null, c.dp(14))
+        foto.pon(e.usuario, e.nombre, e.foto)
+        pon(foto, 38, 38)
+        pon(c.letra(texto(l), tam).apply { maxLines = 4; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 1.1f) }, 0, -2, 1f, izquierda = 8)
         setOnClickListener { Motor.repite(e) }
-        setOnLongClickListener { Motor.silencia(e); context.aviso("${e.nombre} quedó en silencio"); true }
+        setOnLongClickListener { Motor.silencia(e); c.aviso("${e.nombre} quedó en silencio"); true }
+    }
+
+    /** Resalta el mensaje mientras suena. */
+    fun suena(si: Boolean) {
+        if (si == marcada) return
+        marcada = si
+        foto.aro(if (si) Tema.MENTA else 0)
+        background = toque(if (si) forma(Tema.PIEZA_ALTA, context.dp(14)) else null, context.dp(14))
+    }
+
+    private fun texto(l: Motor.Linea): CharSequence {
+        val e = l.evento
+        val t = SpannableStringBuilder()
+        t.append(e.nombre)
+        t.setSpan(ForegroundColorSpan(Tema.persona(e.usuario)), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        t.setSpan(StyleSpan(Typeface.BOLD), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val desde = t.length
+        t.append(when (e.tipo) {
+            Tipo.CHAT -> (if (e.respondeA.isEmpty()) "  " else "  a " + e.respondeA.joinToString(" y ") + ": ") + e.texto
+            Tipo.REGALO -> "  regaló ${Decir.regalo(e.texto, e.cantidad)}"
+            Tipo.SIGUE -> "  empezó a seguir la cuenta"
+            Tipo.COMPARTE -> "  compartió el live"
+            Tipo.ENTRA -> "  entró"
+            Tipo.TAP, Tipo.PUBLICO, Tipo.FIN -> ""
+        })
+        val color = when { e.tipo == Tipo.REGALO -> Tema.AMBAR; e.tipo != Tipo.CHAT || !l.leida -> Tema.SUAVE; else -> Tema.TEXTO }
+        t.setSpan(ForegroundColorSpan(color), desde, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return t
     }
 }
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Abre la app en un emulador, recorre sus pantallas, guarda capturas y falla si la app se cierra."""
-import glob, math, os, re, struct, subprocess, sys, tempfile, time, wave
+import base64, glob, math, os, re, struct, subprocess, sys, tempfile, time, wave
 import xml.etree.ElementTree as ET
 
 APP = "pe.botonera.live.chat"
 os.makedirs("pantallas", exist_ok=True)
 n = 0
+IMAGEN = os.environ.get("CAPTURAS_EN_REGISTRO")  # imprime las capturas en base64 dentro del registro
 
 
 def adb(*a, bien=True, binario=False):
@@ -28,11 +29,16 @@ def cierres():
         sys.exit("LA APP SE CERRÓ")
 
 
-def foto(nombre):
+def foto(nombre, muestra=False):
     global n
     n += 1
     open(f"pantallas/{n:02d}-{nombre}.png", "wb").write(adb("exec-out", "screencap", "-p", binario=True))
     print(f"=== {n:02d} {nombre}")
+    if muestra and IMAGEN:
+        chica = subprocess.run(["convert", f"pantallas/{n:02d}-{nombre}.png", "-resize", "540x", "-quality", "70", "jpg:-"], capture_output=True).stdout
+        b = base64.b64encode(chica).decode()
+        for i in range(0, len(b), 4000):
+            print(f"IMG {n:02d}-{nombre} {b[i:i + 4000]}")
     for x in nodos():
         v = x.get("text") or x.get("content-desc")
         if v:
@@ -138,14 +144,24 @@ toca("De 100 monedas para arriba", 5); foto("editor")
 toca("Acercar", 1); toca("Escuchar el corte", 1); foto("editor-suena"); time.sleep(3)
 toca("Guardar", 4, baja=6); foto("guardado")
 
-# Un live de verdad, si TikTok responde desde aquí.
-usuario = os.environ.get("USUARIO_LIVE", "")
-if usuario:
-    toca("Live", 2)
-    toca("@usuario", 1); sh(f"input text {usuario}"); time.sleep(1); sh("input keyevent 111"); time.sleep(1)
-    toca("Leer este chat", 30); foto("live-conectado")
-    toca("Informes", 3); toca("Dar un informe ahora", 8, obliga=False); sh("input swipe 540 1700 540 300 300"); sh("input swipe 540 1700 540 300 300"); time.sleep(1); foto("live-datos")
-    sh("input keyevent 3"); time.sleep(3); foto("burbuja"); toca("Abrir el lector de chat", 3, obliga=False); foto("panel")
+# Un live simulado y la ventana flotante.
+sh(f"am force-stop {APP}")
+subprocess.Popen([sys.executable, "herramientas/live_simulado.py"])
+sh(f"echo http://10.0.2.2:8799 > {D}/files/pruebas.txt; chown $(stat -c %u:%g {D}) {D}/files/pruebas.txt; restorecon {D}/files/pruebas.txt")
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(8)
+toca("@usuario", 1); sh("input text piateria.happyworld"); time.sleep(1); sh("input keyevent 4"); time.sleep(1)
+toca("Leer este chat", 14); foto("live-conectado", True)
+sh("input keyevent 3"); time.sleep(3); foto("burbuja", True)
+sh("input tap 981 620"); time.sleep(4); foto("panel", True); cierres()
+time.sleep(8); foto("panel-despues", True)
+Y = 1380
+sh(f"input tap 189 {Y}"); time.sleep(2); foto("panel-pausa", True); sh(f"input tap 189 {Y}"); time.sleep(1)
+sh(f"input tap 656 {Y}"); time.sleep(5); foto("vuelve-cuenta", True); cierres()
+if not busca("Usuario de TikTok"): sys.exit("El botón Cuenta no abrió la app")
+sh("input keyevent 4"); sh("input keyevent 3"); time.sleep(2)
+sh("input tap 981 620"); time.sleep(3); sh(f"input tap 890 {Y}"); time.sleep(5); foto("vuelve-ajustes", True); cierres()
+if not busca("Qué se lee"): sys.exit("El botón Ajustes no abrió la app")
+sh(f"am force-stop {APP}")
 
 sh(f"am start -W -n {APP}/.PuertaActivity"); time.sleep(4); foto("puerta"); cierres()
 sh("input swipe 540 1700 540 500 300"); time.sleep(1); foto("puerta-2")

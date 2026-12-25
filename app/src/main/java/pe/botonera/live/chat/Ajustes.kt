@@ -27,6 +27,11 @@ class Ajustes(c: Context) {
     /** Voces que el usuario apagó. Las nuevas entran encendidas. */
     var vocesApagadas: Set<String> get() = grupo("voces_apagadas"); set(v) = pon("voces_apagadas", v)
 
+    /** El celular no dejó abrir la app desde la ventana flotante. */
+    var noAbre: Boolean get() = p.getBoolean("no_abre", false); set(v) = pon("no_abre", v)
+    /** Cuántas veces se mostró la pista de la ventana flotante. */
+    var pistas: Int get() = p.getInt("pistas", 0); set(v) = pon("pistas", v)
+
     var decirNombre: Boolean get() = p.getBoolean("nombre", true); set(v) = pon("nombre", v)
     var soloConSigno: Boolean get() = p.getBoolean("signo", false); set(v) = pon("signo", v)
     var regalos: Boolean get() = p.getBoolean("regalos", true); set(v) = pon("regalos", v)

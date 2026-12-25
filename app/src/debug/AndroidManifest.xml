@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo para las pruebas automáticas. No va en el APK que se instala. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true">
+        <provider android:name="pe.botonera.live.chat.ParaPruebas" android:authorities="pe.botonera.live.chat.pruebas" android:exported="false"/>
+    </application>
+</manifest>

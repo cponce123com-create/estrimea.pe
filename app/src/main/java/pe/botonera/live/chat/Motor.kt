@@ -39,6 +39,8 @@ object Motor {
     var detalle = ""; private set
     /** Cuenta cuyo chat se está leyendo. */
     var cuenta = ""; private set
+    /** Foto de esa cuenta, si TikTok la dio. */
+    var foto = ""; private set
     var version = 0; private set
     val encendido: Boolean get() = fuente != null
 
@@ -54,6 +56,7 @@ object Motor {
     fun conecta() {
         para()
         val mio = ++turno
+        if (!cuenta.equals(ajustes.usuario, true)) foto = ""
         cuenta = ajustes.usuario
         lineas.clear(); version++
         conocidos.clear()
@@ -62,7 +65,7 @@ object Motor {
         detalle = "Conectando"
         // Todo llega por el hilo principal, y lo que quede de una conexión anterior se descarta.
         val cambia = { f: Fase, t: String -> hilo.post { if (mio == turno) { fase = f; detalle = t; avisa() } }; Unit }
-        val sala = { t: String, inicio: Long -> hilo.post { if (mio == turno) empiezaSala(t, inicio) }; Unit }
+        val sala = { t: String, inicio: Long, f: String -> hilo.post { if (mio == turno) { if (f.isNotEmpty()) foto = f; empiezaSala(t, inicio) } }; Unit }
         val llega = { e: Evento -> hilo.post { if (mio == turno) recibe(e) }; Unit }
         fuente = TikTokLive(cuenta, ajustes.llave, cambia, sala, llega).also { it.empieza() }
         hilo.removeCallbacks(reloj)
@@ -116,6 +119,9 @@ object Motor {
     /** Después de recuperar un perfil, para usar las voces y los audios nuevos. */
     fun cambioTodo() { version++; lector.enciende(); avisa() }
 
+    /** Cuánta gente está viendo el live ahora, o -1 si no se sabe. */
+    fun viendo(): Long = datos?.let { if (it.cuenta == cuenta && it.hayPublico) it.viendo else -1 } ?: -1
+
     fun para() {
         turno++
         // Cerrar una conexión toca la red, y eso no se permite en el hilo principal.
@@ -129,6 +135,7 @@ object Motor {
 
     private fun recibe(llegado: Evento) {
         datos?.anota(llegado)
+        if (foto.isEmpty() && llegado.foto.isNotEmpty() && llegado.usuario.equals(cuenta, true)) foto = llegado.foto
         if (llegado.tipo == Tipo.TAP || llegado.tipo == Tipo.PUBLICO || llegado.tipo == Tipo.ENTRA) {
             // Llegan muchos por segundo: la pantalla se actualiza como máximo una vez por segundo.
             val t = SystemClock.elapsedRealtime()
@@ -149,8 +156,8 @@ object Motor {
         version++
         if (e.tipo == Tipo.REGALO) {
             val s = sonidoDe(e)
-            lector.regalo(if (s == null || s.gracias) frase.orEmpty() else "", e.usuario, s?.let { audio(it) })
-        } else if (frase != null) lector.di(frase, e.usuario, false)
+            lector.regalo(if (s == null || s.gracias) frase.orEmpty() else "", e.usuario, s?.let { audio(it) }, e)
+        } else if (frase != null) lector.di(frase, e.usuario, false, e)
         avisa()
     }
 
@@ -194,8 +201,8 @@ object Motor {
         val t = Filtro().frase(e, ajustes.reglas(true), 0)
         if (e.tipo == Tipo.REGALO) {
             val s = sonidoDe(e)
-            lector.regalo(if (s == null || s.gracias) t.orEmpty() else "", e.usuario, s?.let { audio(it) })
-        } else if (t != null) lector.di(t, e.usuario, true)
+            lector.regalo(if (s == null || s.gracias) t.orEmpty() else "", e.usuario, s?.let { audio(it) }, e)
+        } else if (t != null) lector.di(t, e.usuario, true, e)
     }
 
     fun silencia(e: Evento) {
