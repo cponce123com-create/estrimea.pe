@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Abre la app en un emulador, recorre sus pantallas, guarda capturas y falla si la app se cierra."""
+import glob, math, os, re, struct, subprocess, sys, tempfile, time, wave
+import xml.etree.ElementTree as ET
+
+APP = "pe.botonera.live.chat"
+os.makedirs("pantallas", exist_ok=True)
+n = 0
+
+
+def adb(*a, bien=True, binario=False):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=240)
+    if bien and r.returncode:
+        print("adb", a, r.stdout[-400:], r.stderr[-400:])
+    return r.stdout if binario else r.stdout.decode(errors="replace")
+
+
+def sh(c):
+    return adb("shell", c)
+
+
+def cierres():
+    t = adb("logcat", "-d", "-b", "crash")
+    if APP in t:
+        print(t[-6000:])
+        foto("cierre")
+        open("pantallas/registro.txt", "w").write(adb("logcat", "-d"))
+        sys.exit("LA APP SE CERRÓ")
+
+
+def foto(nombre):
+    global n
+    n += 1
+    open(f"pantallas/{n:02d}-{nombre}.png", "wb").write(adb("exec-out", "screencap", "-p", binario=True))
+
+
+def nodos():
+    for _ in range(4):
+        sh("uiautomator dump /sdcard/v.xml")
+        t = sh("cat /sdcard/v.xml")
+        if "<hierarchy" in t:
+            return list(ET.fromstring(t[t.index("<?xml"):]).iter("node"))
+        time.sleep(1)
+    return []
+
+
+def busca(texto):
+    for exacto in (True, False):
+        for x in nodos():
+            v = (x.get("text"), x.get("content-desc"))
+            if any((texto == y) if exacto else (y and texto.lower() in y.lower()) for y in v):
+                a = list(map(int, re.findall(r"\d+", x.get("bounds"))))
+                if a[2] > a[0] and a[3] > a[1]:
+                    return (a[0] + a[2]) // 2, (a[1] + a[3]) // 2
+    return None
+
+
+def toca(texto, espera=1.5, baja=0, obliga=True):
+    for i in range(baja + 1):
+        p = busca(texto)
+        if p:
+            sh(f"input tap {p[0]} {p[1]}")
+            time.sleep(espera)
+            cierres()
+            return True
+        if i < baja:
+            sh("input swipe 540 1600 540 700 250")
+            time.sleep(0.8)
+    print("No encontré:", texto)
+    if obliga:
+        foto("falta-" + re.sub(r"\W+", "-", texto))
+        sys.exit("Falta " + texto)
+    return False
+
+
+def tono(ruta, seg=8, hz=44100):
+    w = wave.open(ruta, "wb")
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(hz)
+    w.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(i * .06) * abs(math.sin(i / 9000)))) for i in range(seg * hz)))
+    w.close()
+
+
+adb("root"); time.sleep(3); adb("wait-for-device")
+apk = glob.glob("app/build/outputs/apk/debug/*.apk")[0]
+print(adb("install", "-g", apk))
+sh(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
+sh("settings put system screen_off_timeout 1800000")
+adb("logcat", "-c"); adb("logcat", "-b", "crash", "-c")
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(8)
+foto("live"); cierres()
+
+toca("Voces"); foto("voces")
+for _ in range(24):
+    if busca("Mujeres") or busca("Voces de tu celular") or busca("Volver a intentar"):
+        break
+    time.sleep(5)
+foto("voces-listas")
+if busca("Escuchar Camila"):
+    toca("Escuchar Camila", 12); foto("voz-suena")
+
+toca("Regalos", 15); foto("regalos")
+toca("Poner audio: De 50 a 99 monedas", 4); foto("elegir-archivo")
+sh("input keyevent 4"); time.sleep(2); cierres(); foto("editor-vacio")
+sh("input keyevent 4"); time.sleep(1)
+
+toca("Informes"); foto("informes")
+sh("input swipe 540 1700 540 500 300"); time.sleep(1); foto("informes-2")
+sh("input swipe 540 500 540 1900 200"); sh("input swipe 540 500 540 1900 200"); time.sleep(1)
+toca("Voz: ", 2); foto("informes-voz"); sh("input keyevent 4"); time.sleep(1)
+toca("Ajustes"); foto("ajustes")
+toca("Exportar mi perfil", 4, baja=8); foto("exportar")
+if toca("SAVE", 4, obliga=False) or toca("GUARDAR", 4, obliga=False):
+    foto("exportado")
+    print(sh("ls -la /sdcard/Download /sdcard/Documents"))
+else:
+    sh("input keyevent 4")
+cierres()
+
+# Un regalo con audio ya puesto, para abrir el editor con su dibujo.
+sh(f"am force-stop {APP}")
+with tempfile.TemporaryDirectory() as d:
+    tono(d + "/a.wav")
+    adb("push", d + "/a.wav", "/data/local/tmp/a.wav")
+    open(d + "/p.xml", "w").write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\"s_-100\">1500&#9;5200&#9;100&#9;1&#9;Cumbia de prueba</string>\n</map>\n")
+    adb("push", d + "/p.xml", "/data/local/tmp/p.xml")
+D = f"/data/data/{APP}"
+sh(f"mkdir -p {D}/files/regalos {D}/shared_prefs; cp /data/local/tmp/a.wav {D}/files/regalos/-100.wav; cp /data/local/tmp/a.wav {D}/files/regalos/-100.original; "
+   f"cp /data/local/tmp/p.xml {D}/shared_prefs/sonidos_regalos.xml; chown -R $(stat -c %u:%g {D}) {D}/files {D}/shared_prefs; restorecon -R {D}")
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(6)
+toca("Regalos", 4); foto("regalos-con-audio")
+toca("De 100 monedas para arriba", 5); foto("editor")
+toca("Acercar", 1); toca("Escuchar el corte", 1); foto("editor-suena"); time.sleep(3)
+toca("Guardar", 4, baja=6); foto("guardado")
+
+# Un live de verdad, si TikTok responde desde aquí.
+usuario = os.environ.get("USUARIO_LIVE", "")
+if usuario:
+    toca("Live", 2)
+    toca("@usuario", 1); sh(f"input text {usuario}"); time.sleep(1); sh("input keyevent 111"); time.sleep(1)
+    toca("Leer este chat", 30); foto("live-conectado")
+    toca("Informes", 3); toca("Dar un informe ahora", 8, obliga=False); sh("input swipe 540 1700 540 300 300"); sh("input swipe 540 1700 540 300 300"); time.sleep(1); foto("live-datos")
+    sh("input keyevent 3"); time.sleep(3); foto("burbuja"); toca("Abrir el lector de chat", 3, obliga=False); foto("panel")
+
+sh(f"am start -W -n {APP}/.PuertaActivity"); time.sleep(4); foto("puerta"); cierres()
+sh("input swipe 540 1700 540 500 300"); time.sleep(1); foto("puerta-2")
+open("pantallas/registro.txt", "w").write(adb("logcat", "-d", "--pid", sh(f"pidof {APP}").strip() or "0"))
+cierres()
+print("Recorrido completo sin cierres")
