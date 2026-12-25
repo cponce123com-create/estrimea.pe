@@ -1,0 +1,5 @@
+<resources>
+    <!-- Dirección del servidor del candado, por ejemplo https://estrimea.onrender.com
+         Si se deja vacía, la app abre sin pedir PIN. -->
+    <string name="servidor" translatable="false"></string>
+</resources>

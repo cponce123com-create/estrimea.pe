@@ -1,0 +1,148 @@
+package pe.botonera.live.chat
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.Voice
+
+/** Cola de lectura. Decide qué se dice, con qué voz y en qué orden. Siempre se llama desde el hilo principal. */
+class Lector(contexto: Context, private val ajustes: Ajustes, private val alCambiar: () -> Unit) {
+
+    private class Turno(val texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
+                        val antes: Parlante.Parte? = null, val informe: Boolean = false)
+    private class Listo(val partes: List<Parlante.Parte>)
+
+    private val hilo = Handler(Looper.getMainLooper())
+    private val cola = ArrayDeque<Turno>()
+    private val parlante = Parlante()
+    private val reparto = Reparto()
+
+    val natural: VozNatural = VozNatural(contexto, ajustes) { cambioNatural() }
+    val sistema: VozSistema = VozSistema(contexto, ajustes) { alCambiar(); sigue() }
+
+    /** Cambia cada vez que se vacía la cola, para descartar lo que se estaba generando. */
+    private var ronda = 0
+    private var fabricando = false
+    private var listo: Listo? = null
+    private var sonando = false
+    private var probando = false
+
+    var pausado = false
+        set(v) { field = v; if (v) corta() else sigue(); alCambiar() }
+
+    init { enciende() }
+
+    /** Prepara el motor elegido en Ajustes. */
+    fun enciende() {
+        corta()
+        if (ajustes.vozNatural) natural.arranca()
+        if (!esperaNatural()) sistema.arranca()
+        alCambiar()
+    }
+
+    fun usaNatural(): Boolean = ajustes.vozNatural && natural.estado == VozNatural.Estado.LISTA
+    private fun esperaNatural(): Boolean = ajustes.vozNatural &&
+        (natural.estado == VozNatural.Estado.LISTA || natural.estado == VozNatural.Estado.PREPARANDO)
+
+    private fun cambioNatural() {
+        // Si las voces naturales fallan, se lee con las del celular para no quedarse en silencio.
+        if (ajustes.vozNatural && natural.estado == VozNatural.Estado.FALLO) hilo.post { sistema.arranca() }
+        hilo.post { alCambiar(); sigue() }
+    }
+
+    /** La propia app hablándole a quien transmite, siempre con la misma voz. */
+    fun informa(texto: String) {
+        if (pausado || cola.any { it.informe }) return
+        encola(Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), informe = true))
+    }
+
+    fun naturalesEnUso(): List<Int> {
+        val fuera = ajustes.naturalesApagadas
+        return VozNatural.NOMBRES.indices.filter { it.toString() !in fuera }.ifEmpty { VozNatural.NOMBRES.indices.toList() }
+    }
+
+    fun di(texto: String, usuario: String, importante: Boolean) {
+        if (pausado) return
+        encola(Turno(texto, usuario, importante))
+    }
+
+    /** Un regalo: primero su audio, si tiene, y después el agradecimiento, si no está vacío. */
+    fun regalo(texto: String, usuario: String, audio: Parlante.Parte?) {
+        if (pausado || (texto.isEmpty() && audio == null)) return
+        encola(Turno(texto, usuario, true, antes = audio))
+    }
+
+    private fun encola(t: Turno) {
+        // Los regalos pasan delante de los comentarios, en el orden en que llegaron.
+        if (t.importante) cola.add(cola.indexOfLast { it.importante } + 1, t) else cola.addLast(t)
+        // Si el chat va más rápido que la voz, se saltan los comentarios más viejos y se conservan los regalos.
+        while (cola.size > ajustes.cola) {
+            val i = cola.indexOfFirst { !it.importante }
+            cola.removeAt(if (i >= 0) i else 0)
+        }
+        sigue()
+    }
+
+    fun pruebaNatural(voz: Int) = prueba(Turno("Hola, soy ${VozNatural.NOMBRES[voz]}, y así voy a leer tu chat", "", true, natural = voz))
+    fun pruebaSistema(voz: Voice?) = prueba(Turno("Hola, así voy a leer los comentarios", "", true, sistema = voz))
+
+    fun pruebaRegalo(texto: String, audio: Parlante.Parte?) = prueba(Turno(texto, "", true, antes = audio))
+
+    private fun prueba(t: Turno) { corta(); probando = true; cola.addLast(t); sigue() }
+
+    fun salta() { if (sonando) parlante.corta(); sistema.salta() }
+
+    fun limpia() { corta(); reparto.olvida() }
+
+    private fun corta() {
+        ronda++
+        cola.clear()
+        listo = null
+        fabricando = false
+        probando = false
+        parlante.corta()
+        sistema.calla()
+    }
+
+    private fun sigue() {
+        if (pausado && !probando) return
+        if (!esperaNatural()) {
+            if (sonando || sistema.ocupado || sistema.estado != VozSistema.Estado.LISTO) return
+            val t = cola.removeFirstOrNull() ?: run { probando = false; return }
+            val mia = ronda
+            if (t.antes == null) { sistema.di(t.texto, t.usuario, t.sistema); return }
+            sonando = true
+            parlante.suena(listOf(t.antes)) {
+                sonando = false
+                if (mia == ronda && t.texto.isNotEmpty()) sistema.di(t.texto, t.usuario, t.sistema) else sigue()
+            }
+            return
+        }
+        if (!usaNatural()) return
+        suena()
+        // Mientras suena uno, se va generando el siguiente.
+        if (fabricando || listo != null) return
+        val t = cola.removeFirstOrNull() ?: run { if (!sonando) probando = false; return }
+        if (t.texto.isEmpty()) { listo = Listo(listOfNotNull(t.antes)); sigue(); return }
+        val usa = naturalesEnUso()
+        val voz = t.natural ?: if (ajustes.vozPorPersona) reparto.voz(t.usuario, usa) else usa[0]
+        val mia = ronda
+        fabricando = true
+        natural.prepara(t.texto, voz, ajustes.velocidad / 100f) { a ->
+            if (mia == ronda) {
+                fabricando = false
+                val dicho = a?.let { x -> Parlante.Parte(ajustes.volumen / 100f) { x } }
+                listOfNotNull(t.antes, dicho).let { if (it.isNotEmpty()) listo = Listo(it) }
+                sigue()
+            }
+        }
+    }
+
+    private fun suena() {
+        val l = listo ?: return
+        if (sonando || sistema.ocupado) return
+        listo = null
+        sonando = true
+        parlante.suena(l.partes) { sonando = false; sigue() }
+    }
+}

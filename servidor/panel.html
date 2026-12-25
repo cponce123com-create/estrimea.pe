@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Estrimea, administración</title>
+<style>
+:root{color-scheme:dark;--fondo:#0f1117;--pieza:#1a1d27;--alta:#262a37;--texto:#f3f4f8;--suave:#a3a9ba;--menta:#5ce6b8;--sobre:#06251b;--ambar:#ffc35c;--rojo:#ff8a8b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:24px;margin:0;font-weight:650}
+h2{font-size:18px;margin:0 0 4px;font-weight:650}
+p{margin:0;color:var(--suave)}
+.pieza{background:var(--pieza);border-radius:18px;padding:20px;margin-top:16px}
+.barra{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+button{font:inherit;font-weight:600;min-height:48px;padding:10px 18px;border:0;border-radius:14px;background:var(--alta);color:var(--texto);cursor:pointer}
+button.si{background:var(--menta);color:var(--sobre)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--menta);outline-offset:2px}
+button:disabled{opacity:.6;cursor:default}
+label{display:block;margin-top:14px;font-weight:600}
+label small{display:block;font-weight:400;color:var(--suave);font-size:14px}
+input{font:inherit;width:100%;min-height:48px;margin-top:6px;padding:10px 14px;border-radius:14px;border:1px solid #3a3f50;background:var(--fondo);color:var(--texto)}
+.pin{font-size:clamp(36px,11vw,60px);font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums;margin:8px 0 4px;color:var(--menta)}
+.botones{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.aviso{margin-top:12px;color:var(--rojo)}
+.persona{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:14px 0;border-top:1px solid var(--alta);align-items:center}
+.persona strong{overflow-wrap:anywhere}
+.persona a{color:var(--texto)}
+.persona p{font-size:14px;overflow-wrap:anywhere}
+.persona .botones{margin:0;justify-content:flex-end}
+.persona button{padding:8px 12px;min-height:44px;font-size:14px}
+.marca{font-size:13px;font-weight:600;color:var(--ambar);margin-left:8px}
+#buscar{max-width:280px;margin:0}
+#nota{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--texto);color:var(--fondo);padding:12px 18px;border-radius:14px;font-weight:600;max-width:calc(100% - 32px)}
+@media(max-width:560px){.persona{grid-template-columns:1fr}.persona .botones{justify-content:flex-start}#buscar{max-width:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="barra"><h1>Estrimea</h1><button id="salir" hidden>Salir</button></div>
+
+  <form id="puerta" class="pieza" hidden>
+    <h2>Administración</h2>
+    <label for="clave">Clave</label>
+    <input id="clave" type="password" autocomplete="current-password" required>
+    <p id="error" class="aviso" role="alert" hidden></p>
+    <div class="botones"><button class="si">Entrar</button></div>
+  </form>
+
+  <div id="panel" hidden>
+    <section class="pieza">
+      <h2>PIN de esta semana</h2>
+      <div id="pin" class="pin"></div>
+      <p id="vence"></p>
+      <div class="botones">
+        <button id="copiar" class="si">Copiar invitación</button>
+        <button id="nuevo">Cambiar el PIN ahora</button>
+      </div>
+    </section>
+
+    <section class="pieza">
+      <div class="barra">
+        <div><h2>Personas</h2><p id="cuantas"></p></div>
+        <input id="buscar" type="search" placeholder="Buscar usuario" aria-label="Buscar usuario">
+      </div>
+      <div id="lista" style="margin-top:14px"></div>
+    </section>
+
+    <form id="ajustes" class="pieza">
+      <h2>Lo que ve quien entra</h2>
+      <label>Tu usuario de TikTok<small>La app pide seguirlo antes de poner el PIN.</small><input name="seguir" placeholder="@tuusuario" autocapitalize="none"></label>
+      <label>Enlace de tu equipo o grupo<small>Opcional. Aparece un botón para unirse.</small><input name="equipo" type="url" placeholder="https://"></label>
+      <label>Enlace para descargar la app<small>Se usa en la invitación y para avisar de versiones nuevas.</small><input name="descarga" type="url" placeholder="https://"></label>
+      <label>Número de la última versión<small>Quien tenga una menor verá el aviso de actualizar. La 0.5 es la número 5.</small><input name="version" inputmode="numeric" pattern="\d*"></label>
+      <p id="errorAjustes" class="aviso" role="alert" hidden></p>
+      <div class="botones"><button class="si">Guardar</button></div>
+    </form>
+  </div>
+</main>
+<div id="nota" role="status" hidden></div>
+<script src="/admin/panel.js"></script>
+</body>
+</html>

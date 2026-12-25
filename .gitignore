@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+node_modules/
+.env
+# La llave con la que se firma la app: nunca se sube
+*.keystore
+# Los descarga herramientas/preparar_voces.py
+app/src/main/jniLibs/
+app/src/main/assets/voces/*.onnx
+app/src/main/assets/voces/tts.json
+app/src/main/assets/voces/unicode_indexer.bin

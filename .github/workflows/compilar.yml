@@ -1,0 +1,29 @@
+name: Compilar APK
+on:
+  push:
+    paths-ignore: ["servidor/**", "**.md", "render.yaml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      - run: python3 herramientas/preparar_voces.py
+      # Secreto LLAVE_FIRMA: el archivo pruebas.keystore en base64. Sin él, el APK sale sin firmar.
+      - name: Poner la llave de firma
+        env:
+          LLAVE_FIRMA: ${{ secrets.LLAVE_FIRMA }}
+        run: |
+          if [ -n "$LLAVE_FIRMA" ]; then echo "$LLAVE_FIRMA" | base64 -d > app/pruebas.keystore
+          else echo "::warning::Falta el secreto LLAVE_FIRMA. El APK saldrá sin firmar y no se podrá instalar."; fi
+      - run: gradle :app:assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Estrimea
+          path: app/build/outputs/apk/release/*.apk

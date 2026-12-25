@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Estrimea</string>
+    <color name="fondo">#0F1117</color>
+    <color name="menta">#5CE6B8</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/menta</item>
+        <item name="android:statusBarColor">@color/fondo</item>
+        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:windowBackground">@color/fondo</item>
+    </style>
+</resources>

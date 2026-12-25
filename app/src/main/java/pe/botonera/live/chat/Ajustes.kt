@@ -1,0 +1,94 @@
+package pe.botonera.live.chat
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** Todo lo que la app recuerda. Se guarda solo en el celular. */
+class Ajustes(c: Context) {
+    private val p: SharedPreferences = c.applicationContext.getSharedPreferences("lector_chat", Context.MODE_PRIVATE)
+
+    var usuario: String get() = txt("usuario", ""); set(v) = pon("usuario", v)
+    var llave: String get() = txt("llave", ""); set(v) = pon("llave", v)
+
+    /** Sala del último live, para pedir los regalos de tu región. */
+    var ultimaSala: String get() = txt("sala", ""); set(v) = pon("sala", v)
+    var regalosAl: Long get() = p.getLong("regalos_al", 0); set(v) = p.edit().putLong("regalos_al", v).apply()
+
+    var vozNatural: Boolean get() = p.getBoolean("natural", true); set(v) = pon("natural", v)
+    /** Números de las voces naturales apagadas. */
+    var naturalesApagadas: Set<String> get() = grupo("naturales_apagadas"); set(v) = pon("naturales_apagadas", v)
+    /** Queda encendido si la app se cierra mientras carga las voces naturales. Se guarda al instante. */
+    var cargandoVoces: Boolean
+        get() = p.getBoolean("cargando_voces", false)
+        set(v) { p.edit().putBoolean("cargando_voces", v).commit() }
+    var vozPorPersona: Boolean get() = p.getBoolean("voz_persona", true); set(v) = pon("voz_persona", v)
+    var velocidad: Int get() = p.getInt("velocidad", 105); set(v) = pon("velocidad", v)
+    var volumen: Int get() = p.getInt("volumen", 100); set(v) = pon("volumen", v)
+    /** Voces que el usuario apagó. Las nuevas entran encendidas. */
+    var vocesApagadas: Set<String> get() = grupo("voces_apagadas"); set(v) = pon("voces_apagadas", v)
+
+    var decirNombre: Boolean get() = p.getBoolean("nombre", true); set(v) = pon("nombre", v)
+    var soloConSigno: Boolean get() = p.getBoolean("signo", false); set(v) = pon("signo", v)
+    var regalos: Boolean get() = p.getBoolean("regalos", true); set(v) = pon("regalos", v)
+    var seguidores: Boolean get() = p.getBoolean("seguidores", true); set(v) = pon("seguidores", v)
+    var entradas: Boolean get() = p.getBoolean("entradas", false); set(v) = pon("entradas", v)
+    var maximo: Int get() = p.getInt("maximo", 120); set(v) = pon("maximo", v)
+    var cola: Int get() = p.getInt("cola", 5); set(v) = pon("cola", v)
+    var groserias: String get() = txt("groserias", GROSERIAS); set(v) = pon("groserias", v)
+    var silenciados: Set<String> get() = grupo("silenciados"); set(v) = pon("silenciados", v)
+
+    var informes: Boolean get() = p.getBoolean("informes", true); set(v) = pon("informes", v)
+    var cadaMin: Int get() = p.getInt("cada_min", 10); set(v) = pon("cada_min", v)
+    var logros: Boolean get() = p.getBoolean("logros", true); set(v) = pon("logros", v)
+    /** Cómo te llama la app en los informes. Vacío: tu usuario. */
+    var apodo: String get() = txt("apodo", ""); set(v) = pon("apodo", v)
+    var vozInforme: Int get() = p.getInt("voz_informe", 4); set(v) = pon("voz_informe", v)
+    /** Partes del informe que se apagaron. */
+    var informeSin: Set<String> get() = grupo("informe_sin"); set(v) = pon("informe_sin", v)
+    /** Cien Rosas seguidas cuentan como un regalo de cien monedas para los audios por precio. */
+    var sumaRachas: Boolean get() = p.getBoolean("suma_rachas", false); set(v) = pon("suma_rachas", v)
+
+    /** Lo que va en el perfil. La llave y los datos propios de este celular se quedan fuera. */
+    fun todo(): Map<String, Any?> = p.all.filterKeys { it in TIPOS }
+
+    /** Acepta solo ajustes conocidos y del tipo correcto. Tu usuario no cambia si ya tenías uno. */
+    fun recibe(m: Map<String, Any>) {
+        for ((k, v) in m) {
+            if (k == "usuario" && usuario.isNotEmpty()) continue
+            when (TIPOS[k]) {
+                'b' -> if (v is Boolean) pon(k, v)
+                'i' -> if (v is Int) pon(k, v.coerceIn(LIMITES[k] ?: 0..1000))
+                's' -> if (v is String) pon(k, v.take(5000))
+                'g' -> if (v is Set<*>) pon(k, v)
+            }
+        }
+    }
+
+    fun reglas(todo: Boolean = false) = Reglas(decirNombre, soloConSigno && !todo, maximo,
+        groserias.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
+        silenciados, regalos || todo, seguidores || todo, entradas || todo)
+
+    private fun txt(k: String, d: String): String = p.getString(k, d) ?: d
+    private fun grupo(k: String): Set<String> = HashSet(p.getStringSet(k, emptySet()) ?: emptySet())
+    private fun pon(k: String, v: Any) {
+        val e = p.edit()
+        when (v) {
+            is String -> e.putString(k, v)
+            is Boolean -> e.putBoolean(k, v)
+            is Int -> e.putInt(k, v)
+            is Set<*> -> e.putStringSet(k, v.map { it.toString() }.toHashSet())
+        }
+        e.apply()
+    }
+
+    companion object {
+        private val TIPOS = mapOf("usuario" to 's', "natural" to 'b', "naturales_apagadas" to 'g', "voz_persona" to 'b', "velocidad" to 'i',
+            "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "entradas" to 'b',
+            "maximo" to 'i', "cola" to 'i', "groserias" to 's', "silenciados" to 'g', "informes" to 'b', "cada_min" to 'i', "logros" to 'b',
+            "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b')
+        private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23)
+
+        const val GROSERIAS = "mierda, puta, puto, hijo de puta, concha tu madre, conchatumadre, ctm, csm, chucha, pinga, " +
+            "verga, cojudo, cojuda, huevon, huevona, pendejo, pendeja, maricon, cabro, cabron, perra, zorra"
+    }
+}
