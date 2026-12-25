@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Abre la app en un emulador, recorre sus pantallas, guarda capturas y falla si la app se cierra."""
-import base64, glob, math, os, re, struct, subprocess, sys, tempfile, time, wave
+import atexit, base64, glob, math, os, re, struct, subprocess, sys, tempfile, time, wave
 import xml.etree.ElementTree as ET
 
 APP = "pe.botonera.live.chat"
@@ -146,7 +146,8 @@ toca("Guardar", 4, baja=6); foto("guardado")
 
 # Un live simulado y la ventana flotante.
 sh(f"am force-stop {APP}")
-subprocess.Popen([sys.executable, "herramientas/live_simulado.py"])
+servidor = subprocess.Popen([sys.executable, "herramientas/live_simulado.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+atexit.register(servidor.kill)
 sh(f"echo http://10.0.2.2:8799 > {D}/files/pruebas.txt; chown $(stat -c %u:%g {D}) {D}/files/pruebas.txt; restorecon {D}/files/pruebas.txt")
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(8)
 toca("@usuario", 1); sh("input text piateria.happyworld"); time.sleep(1); sh("input keyevent 4"); time.sleep(1)
