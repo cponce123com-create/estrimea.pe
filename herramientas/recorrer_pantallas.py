@@ -97,6 +97,8 @@ apk = glob.glob("app/build/outputs/apk/debug/*.apk")[0]
 print(adb("install", "-g", apk))
 sh(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
 sh("settings put system screen_off_timeout 1800000")
+sh("settings put global hide_error_dialogs 1")  # el emulador recién encendido muestra avisos de su propio escritorio
+time.sleep(20)
 adb("logcat", "-c"); adb("logcat", "-b", "crash", "-c")
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(8)
 foto("live"); cierres()
