@@ -87,7 +87,8 @@ class PuertaActivity : Activity() {
         p.pon(boton("Entrar", true) { entra() }, arriba = 14)
 
         if (puerta.equipo.isNotEmpty()) cuerpo.pon(boton("Unirme al equipo") { abreEnlace(puerta.equipo) }, arriba = 12)
-        cuerpo.pon(letra("Al entrar, quien administra la app verá tu usuario, el modelo de tu celular, la versión y la última vez que la abriste. Nada más.", 13f, Tema.SUAVE), arriba = 20)
+        cuerpo.pon(letra("Al entrar, quien administra la app verá tu usuario, si tocaste «Seguir», el modelo de tu celular, la versión, y cuándo y cuántas veces la abres.", 13f, Tema.SUAVE), arriba = 20)
+        cuerpo.pon(boton("Ver qué pasa con los datos") { Privacidad.muestra(this) }, arriba = 10)
     }
 
     private fun entra() {

@@ -40,6 +40,9 @@ class MainActivity : Activity() {
     private var foto: Foto? = null
     private var campo: EditText? = null
     private var sinAbrir: View? = null
+    private var bateria: LinearLayout? = null
+    private var comoBateria = ""
+    private var eraLibre = false
     private var acciones: LinearLayout? = null
     private var permiso: View? = null
     private var sinVoz: View? = null
@@ -121,7 +124,10 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         alFrente = true
-        // Al volver de Ajustes, puede haber cambiado el permiso o las voces instaladas.
+        // Al volver de Ajustes, puede haber cambiado el permiso, la batería o las voces instaladas.
+        val libre = Cuidado.libre(this)
+        if (cual == 4 && libre != eraLibre) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
+        eraLibre = libre
         if (faltaVoz()) Motor.lector.sistema.arranca()
         if (Motor.encendido) ServicioFlotante.enciende(this)
         regalos.olvida()
@@ -136,12 +142,12 @@ class MainActivity : Activity() {
             t.background = toque(forma(if (activa) Tema.PIEZA_ALTA else Tema.FONDO, dp(14)), dp(14))
         }
         cuerpo.removeAllViews()
-        estado = null; detalle = null; punto = null; foto = null; campo = null; sinAbrir = null; acciones = null; permiso = null; sinVoz = null; aviso = null; chat = null; informe = null
+        estado = null; detalle = null; punto = null; foto = null; campo = null; sinAbrir = null; bateria = null; comoBateria = ""; acciones = null; permiso = null; sinVoz = null; aviso = null; chat = null; informe = null
         pintada = -1; botones = ""; tablero = null; visto = ""
         estadoVoz = comoVoz()
         rollo.muestra(cual != 2)
         regalos.vista.muestra(cual == 2)
-        when (cual) { 0 -> live(); 1 -> voces(); 2 -> { escondeTeclado(); Motor.catalogo.actualiza() }; 3 -> informes(); else -> { filtros(); perfil() } }
+        when (cual) { 0 -> live(); 1 -> voces(); 2 -> { escondeTeclado(); Motor.catalogo.actualiza() }; 3 -> informes(); else -> { filtros(); perfil(); privacidad() } }
         rollo.scrollTo(0, 0)
         pinta()
     }
@@ -191,10 +197,29 @@ class MainActivity : Activity() {
             pon(boton("Ahora no") { a.noAbre = false; this@MainActivity.pinta() }, arriba = 8)
         }, arriba = 12)
 
+        bateria = cuerpo.pon(tarjeta(), arriba = 12)
+
         sinVoz = cuerpo.pon(avisoVoces(), arriba = 12)
 
         cuerpo.pon(letra("Chat", 17f, Tema.TEXTO, true), arriba = 20)
         chat = cuerpo.pon(columna(), arriba = 4)
+    }
+
+    /** Aparece la primera vez que se lee un live, y de nuevo si el celular llegó a cortar una lectura. */
+    private fun pintaBateria() {
+        val t = bateria ?: return
+        val a = Motor.ajustes
+        val libre = Cuidado.libre(this)
+        val hace = a.corte || (!libre && !a.sinConsejo && a.ultimaSala.isNotEmpty())
+        val como = "$hace ${a.corte} $libre"
+        if (como == comoBateria) return
+        comoBateria = como
+        t.muestra(hace)
+        t.removeAllViews()
+        if (!hace) return
+        t.pon(letra(if (a.corte) "Tu celular cortó la lectura" else "Que no se corte en pleno live", 17f, Tema.TEXTO, true))
+        Cuidado.pinta(this, t)
+        t.pon(boton(if (libre) "Listo" else "Ahora no") { a.corte = false; a.sinConsejo = true; this@MainActivity.pinta() }, arriba = 8)
     }
 
     private fun avisoVoces() = tarjeta().apply {
@@ -245,12 +270,13 @@ class MainActivity : Activity() {
         if (cual == 2) { regalos.refresca(); return }
         if (cual == 3) { pintaTablero(); return }
         if (cual != 0) return
-        val color = if (l.pausado && Motor.encendido) Tema.AMBAR else Tema.fase(Motor.fase)
+        val color = Motor.color()
         punto?.background = forma(color, dp(5))
         punto?.muestra(!Motor.encendido)
         foto?.apply { muestra(Motor.encendido); pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
         sinAbrir?.muestra(Motor.ajustes.noAbre)
-        estado?.text = if (Motor.encendido && l.pausado) "En pausa" else Tema.nombre(Motor.fase)
+        pintaBateria()
+        estado?.text = Motor.comoVa()
         detalle?.text = when {
             !Motor.encendido -> "Escribe el usuario de alguien que esté en vivo para escuchar su chat."
             else -> Motor.detalle
@@ -410,6 +436,14 @@ class MainActivity : Activity() {
 
     // ---------- Perfil ----------
 
+    private fun privacidad() {
+        val t = cuerpo.pon(tarjeta(), arriba = 12)
+        t.pon(letra("Privacidad", 17f, Tema.TEXTO, true))
+        t.pon(letra("Los comentarios se leen en tu celular y no se guardan.", 14f, Tema.SUAVE), arriba = 4)
+        t.pon(boton("Ver qué pasa con los datos") { Privacidad.muestra(this) }, arriba = 12)
+        cuerpo.pon(letra("Estrimea ${Informe.VERSION}", 13f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 20)
+    }
+
     private fun perfil() {
         val t = cuerpo.pon(tarjeta(), arriba = 12)
         t.pon(letra("Mi perfil", 17f, Tema.TEXTO, true))
@@ -464,6 +498,14 @@ class MainActivity : Activity() {
         t.pon(deslizador("Largo máximo", 40, 300, a.maximo, { "$it letras" }) { a.maximo = it }, arriba = 10)
         t.pon(deslizador("Comentarios en espera", 1, 20, a.cola, { "$it" }) { a.cola = it }, arriba = 10)
         t.pon(letra("Si llegan más, se saltan los más antiguos para que la voz no se atrase.", 13f, Tema.SUAVE))
+
+        val v = cuerpo.pon(tarjeta(), arriba = 12)
+        v.pon(letra("Durante el live", 17f, Tema.TEXTO, true))
+        v.pon(interruptor("Callarse en las llamadas", "Sigue sola al colgar. No reconoce las llamadas de WhatsApp ni de otras apps.", a.callaLlamadas) { a.callaLlamadas = it }, arriba = 6)
+
+        val e = cuerpo.pon(tarjeta(), arriba = 12)
+        e.pon(letra("Que no se corte en pleno live", 17f, Tema.TEXTO, true))
+        Cuidado.pinta(this, e)
 
         val b = cuerpo.pon(tarjeta(), arriba = 12)
         b.pon(letra("Burbuja flotante", 17f, Tema.TEXTO, true))

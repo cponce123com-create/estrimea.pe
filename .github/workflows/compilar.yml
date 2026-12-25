@@ -15,15 +15,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.10.2" }
       - run: python3 herramientas/preparar_voces.py
-      # Secreto LLAVE_FIRMA: el archivo pruebas.keystore en base64. Sin él, el APK sale sin firmar.
-      - name: Poner la llave de firma
-        env:
-          LLAVE_FIRMA: ${{ secrets.LLAVE_FIRMA }}
-        run: |
-          if [ -n "$LLAVE_FIRMA" ]; then echo "$LLAVE_FIRMA" | base64 -d > app/pruebas.keystore
-          else echo "::warning::Falta el secreto LLAVE_FIRMA. El APK saldrá sin firmar y no se podrá instalar."; fi
       - run: gradle :app:assembleRelease --no-daemon
+      # Secreto FIRMA: el contenido de FIRMA.txt, que viene en el archivo de la firma. Sin él, el APK sale sin firmar.
+      - name: Firmar
+        env:
+          FIRMA: ${{ secrets.FIRMA }}
+        run: |
+          mkdir -p salida
+          APK=$(ls app/build/outputs/apk/release/*.apk)
+          if [ -n "$FIRMA" ]; then
+            mkdir -m 700 "$RUNNER_TEMP/firma"
+            echo "$FIRMA" | base64 -d | tar -xz -C "$RUNNER_TEMP/firma"
+            herramientas/firmar.sh "$RUNNER_TEMP/firma" "$APK" salida/Estrimea.apk
+            rm -rf "$RUNNER_TEMP/firma"
+          else
+            cp "$APK" salida/Estrimea-sin-firmar.apk
+            echo "::warning::Falta el secreto FIRMA. El APK sale sin firmar y no se puede instalar."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Estrimea
-          path: app/build/outputs/apk/release/*.apk
+          path: salida/

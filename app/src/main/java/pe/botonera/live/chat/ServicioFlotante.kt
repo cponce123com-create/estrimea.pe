@@ -80,7 +80,10 @@ class ServicioFlotante : Service() {
     override fun onStartCommand(i: Intent?, banderas: Int, id: Int): Int {
         // Android exige mostrar la notificación enseguida, incluso si solo es para apagar.
         val n = notificacion()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(AVISO, n, TIPO_MEDIOS) else startForeground(AVISO, n)
+        try { if (Build.VERSION.SDK_INT >= 29) startForeground(AVISO, n, TIPO_MEDIOS) else startForeground(AVISO, n) }
+        catch (e: IllegalStateException) { if (i != null) throw e; stopSelf(); return START_NOT_STICKY }
+        // Sin intent, es Android que revive el servicio después de cerrarlo para liberar memoria.
+        if (i == null && !Motor.encendido && !Puerta(this).cerrada && Motor.retoma()) notifica()
         when (i?.action) {
             APAGA -> { cierraTodo(); return START_NOT_STICKY }
             PAUSA -> Motor.lector.pausado = !Motor.lector.pausado
@@ -88,7 +91,7 @@ class ServicioFlotante : Service() {
         }
         if (!Motor.encendido) { stopSelf(); return START_NOT_STICKY }
         if (Settings.canDrawOverlays(this) && !oculta && burbuja == null && panel == null) muestraBurbuja()
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onDestroy() {
@@ -350,8 +353,8 @@ class ServicioFlotante : Service() {
     private fun pinta() {
         if (!Motor.encendido) { stopSelf(); return }
         val pausado = Motor.lector.pausado
-        val color = if (pausado) Tema.AMBAR else Tema.fase(Motor.fase)
-        val texto = if (pausado) "En pausa" else Tema.nombre(Motor.fase)
+        val color = Motor.color()
+        val texto = Motor.comoVa()
         val suena = Motor.lector.leyendo
         // La burbuja muestra a quien se está leyendo y, en los silencios, la cuenta del live.
         burbuja?.apply { if (suena != null) pon(suena.usuario, suena.nombre, suena.foto) else pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
@@ -396,7 +399,7 @@ class ServicioFlotante : Service() {
         val abre = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_voz)
-            .setContentTitle(if (pausado) "Lectura en pausa" else Tema.nombre(Motor.fase))
+            .setContentTitle(Motor.comoVa())
             .setContentText("Chat de @${Motor.cuenta}")
             .setContentIntent(abre)
             .setOngoing(true)

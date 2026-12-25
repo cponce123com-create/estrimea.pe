@@ -176,6 +176,7 @@ app.post("/admin/datos/persona/:id", async (req, res) => {
 const ruta = (n) => fileURLToPath(new URL(n, import.meta.url));
 app.get("/", (_, res) => res.redirect("/admin"));
 app.get("/admin", (_, res) => res.sendFile(ruta("./panel.html")));
+app.get("/privacidad", (_, res) => res.sendFile(ruta("./privacidad.html")));
 app.get("/admin/panel.js", (_, res) => res.sendFile(ruta("./panel.js")));
 
 app.use((_, res) => res.status(404).json({ error: "No existe." }));

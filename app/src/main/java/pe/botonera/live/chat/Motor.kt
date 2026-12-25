@@ -1,6 +1,7 @@
 package pe.botonera.live.chat
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -34,6 +35,15 @@ object Motor {
         override fun run() { if (encendido) { revisa(); hilo.postDelayed(this, 5_000) } }
     }
 
+    private var audio: AudioManager? = null
+    /** Android no avisa de las llamadas sin pedir permiso para el teléfono, así que se mira cada segundo si hay una. */
+    private val oreja = object : Runnable {
+        override fun run() { if (encendido) { lector.enLlamada = ajustes.callaLlamadas && hayLlamada(); hilo.postDelayed(this, 1_000) } }
+    }
+
+    // Las llamadas por internet se marcan igual que un live con invitados (modo 3): si se tomaran en cuenta, la app callaría en esos lives.
+    private fun hayLlamada(): Boolean = audio?.mode.let { it == AudioManager.MODE_RINGTONE || it == AudioManager.MODE_IN_CALL }
+
     val lineas = ArrayDeque<Linea>()
     var fase = Fase.APAGADO; private set
     var detalle = ""; private set
@@ -48,16 +58,40 @@ object Motor {
         Informe.vigila(c)
         if (this::ajustes.isInitialized) return
         ajustes = Ajustes(c.applicationContext)
+        audio = c.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        // Si la app arranca y había una lectura en marcha, alguien la cortó.
+        if (ajustes.leyendoA.isNotEmpty()) {
+            if (Informe.texto() == null && Cuidado.corto(c, ajustes.leyendoDesde)) ajustes.corte = true
+            interrumpida = ajustes.leyendoA
+            ajustes.leyendoA = ""
+        }
         sonidos = Sonidos(c.applicationContext)
         catalogo = Catalogo(c.applicationContext, ajustes) { avisa() }
         lector = Lector(c.applicationContext, ajustes) { avisa() }
     }
 
-    fun conecta() {
+    /** La cuenta que se estaba leyendo cuando el celular cerró la app. */
+    private var interrumpida = ""
+
+    /** Retoma la lectura que cortó el celular. Una vez cada dos minutos como máximo, por si algo la cierra una y otra vez. */
+    fun retoma(): Boolean {
+        val quien = interrumpida
+        interrumpida = ""
+        val ahora = System.currentTimeMillis()
+        if (encendido || quien.isEmpty() || ahora - ajustes.retomoAl < 120_000) return encendido
+        ajustes.retomoAl = ahora
+        conecta(quien)
+        return true
+    }
+
+    fun conecta(quien: String = ajustes.usuario) {
         para()
+        interrumpida = ""
         val mio = ++turno
-        if (!cuenta.equals(ajustes.usuario, true)) foto = ""
-        cuenta = ajustes.usuario
+        if (!cuenta.equals(quien, true)) foto = ""
+        cuenta = quien
+        ajustes.leyendoDesde = System.currentTimeMillis()
+        ajustes.leyendoA = quien
         lineas.clear(); version++
         conocidos.clear()
         lector.pausado = false
@@ -70,6 +104,8 @@ object Motor {
         fuente = TikTokLive(cuenta, ajustes.llave, cambia, sala, llega).also { it.empieza() }
         hilo.removeCallbacks(reloj)
         hilo.postDelayed(reloj, 5_000)
+        hilo.removeCallbacks(oreja)
+        hilo.post(oreja)
         avisa()
     }
 
@@ -93,7 +129,7 @@ object Motor {
 
     private fun revisa() {
         val d = datos ?: return
-        if (fase != Fase.EN_VIVO || !ajustes.informes || lector.pausado) return
+        if (fase != Fase.EN_VIVO || !ajustes.informes || lector.callado) return
         val ahora = System.currentTimeMillis()
         val logro = if (ajustes.logros) resumidor.logro(d, ahora, apodo()) else null
         if (logro != null) lector.informa(logro)
@@ -122,6 +158,10 @@ object Motor {
     /** Cuánta gente está viendo el live ahora, o -1 si no se sabe. */
     fun viendo(): Long = datos?.let { if (it.cuenta == cuenta && it.hayPublico) it.viendo else -1 } ?: -1
 
+    /** Cómo va la lectura, en pocas palabras, y su color. */
+    fun comoVa(): String = when { !encendido -> Tema.nombre(fase); lector.enLlamada -> "En llamada"; lector.pausado -> "En pausa"; else -> Tema.nombre(fase) }
+    fun color(): Int = if (encendido && lector.callado) Tema.AMBAR else Tema.fase(fase)
+
     fun para() {
         turno++
         // Cerrar una conexión toca la red, y eso no se permite en el hilo principal.
@@ -129,7 +169,8 @@ object Motor {
         fuente = null
         fase = Fase.APAGADO
         detalle = ""
-        if (this::lector.isInitialized) lector.limpia()
+        if (this::ajustes.isInitialized) ajustes.leyendoA = ""
+        if (this::lector.isInitialized) { lector.limpia(); lector.enLlamada = false }
         avisa()
     }
 
@@ -151,7 +192,7 @@ object Motor {
         val e = completa(llegado)
         val frase = filtro.frase(e, ajustes.reglas(), SystemClock.elapsedRealtime())
         if (e.tipo == Tipo.ENTRA && frase == null) return
-        lineas.addLast(Linea(e, frase != null && !lector.pausado))
+        lineas.addLast(Linea(e, frase != null && !lector.callado))
         while (lineas.size > 40) lineas.removeFirst()
         version++
         if (e.tipo == Tipo.REGALO) {

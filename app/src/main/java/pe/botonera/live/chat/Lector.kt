@@ -33,6 +33,12 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     var pausado = false
         set(v) { field = v; if (v) corta() else sigue(); alCambiar() }
 
+    /** Hay una llamada: se calla sola y sigue al colgar, sin tocar la pausa que haya puesto la persona. */
+    var enLlamada = false
+        set(v) { if (field == v) return; field = v; if (v) corta() else sigue(); alCambiar() }
+
+    val callado: Boolean get() = pausado || enLlamada
+
     init { enciende() }
 
     /** Prepara el motor elegido en Ajustes. */
@@ -57,7 +63,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     /** La propia app hablándole a quien transmite, siempre con la misma voz. */
     fun informa(texto: String) {
-        if (pausado || cola.any { it.informe }) return
+        if (callado || cola.any { it.informe }) return
         encola(Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), informe = true))
     }
 
@@ -67,13 +73,13 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     }
 
     fun di(texto: String, usuario: String, importante: Boolean, evento: Evento? = null) {
-        if (pausado) return
+        if (callado) return
         encola(Turno(texto, usuario, importante, evento = evento))
     }
 
     /** Un regalo: primero su audio, si tiene, y después el agradecimiento, si no está vacío. */
     fun regalo(texto: String, usuario: String, audio: Parlante.Parte?, evento: Evento? = null) {
-        if (pausado || (texto.isEmpty() && audio == null)) return
+        if (callado || (texto.isEmpty() && audio == null)) return
         encola(Turno(texto, usuario, true, antes = audio, evento = evento))
     }
 
@@ -111,7 +117,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     }
 
     private fun sigue() {
-        if (pausado && !probando) return
+        if (callado && !probando) return
         if (!esperaNatural()) {
             if (sonando || sistema.ocupado || sistema.estado != VozSistema.Estado.LISTO) return
             val t = cola.removeFirstOrNull() ?: run { probando = false; return }

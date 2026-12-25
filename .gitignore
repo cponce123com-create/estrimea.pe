@@ -10,3 +10,5 @@ app/src/main/jniLibs/
 app/src/main/assets/voces/*.onnx
 app/src/main/assets/voces/tts.json
 app/src/main/assets/voces/unicode_indexer.bin
+firma/
+*.p12

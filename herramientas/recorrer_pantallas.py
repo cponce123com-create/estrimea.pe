@@ -93,8 +93,15 @@ def tono(ruta, seg=8, hz=44100):
 
 
 adb("root"); time.sleep(3); adb("wait-for-device")
-apk = glob.glob("app/build/outputs/apk/debug/*.apk")[0]
-print(adb("install", "-g", apk))
+D = f"/data/data/{APP}"
+# Primero la versión con la llave de pruebas y encima la que lleva la llave definitiva: los datos deben seguir ahí.
+def firma(): return re.findall(r"signatures=PackageSignatures\{.*?\[([^\]]*)\]", sh(f"dumpsys package {APP}"))[:1]
+print(adb("install", "-g", os.environ["APK_VIEJO"]))
+vieja = firma()
+sh(f"touch {D}/marca")
+print(adb("install", "-r", "-g", os.environ["APK_NUEVO"]))
+if "marca" not in sh(f"ls {D}") or not vieja or firma() == vieja: sys.exit(f"FALLA cambio de firma {vieja} {firma()}")
+print("BIEN la firma cambia sin perder datos", vieja, firma())
 sh(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
 sh("settings put system screen_off_timeout 1800000")
 sh("settings put global hide_error_dialogs 1")  # el emulador recién encendido muestra avisos de su propio escritorio
@@ -137,7 +144,6 @@ with tempfile.TemporaryDirectory() as d:
     adb("push", d + "/a.wav", "/data/local/tmp/a.wav")
     open(d + "/p.xml", "w").write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\"s_-100\">1500&#9;5200&#9;100&#9;1&#9;Cumbia de prueba</string>\n</map>\n")
     adb("push", d + "/p.xml", "/data/local/tmp/p.xml")
-D = f"/data/data/{APP}"
 sh(f"mkdir -p {D}/files/regalos {D}/shared_prefs; cp /data/local/tmp/a.wav {D}/files/regalos/-100.wav; cp /data/local/tmp/a.wav {D}/files/regalos/-100.original; "
    f"cp /data/local/tmp/p.xml {D}/shared_prefs/sonidos_regalos.xml; chown -R $(stat -c %u:%g {D}) {D}/files {D}/shared_prefs; restorecon -R {D}")
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(6)
@@ -201,9 +207,39 @@ espera("sin notificación", lambda: f"pkg={APP}" not in sh("dumpsys notification
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); toca("Leer este chat", 8); sh("input keyevent 3"); time.sleep(2)
 espera("abre de nuevo después de cerrar", lambda: servicio() and ventanas() == 1)
 sh("input swipe 981 620 150 1200 900"); time.sleep(2); foto("burbuja-izquierda", True)
+
+
+# Una llamada, y después el celular cierra la app a la fuerza.
+def titulo():
+    t = sh("dumpsys notification --noredact")
+    m = re.search(r"NotificationRecord\([^\n]*pkg=" + re.escape(APP) + r".*?android\.title=String \(([^)]*)\)", t, re.S)
+    return m[1] if m else ""
+
+
+espera("leyendo antes de la llamada", lambda: titulo() == "Leyendo el chat")
+adb("emu", "gsm", "call", "5551234"); espera("calla al timbrar", lambda: titulo() == "En llamada")
+adb("emu", "gsm", "accept", "5551234"); time.sleep(4); espera("calla durante la llamada", lambda: titulo() == "En llamada"); foto("en-llamada", True)
+adb("emu", "gsm", "cancel", "5551234"); espera("sigue al colgar", lambda: titulo() == "Leyendo el chat")
+sh("input keyevent 3"); time.sleep(3)
+pid = sh(f"pidof {APP}").strip()
+sh(f"kill -9 {pid}"); time.sleep(6)
+for _ in range(5):
+    if sh(f"pidof {APP}").strip(): break
+    time.sleep(5)
+espera("revive sola", lambda: sh(f"pidof {APP}").strip() not in ("", pid) and servicio() and ventanas() == 1)
+espera("vuelve a leer", lambda: titulo() == "Leyendo el chat")
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(4)
+toca("Tu celular cortó la lectura", 1, baja=3); foto("aviso-corte", True)
+toca("Permitir que siga activa", 3, baja=2); foto("permiso-bateria", True)
+toca("ALLOW", 3, obliga=False) or toca("Allow", 3)
+espera("sin límite de batería", lambda: APP in sh("dumpsys deviceidle whitelist"))
+foto("bateria-lista", True)
+sh("input swipe 540 600 540 2000 200"); sh("input swipe 540 600 540 2000 200"); time.sleep(1)
+toca("Ajustes", 2); toca("Durante el live", 1, baja=5); foto("ajustes-live", True)
+toca("Ver qué pasa con los datos", 2, baja=14); foto("privacidad", True); cierres()
 sh(f"am force-stop {APP}")
 
-sh(f"am start -W -n {APP}/.PuertaActivity"); time.sleep(4); foto("puerta"); cierres()
+sh(f"am start -W -n {APP}/.PuertaActivity"); time.sleep(4); foto("puerta", True); cierres()
 sh("input swipe 540 1700 540 500 300"); time.sleep(1); foto("puerta-2")
 open("pantallas/registro.txt", "w").write(adb("logcat", "-d", "--pid", sh(f"pidof {APP}").strip() or "0"))
 cierres()

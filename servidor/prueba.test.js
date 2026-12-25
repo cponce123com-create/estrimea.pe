@@ -24,6 +24,7 @@ test("recorrido completo", async (t) => {
   await new Promise((r) => p.stdout.once("data", r));
   const ip = (n) => ({ "X-Forwarded-For": `10.0.0.${n}` });
 
+  assert.match(await (await fetch(U + "/privacidad")).text(), /<h1>Privacidad/);
   assert.equal((await fetch(U + "/admin/datos")).status, 401);
   assert.equal((await pon("/admin/datos/pin", {})).status, 401);
   assert.equal((await fetch(U + "/admin/datos", { headers: { cookie: `sesion=${Date.now() + 1e6}.falsa` } })).status, 401);

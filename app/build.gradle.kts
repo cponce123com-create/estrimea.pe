@@ -11,24 +11,14 @@ android {
         applicationId = "pe.botonera.live.chat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.7"
-    }
-
-    signingConfigs {
-        create("pruebas") {
-            storeFile = file("pruebas.keystore")
-            storePassword = "pruebas"
-            keyAlias = "pruebas"
-            keyPassword = "pruebas"
-        }
+        versionCode = 8
+        versionName = "0.8"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // La llave no está en el repositorio. Sin ella se compila igual, pero el APK sale sin firmar y no se puede instalar.
-            if (file("pruebas.keystore").exists()) signingConfig = signingConfigs.getByName("pruebas")
+            // Sale sin firmar. Después se firma con herramientas/firmar.sh.
         }
     }
 
