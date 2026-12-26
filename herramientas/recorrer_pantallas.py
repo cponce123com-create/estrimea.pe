@@ -270,20 +270,47 @@ espera("sin límite de batería", lambda: APP in sh("dumpsys deviceidle whitelis
 foto("bateria-lista", True)
 sh(f"am force-stop {APP}")
 
-# Batalla, votación y trivia con el live simulado.
+# Momentos: grabar la propia voz, cambiar el efecto y oírlos en una batalla corta. También cómo te llaman.
 def orden(t):
     open("/tmp/orden", "w").write(t)
     for _ in range(20):
         if not os.path.exists("/tmp/orden"): return
         time.sleep(0.5)
     sys.exit("FALLA el live simulado no respondió")
+def dijo(t): return t in adb("logcat", "-d", "-s", "Dicho:I")
+
+
+def aguanta(que, t, seg=70):
+    fin = time.time() + seg
+    while time.time() < fin:
+        if dijo(t): print("BIEN", que); return
+        time.sleep(1)
+    print(adb("logcat", "-d", "-s", "Dicho:I")[-3000:]); sys.exit("FALLA " + que)
+
+
+adb("logcat", "-c"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+ve("En vivo"); sube(); foto("te-llaman", True); toca("Cómo quieres que te llamen", 1); sh("input text Carlitos"); time.sleep(1)
+if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
+ve("Más", "Efectos"); foto("efectos-iconos", True); toca("Últimos 30 segundos", 3, baja=3); foto("momento", True)
+toca("Grabar mi voz", 3); foto("pide-microfono", True); toca("While using the app", 1, obliga=False); foto("grabando", True); time.sleep(6); foto("grabado", True)
+if "-10202.wav" not in sh(f"ls {D}/files/regalos"): sys.exit("FALLA no guardó la voz: " + sh(f"ls {D}/files/regalos"))
+toca("Cambiar", 2, baja=2); foto("biblioteca", True); toca("Usar: Latidos", 3, baja=3); foto("con-latidos", True)
+toca("Cambiar", 2, baja=2); toca("Usar: Música de suspenso", 3, baja=3); foto("con-suspenso", True); sh("input keyevent 4"); time.sleep(2); foto("efectos-con-voz", True)
+ve("En vivo"); sube(); toca("Conectar", 12, baja=1)
+orden("chat|leysi|@piateria.happyworld hola"); aguanta("te llama por tu apodo", "le responde a Carlitos")
+orden("abre|66"); aguanta("suena la fanfarria", "efecto Fanfarria alegre"); orden("marca|300|900"); orden("marca|1800|900"); time.sleep(12); orden("marca|1900|2500"); foto("batalla-corta", True)
+aguanta("suena el suspenso", "efecto Música de suspenso"); aguanta("suena tu voz", "voz grabada -10202", 5); time.sleep(6); foto("recta-final", True); orden("cierra"); aguanta("suena el final", "La figura", 25)
+print("DICHO", [x.split("Dicho")[1][3:110] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines()[-40:]])
+sh(f"am force-stop {APP}")
+if os.environ.get("SOLO_MOMENTOS"): print("Momentos sin cierres"); sys.exit(0)
+
+# Batalla, votación y trivia con el live simulado.
 
 
 def sin_teclado():
     """«Atrás» cierra el teclado, pero si no está abierto cierra la app."""
     time.sleep(1)
     if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
-def dijo(t): return t in adb("logcat", "-d", "-s", "Dicho:I")
 
 
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
@@ -321,7 +348,7 @@ orden("chat|leysi|" + banco[hecha[0]].split(",")[0].strip())
 espera("la trivia tiene ganador", lambda: any("Leysi" in t and t.rstrip().endswith("2") for t in ((x.get("text") or "") for x in nodos())))  # uno por la predicción y otro por la respuesta
 ve("Más", "Votación"); toca("Empezar la votación", 2, baja=3)
 orden("chat|leysi|1"); orden("chat|suki|bailar"); espera("cuenta los votos", lambda: busca("1. bailar: 2")); cierres()
-ve("Más", "Efectos"); toca("Cuando ganamos", 3, baja=4); foto("efecto", True); sh("input keyevent 4")
+ve("Más", "Efectos"); foto("efectos", True)
 if "batallas.txt" not in sh(f"ls {D}/files"): sys.exit("FALLA no guardó el registro de la batalla")
 print("BIEN registro de la batalla", sh(f"wc -l {D}/files/batallas.txt"))
 sh(f"am force-stop {APP}")

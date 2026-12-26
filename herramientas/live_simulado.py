@@ -35,9 +35,12 @@ GENTE = {k: c(1, i + 10) + c(3, n) + (c(9, c(1, foto(f))) if f else b"") + c(38,
 def chat(q, t): return "WebcastChatMessage", c(2, GENTE[q]) + c(3, t)
 def entra(q): return "WebcastMemberMessage", c(2, GENTE[q])
 def regalo(q, n, nombre, m): return "WebcastGiftMessage", c(2, n) + c(5, 1) + c(7, GENTE[q]) + c(9, 1) + c(15, c(5, n) + c(11, 1) + c(12, m) + c(16, nombre))
+DURA = [300]
+
+
 def bandos(nuestros, suyos, inicio, estado=1):
     """El marcador de una batalla de cinco minutos contra @rival.pe."""
-    marco = c(1, 9001) + c(2, inicio * 1000) + c(3, 300) + c(5, estado) + c(10, (inicio + 300) * 1000)
+    marco = c(1, 9001) + c(2, inicio * 1000) + c(3, DURA[0]) + c(5, estado) + c(10, (inicio + DURA[0]) * 1000)
     comun = c(1, c(4, int(time.time() * 1000))) + c(2, 9001)
     lado = lambda quien, puntos, nombre: c(1, quien) + c(2, c(1, c(1, 12) + c(2, puntos) + c(3, nombre)) + c(2, puntos))
     return marco, comun, lado(YO, nuestros, "Geral Eche"), lado(222, suyos, "Otra persona")
@@ -88,7 +91,7 @@ class M(BaseHTTPRequestHandler):
         if self.headers.get("Upgrade", "").lower() == "websocket":
             return self.ws()
         if self.path.startswith("/api-live"):
-            return self.da(json.dumps({"data": {"user": {"id": str(YO), "avatarMedium": foto(1027), "roomId": SALA}, "liveRoom": {"startTime": int(time.time()) - 900, "status": 2}}, "statusCode": 0}).encode())
+            return self.da(json.dumps({"data": {"user": {"id": str(YO), "nickname": "Piatería Happy", "avatarMedium": foto(1027), "roomId": SALA}, "liveRoom": {"startTime": int(time.time()) - 900, "status": 2}}, "statusCode": 0}).encode())
         if self.path.startswith("/webcast/gift"):
             return self.da(json.dumps({"data": {"gifts": [{"id": 5655, "name": "Rosa", "diamond_count": 1}, {"id": 777, "name": "Guantes de boxeo", "diamond_count": 299}]}}).encode())
         if "/connect" in self.path:
@@ -109,7 +112,7 @@ class M(BaseHTTPRequestHandler):
                 if orden:
                     que, *x = orden.split("|")
                     if que == "abre":
-                        M.inicio = int(time.time())
+                        M.inicio = int(time.time()); DURA[0] = int(x[0]) if x else 300
                     metodo, cuerpo = {"abre": lambda: abre(M.inicio), "marca": lambda: marca(int(x[0]), int(x[1]), M.inicio), "cierra": lambda: cierra(M.inicio), "usa": lambda: potenciador(int(x[0]), int(x[1]), int(x[2]), x[3]),
                                       "chat": lambda: chat(x[0], x[1])}[que]()
                 n += 1

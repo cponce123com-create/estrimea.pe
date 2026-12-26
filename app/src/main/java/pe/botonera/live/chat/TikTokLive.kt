@@ -46,6 +46,8 @@ object Puntos {
     var chat = "https://webcast.tiktok.com"
     /** Solo en la versión de pruebas: se entera de cada frase que la app va a decir. */
     var oye: ((String) -> Unit)? = null
+    /** Solo en la versión de pruebas: lo que «oye» el micrófono, a 44100 muestras por segundo. */
+    var microfono: ShortArray? = null
 }
 
 /** Error con un mensaje para mostrar. Si [definitivo], no se vuelve a intentar. */
@@ -76,6 +78,8 @@ class TikTokLive(
     private var foto = ""
     /** Número de la cuenta que transmite, o 0 si no se sabe. */
     @Volatile var numero = 0L; private set
+    /** El nombre que esa cuenta muestra en TikTok. */
+    @Volatile var nombre = ""; private set
 
     fun empieza() {
         activo = true
@@ -146,6 +150,7 @@ class TikTokLive(
             val estado = estadoLive(t)
             inicioMs = (numeroLive(t, "startTime") ?: 0) * 1000
             foto = fotoCuenta(t)
+            nombre = nombreCuenta(t)
             numero = numeroCuenta(t)
             val sala = numeroSala(t)
             // 4 significa que el live terminó; 2, que está al aire.
@@ -162,6 +167,7 @@ class TikTokLive(
                 val estado = estadoLive(parte)
                 inicioMs = (numeroLive(parte, "startTime") ?: 0) * 1000
                 foto = fotoCuenta(parte)
+                nombre = nombreCuenta(parte)
                 numero = numeroCuenta(parte)
                 val sala = numeroSala(parte)
                 if (estado == 4 || sala == null) return null
@@ -365,6 +371,12 @@ class TikTokLive(
                 if (u.startsWith("https://")) return u
             }
             return ""
+        }
+
+        /** El nombre que se ve en el perfil de quien transmite, que no es su usuario. */
+        fun nombreCuenta(json: String): String {
+            val t = Regex("\"nickname\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(json)?.groupValues?.get(1) ?: return ""
+            return Regex("\\\\(u([0-9a-fA-F]{4})|.)").replace(t) { m -> if (m.groupValues[2].isNotEmpty()) m.groupValues[2].toInt(16).toChar().toString() else m.groupValues[1].let { if (it in "ntr") " " else it } }.trim()
         }
 
         fun estadoLive(json: String): Int? = numeroLive(json, "status")?.toInt()

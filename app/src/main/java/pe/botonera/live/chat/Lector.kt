@@ -9,7 +9,7 @@ import android.speech.tts.Voice
 class Lector(contexto: Context, private val ajustes: Ajustes, private val alCambiar: () -> Unit) {
 
     private class Turno(texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
-                        val antes: Parlante.Parte? = null, val informe: Boolean = false, val evento: Evento? = null, val clave: String = "",
+                        val antes: List<Parlante.Parte> = emptyList(), val informe: Boolean = false, val evento: Evento? = null, val clave: String = "",
                         val emocion: Emocion = Emocion.NEUTRA) {
         val texto = Habla.enIngles(texto)
     }
@@ -27,7 +27,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     private var ronda = 0
     private var fabricando = false
     private var listo: Listo? = null
-    private var sonando = false
+    @Volatile private var sonando = false
     private var probando = false
 
     /** El mensaje que está sonando ahora. */
@@ -40,7 +40,14 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     var enLlamada = false
         set(v) { if (field == v) return; field = v; if (v) corta() else sigue(); alCambiar() }
 
-    val callado: Boolean get() = pausado || enLlamada
+    /** La persona está grabando su voz: nada debe sonar mientras tanto. */
+    var grabando = false
+        set(v) { if (field == v) return; field = v; if (v) corta() else sigue() }
+
+    val callado: Boolean get() = pausado || enLlamada || grabando
+
+    /** Hay algo sonando ahora, para bajar la música. Se mira desde otro hilo. */
+    val suenaAlgo: Boolean get() = sonando || sistema.ocupado
 
     init { enciende() }
 
@@ -74,9 +81,9 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
      * Algo que solo sirve si se dice ya, como el marcador de una batalla. Pasa delante de todo y reemplaza
      * a otro aviso con la misma [clave] que todavía no sonó, porque ese ya quedó viejo.
      */
-    fun urgente(texto: String, clave: String, audio: Parlante.Parte? = null, emocion: Emocion = Emocion.NEUTRA) {
-        if (callado) return
-        if (audio == null) cola.removeAll { it.clave == clave && it.antes == null }
+    fun urgente(texto: String, clave: String, audio: List<Parlante.Parte> = emptyList(), emocion: Emocion = Emocion.NEUTRA) {
+        if (callado || (texto.isEmpty() && audio.isEmpty())) return
+        if (audio.isEmpty()) cola.removeAll { it.clave == clave && it.antes.isEmpty() }
         val t = Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = audio, clave = clave,
             emocion = emocion)
         Puntos.oye?.invoke(t.texto)
@@ -97,7 +104,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     /** Un regalo: primero su audio, si tiene, y después el agradecimiento, si no está vacío. */
     fun regalo(texto: String, usuario: String, audio: Parlante.Parte?, evento: Evento? = null) {
         if (callado || (texto.isEmpty() && audio == null)) return
-        encola(Turno(texto, usuario, true, antes = audio, evento = evento, emocion = evento?.let { Emocion.de(it) } ?: Emocion.ALEGRE))
+        encola(Turno(texto, usuario, true, antes = listOfNotNull(audio), evento = evento, emocion = evento?.let { Emocion.de(it) } ?: Emocion.ALEGRE))
     }
 
     /** La app contesta una pregunta del chat, con su propia voz y en el orden de los comentarios. */
@@ -123,7 +130,10 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     fun pruebaNatural(voz: Int) = prueba(Turno("Hola, soy ${VozNatural.NOMBRES[voz]}, y así voy a leer tu chat", "", true, natural = voz))
     fun pruebaSistema(voz: Voice?) = prueba(Turno("Hola, así voy a leer los comentarios", "", true, sistema = voz))
 
-    fun pruebaRegalo(texto: String, audio: Parlante.Parte?) = prueba(Turno(texto, "", true, antes = audio))
+    fun pruebaRegalo(texto: String, audio: Parlante.Parte?) = pruebaMomento(texto, listOfNotNull(audio), Emocion.NEUTRA)
+    fun pruebaMomento(texto: String, audio: List<Parlante.Parte>, e: Emocion) { if (texto.isNotEmpty() || audio.isNotEmpty()) prueba(Turno(texto, "", true, natural = if (e == Emocion.NEUTRA) null else ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = audio, emocion = e)) else calla() }
+    /** Corta la prueba que esté sonando. */
+    fun calla() { corta(); if (!callado) sigue() }
 
     private fun prueba(t: Turno) { corta(); probando = true; cola.addLast(t); sigue() }
 
@@ -150,9 +160,9 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
             val mia = ronda
             leyendo = t.evento
             alCambiar()
-            if (t.antes == null) { sistema.di(t.texto, t.usuario, t.sistema, t.emocion, ajustes.gradoEmocion); return }
+            if (t.antes.isEmpty()) { sistema.di(t.texto, t.usuario, t.sistema, t.emocion, ajustes.gradoEmocion); return }
             sonando = true
-            parlante.suena(listOf(t.antes)) {
+            parlante.suena(t.antes) {
                 sonando = false
                 if (mia == ronda && t.texto.isNotEmpty()) sistema.di(t.texto, t.usuario, t.sistema, t.emocion, ajustes.gradoEmocion) else { if (mia == ronda) leyendo = null; sigue(); alCambiar() }
             }
@@ -163,7 +173,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         // Mientras suena uno, se va generando el siguiente.
         if (fabricando || listo != null) return
         val t = cola.removeFirstOrNull() ?: run { if (!sonando) probando = false; return }
-        if (t.texto.isEmpty()) { listo = Listo(listOfNotNull(t.antes), t.evento); sigue(); return }
+        if (t.texto.isEmpty()) { listo = Listo(t.antes, t.evento); sigue(); return }
         val usa = naturalesEnUso()
         val voz = t.natural ?: if (ajustes.vozPorPersona) reparto.voz(t.usuario, usa) else usa[0]
         val mia = ronda
@@ -172,7 +182,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
             if (mia == ronda) {
                 fabricando = false
                 val dicho = a?.let { x -> Parlante.Parte(ajustes.volumen / 100f) { x } }
-                listOfNotNull(t.antes, dicho).let { if (it.isNotEmpty()) listo = Listo(it, t.evento) }
+                (t.antes + listOfNotNull(dicho)).let { if (it.isNotEmpty()) listo = Listo(it, t.evento) }
                 sigue()
             }
         }

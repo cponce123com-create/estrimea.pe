@@ -21,7 +21,8 @@ class Sonido(val id: Long, val titulo: String, val desdeMs: Int, val hastaMs: In
 }
 
 /** Guarda los audios de los regalos y cómo se dice cada uno. Se llama desde el hilo principal, salvo los archivos. */
-class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.MONTOS }, private val usaFabrica: () -> Boolean = { true }) {
+class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.MONTOS },
+              private val usaEfectos: () -> Boolean = { true }, private val usaFabrica: () -> Boolean = { true }) {
     private val p = contexto.applicationContext.getSharedPreferences("sonidos_regalos", Context.MODE_PRIVATE)
     private val carpeta = File(contexto.filesDir, "regalos").also { it.mkdirs() }
 
@@ -43,19 +44,41 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
         return Fabrica(Regalo(id, t[1], t[2].toIntOrNull() ?: 0, ""), t[3], if (dura > 0) Sonido(id, t[6], 0, dura, 100, t[5] == "1", true) else null)
     }
 
+    /** Un efecto de los que trae la app. Están hechos con herramientas/efectos.py. */
+    class Efecto(val archivo: String, val titulo: String, val ms: Int)
+
+    val efectos: List<Efecto> = try {
+        cosas.open("efectos/lista.txt").use { String(it.readBytes(), Charsets.UTF_8) }.split('\n').mapNotNull { l ->
+            val t = l.split('\t'); if (t.size == 3) Efecto(t[0], t[1], t[2].trim().toIntOrNull() ?: return@mapNotNull null) else null }
+    } catch (_: IOException) { emptyList() }
+
+    /** El efecto que la app propone para un momento. */
+    fun deSerie(id: Long): Efecto? = DE_SERIE[id]?.let { a -> efectos.firstOrNull { it.archivo == a } }
+
+    /** Tarda: se llama fuera del hilo principal. */
+    fun lee(e: Efecto): VozNatural.Audio = abreAsset("efectos/${e.archivo}.m4a")
+
     val hayFabrica: Boolean get() = fabrica.values.any { it.sonido != null }
-    fun tieneFabrica(id: Long): Boolean = usaFabrica() && fabrica[id]?.sonido != null
+    fun tieneFabrica(id: Long): Boolean = if (id in DE_SERIE) usaEfectos() && deSerie(id) != null else usaFabrica() && fabrica[id]?.sonido != null
     private fun quitado(id: Long) = p.contains("q_$id")
-    private fun deFabrica(id: Long): Sonido? = if (usaFabrica() && !quitado(id)) fabrica[id]?.sonido else null
+    private fun deFabrica(id: Long): Sonido? = when {
+        quitado(id) -> null
+        id in DE_SERIE -> if (usaEfectos()) deSerie(id)?.let { Sonido(id, it.titulo, 0, it.ms, 100, true, true) } else null
+        else -> if (usaFabrica()) fabrica[id]?.sonido else null
+    }
 
     init { carpeta.listFiles()?.forEach { if (it.name.endsWith(".deprisa")) it.delete() } }
 
     /** Las muestras de un audio, suyo o de fábrica. Tarda: se llama fuera del hilo principal. */
     fun lee(s: Sonido): VozNatural.Audio {
         if (!s.deFabrica) return Audios.leeWav(corte(s.id))
+        return abreAsset(deSerie(s.id)?.let { "efectos/${it.archivo}.m4a" } ?: "regalos/${s.id}.m4a")
+    }
+
+    private fun abreAsset(ruta: String): VozNatural.Audio {
         val f = File.createTempFile("fabrica", ".deprisa", carpeta)
         try {
-            cosas.open("regalos/${s.id}.m4a").use { e -> f.outputStream().use { e.copyTo(it) } }
+            cosas.open(ruta).use { e -> f.outputStream().use { e.copyTo(it) } }
             return Audios.abre(f.path)
         } finally { f.delete() }
     }
@@ -86,7 +109,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
     fun con(): Set<Long> = propios() + fabrica.keys.filter { deFabrica(it) != null }
 
     /** Los que la persona puso aunque la app ya traía otro. */
-    fun repetidos(): List<Long> = propios().filter { tieneFabrica(it) }
+    fun repetidos(): List<Long> = propios().filter { it !in DE_SERIE && tieneFabrica(it) }
 
     fun propios(): Set<Long> = p.all.keys.filter { it.startsWith("s_") }.mapNotNull { it.drop(2).toLongOrNull() }.toSet()
 
@@ -122,6 +145,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
             val id = CLAVE.matchEntire(k)?.groupValues?.get(2)?.toLongOrNull() ?: continue
             if (k.startsWith("n_")) e.putString(k, v.take(80))
             else if (k.startsWith("q_")) e.putString(k, "1")
+            else if (k.startsWith("f_")) e.putString(k, v.take(8))
             else if (corte(id).exists()) { e.putString(k, v); n++ }
         }
         e.apply()
@@ -141,36 +165,68 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
         /** Con qué suena un momento si nadie le puso audio. */
         val PRESTADOS = mapOf(Animador.SALUD to BOTELLA)
 
-        private val CLAVE = Regex("([snq])_(-?\\d{1,18})")
-        /** Un sonido para un momento de la batalla o de un juego. */
-        class Momento(val id: Long, val nombre: String, val ejemplo: String)
+        const val ANTES = 0
+        const val FONDO = 1
+        const val SOLO = 2
+        const val TOMAS = 3
+        fun voz(id: Long, toma: Int): Long = id - toma * 10_000L
+
+        /** El efecto que trae cada momento. El nombre es el del archivo. */
+        val DE_SERIE = mapOf(Narrador.INICIO to "fanfarria", Narrador.MINUTO to "reloj", Narrador.RECTA to "suspenso", Narrador.VICTORIA to "victoria", Narrador.DERROTA to "trombon",
+            Narrador.ADELANTE to "subida", Narrador.ATRAS to "alerta", Narrador.GOLPE to "bocina", Potenciadores.GUANTES to "golpe", Potenciadores.NEBLINA to "viento", Potenciadores.TIEMPO to "reloj",
+            Animador.PEDIDO to "jingle", Animador.APLAUSO to "aplausos", Animador.TURNO to "pelea", Animador.RULETA to "ruleta", Animador.SORTEO to "redoble", Animador.APARTADO to "registradora",
+            Metas.CUMPLIDA to "brillo", Juegos.ACIERTO to "acierto")
+
+        private val CLAVE = Regex("([snqf])_(-?\\d{1,18})")
+        /** Un momento del live que se anuncia: [fijo] es la frase que se puede grabar y [resto], un ejemplo de lo que cambia cada vez. */
+        class Momento(val id: Long, val grupo: String, val nombre: String, val fijo: String, val resto: String = "") {
+            val ejemplo get() = "$fijo $resto".trim()
+        }
 
         val DE_JUEGOS = listOf(
-            Momento(Narrador.INICIO, "Cuando empieza la batalla", "¡Empieza la batalla! ¡Todos a dar taps!"),
-            Momento(Narrador.RECTA, "Últimos 30 segundos", "¡Treinta segundos! ¡Todo por el todo!"),
-            Momento(Narrador.VICTORIA, "Cuando ganamos", "¡Ganamos la batalla!"),
-            Momento(Narrador.DERROTA, "Cuando perdemos", "Esta vez nos ganaron. ¡Vamos por la revancha!"),
-            Momento(Potenciadores.GUANTES, "Cuando usan guantes", "¡María usó los guantes! ¡Es el momento de los regalos!"),
-            Momento(Potenciadores.NEBLINA, "Cuando usan neblina", "¡María usó la neblina! El marcador quedó escondido."),
-            Momento(Potenciadores.TIEMPO, "Cuando agregan tiempo", "¡María usó el cronómetro! Hay diez segundos más."),
-            Momento(Animador.SALUD, "Brindis", "¡Salud con toda la gente del chat! Toca un sorbo."),
-            Momento(Animador.PEDIDO, "Pedido musical", "¡Es momento del pedido musical! María elige la canción."),
-            Momento(Animador.APLAUSO, "Reconocer a quien da más taps", "¡Un aplauso para María!"),
-            Momento(Animador.TURNO, "Se acabó el turno", "¡Se acabó el turno! Que pase el siguiente."),
-            Momento(Animador.RULETA, "Ruleta", "Gira la ruleta, y toca: ¡bailar!"),
-            Momento(Animador.SORTEO, "Ganador del sorteo", "Y la suerte dice que ganó: ¡María! ¡Felicidades!"),
-            Momento(Animador.APARTADO, "Producto apartado", "¡Apartado! El producto uno es para María."),
-            Momento(Metas.CUMPLIDA, "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!"),
-            Momento(Juegos.ACIERTO, "Respuesta correcta", "¡María acertó!"))
-
+            Momento(Narrador.INICIO, "Batalla", "Empieza", "¡Empieza la batalla! ¡Todos a dar taps!", "Nos toca contra María."),
+            Momento(Narrador.DOS, "Batalla", "Dos minutos", "Quedan dos minutos.", "Vamos ganando 800 contra 500."),
+            Momento(Narrador.MINUTO, "Batalla", "Último minuto", "¡Último minuto!", "Vamos ganando 800 contra 500."),
+            Momento(Narrador.RECTA, "Batalla", "Últimos 30 segundos", "¡Treinta segundos! ¡Todo por el todo!", "Faltan 500 puntos."),
+            Momento(Narrador.ULTIMOS, "Batalla", "Últimos 10 segundos", "¡Últimos segundos! ¡Vamos, vamos!"),
+            Momento(Narrador.ADELANTE, "Batalla", "Pasamos adelante", "¡Pasamos adelante!", "Vamos 800 contra 500."),
+            Momento(Narrador.ATRAS, "Batalla", "Nos pasaron", "¡Nos pasaron! ¡Taps, taps!", "Faltan 300 puntos para alcanzarlos."),
+            Momento(Narrador.GOLPE, "Batalla", "Gran aporte", "¡Qué golpe!", "Fue María, con 500 puntos."),
+            Momento(Narrador.VICTORIA, "Batalla", "Ganamos", "¡Ganamos la batalla!", "Quedó 800 contra 500. La figura fue María."),
+            Momento(Narrador.DERROTA, "Batalla", "Perdimos", "Esta vez nos ganaron. ¡Vamos por la revancha!", "Ganó María, 800 contra 500."),
+            Momento(Narrador.EMPATE, "Batalla", "Empate", "¡Empate!", "Quedó 500 contra 500."),
+            Momento(Potenciadores.GUANTES, "Potenciadores", "Guantes", "¡Usaron los guantes! ¡Es el momento de los regalos!", "Fue María."),
+            Momento(Potenciadores.NEBLINA, "Potenciadores", "Neblina", "¡Neblina! El marcador quedó escondido.", "Fue María."),
+            Momento(Potenciadores.TIEMPO, "Potenciadores", "Más tiempo", "¡Tenemos más tiempo!", "Fue María."),
+            Momento(Animador.SALUD, "Juegos", "Brindis", "¡Salud con toda la gente del chat!", "Toca un sorbo."),
+            Momento(Animador.PEDIDO, "Juegos", "Pedido musical", "¡Es momento del pedido musical!", "María, escribe tu canción en el chat."),
+            Momento(Animador.APLAUSO, "Juegos", "Más taps", "¡Un aplauso, por favor!", "María es quien más taps dio en este rato. ¡Muchas gracias!"),
+            Momento(Animador.TURNO, "Juegos", "Fin del turno", "¡Se acabó el turno! Que pase el siguiente."),
+            Momento(Animador.RULETA, "Juegos", "Ruleta", "¡Gira la ruleta!", "Toca: ¡bailar!"),
+            Momento(Animador.SORTEO, "Juegos", "Sorteo", "¡Ya tenemos ganador!", "Ganó María. ¡Felicidades!"),
+            Momento(Metas.CUMPLIDA, "Juegos", "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!", "Llegamos a mil taps."),
+            Momento(Juegos.ACIERTO, "Juegos", "Respuesta correcta", "¡Respuesta correcta!", "Fue María."),
+            Momento(Animador.APARTADO, "Venta", "Producto apartado", "¡Apartado!", "El producto uno es para María."))
     }
+
+    // ---------- Momentos: el efecto y la voz de la persona ----------
+
+    /** Cómo suena el efecto: antes de la voz, por debajo de ella o sin voz. */
+    fun modo(id: Long): Int = p.getString("f_$id", null)?.substringBefore(',')?.toIntOrNull() ?: if (de(id)?.gracias == false) SOLO else if (id == Animador.RULETA) ANTES else FONDO
+    /** Después de su voz grabada, la app dice los nombres y los puntos. */
+    fun completa(id: Long): Boolean = p.getString("f_$id", null)?.substringAfter(',', "1") != "0"
+    fun ponModo(id: Long, modo: Int = modo(id), completa: Boolean = completa(id)) { p.edit().putString("f_$id", "$modo,${if (completa) 1 else 0}").apply() }
+
+    /** Las grabaciones de su voz para un momento. Se guardan como otro audio más, así viajan en el perfil. */
+    fun tomas(id: Long): List<Long> = (1..TOMAS).map { voz(id, it) }.filter { propio(it) != null }
+    fun tomaLibre(id: Long): Long? = (1..TOMAS).map { voz(id, it) }.firstOrNull { propio(it) == null }
 
     fun guarda(s: Sonido) {
         p.edit().putString("s_${s.id}", "${s.desdeMs}\t${s.hastaMs}\t${s.volumen}\t${if (s.gracias) 1 else 0}\t${s.titulo.replace('\t', ' ')}").apply()
     }
 
     fun quita(id: Long) {
-        p.edit().apply { remove("s_$id"); if (fabrica[id]?.sonido != null) putString("q_$id", "1") }.apply()
+        p.edit().apply { remove("s_$id"); if (fabrica[id]?.sonido != null || id in DE_SERIE) putString("q_$id", "1") }.apply()
         corte(id).delete(); original(id).delete(); temporal(id).delete()
     }
 
@@ -265,6 +321,11 @@ object Audios {
                 for (k in 0 until canales) s += if (decimal) b.getFloat() * 32767f else b.getShort().toFloat()
                 datos[cuantas++] = (s / canales).coerceIn(-32768f, 32767f).toInt().toShort()
             }
+        }
+
+        fun pon(b: ShortArray, n: Int) {
+            if (cuantas + n > datos.size) datos = datos.copyOf(maxOf(datos.size * 2, cuantas + n))
+            System.arraycopy(b, 0, datos, cuantas, n); cuantas += n
         }
 
         fun todas(): ShortArray = datos.copyOf(cuantas)

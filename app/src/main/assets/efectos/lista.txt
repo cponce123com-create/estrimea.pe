@@ -1,0 +1,24 @@
+fanfarria	Fanfarria alegre	4200
+cumbia	Cumbia de arranque	5900
+pelea	Campana de pelea	3600
+suspenso	Música de suspenso	35600
+latidos	Latidos	12000
+cuenta	Cuenta regresiva	11199
+victoria	Victoria	5400
+trombon	Trombón triste	3900
+subida	Remontada	1900
+alerta	Peligro	1800
+golpe	Golpe	1700
+viento	Viento	3000
+reloj	Reloj	2900
+alarma	Sirena	2600
+bocina	Bocina de fiesta	2100
+aplausos	Aplausos	4200
+redoble	Redoble	4599
+ruleta	Ruleta	4000
+jingle	Musiquita	3100
+brillo	Brillo	2799
+acierto	Acierto	1300
+error	Error	1100
+registradora	Caja registradora	1900
+copas	Copas	2299

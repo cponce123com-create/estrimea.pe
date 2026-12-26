@@ -80,6 +80,7 @@ enum class Emocion(val nombre: String, val ritmo: Double, val tono: Double, val 
         /** Lo que dice el narrador de batallas o un juego. */
         fun de(d: Dicho): Emocion = when {
             d.sonido == Narrador.DERROTA -> TRISTE
+            d.sonido == Narrador.DOS -> NEUTRA
             d.sonido == Juegos.ACIERTO || d.sonido == Animador.PEDIDO -> ALEGRE
             d.sonido != 0L -> EUFORICA
             d.texto.startsWith("¿") -> NEUTRA

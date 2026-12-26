@@ -129,7 +129,7 @@ class SonidoActivity : Activity() {
             z.pon(boton("Acercar") { o.acerca(2f) }, 0, -2, 1f)
             z.pon(boton("Alejar") { o.acerca(0.5f) }, 0, -2, 1f, izquierda = 8)
             c.pon(deslizador("Volumen", 10, 200, volumen, { "$it %" }) { volumen = it }, arriba = 14)
-            c.pon(interruptor(if (esJuego) "Decir también la frase" else "Agradecer también con voz", if (esJuego) "Primero suena el audio y después la voz." else "Primero suena el audio y después el agradecimiento.", gracias) { gracias = it }, arriba = 8)
+if (!esJuego) c.pon(interruptor("Agradecer también con voz", "Primero suena el audio y después el agradecimiento.", gracias) { gracias = it }, arriba = 8)
             pintaTiempos()
         }
 

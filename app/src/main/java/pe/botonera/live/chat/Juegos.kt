@@ -150,7 +150,7 @@ class Juegos(
         val s = suma(usuario, nombre)
         val quien = decir(nombre, usuario)
         ultimo = "$quien acertó: ${p.respuestas.first()}"
-        di(Dicho("¡$quien acertó! La respuesta es ${p.respuestas.first()}." + (if (s.puntos > 1) " Ya lleva ${Numeros.cosa(s.puntos.toLong(), "punto", "puntos", false)}." else ""), ACIERTO))
+        di(Dicho("¡$quien acertó! La respuesta es ${p.respuestas.first()}." + (if (s.puntos > 1) " Ya lleva ${Numeros.cosa(s.puntos.toLong(), "punto", "puntos", false)}." else ""), ACIERTO, resto = "Fue $quien. La respuesta es ${p.respuestas.first()}."))
         sigueRonda(ahora)
         return true
     }
@@ -254,7 +254,7 @@ class Metas {
             val lograda = m.va
             if (sube) { m.va = (valor / pedida + 1) * pedida; m.tramo = tramo(valor, m.va) } else m.tramo = 3
             m.recuerdoMs = ahora; dichoMs = ahora
-            return Dicho("¡Meta cumplida! Llegamos a ${cosas(lograda)}. ¡Gracias a todos!" + (premio.trim().trimEnd('.').let { if (it.isEmpty()) "" else " Toca cumplir: $it." }) + if (sube) " La nueva meta son ${cosas(m.va)}." else "", CUMPLIDA)
+            return Dicho("¡Meta cumplida! Llegamos a ${cosas(lograda)}. ¡Gracias a todos!" + (premio.trim().trimEnd('.').let { if (it.isEmpty()) "" else " Toca cumplir: $it." }) + if (sube) " La nueva meta son ${cosas(m.va)}." else "", CUMPLIDA, resto = "Llegamos a ${cosas(lograda)}." + if (sube) " La nueva meta son ${cosas(m.va)}." else "")
         }
         if (ahora - dichoMs < 45_000) return null
         val r = if (t > m.tramo) { m.tramo = t

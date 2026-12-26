@@ -66,6 +66,14 @@ val TipoLive.dibujo: Int get() = when (this) { TipoLive.CLASICO -> R.drawable.li
 val Accion.dibujo: Int get() = when (this) { Accion.SALUD -> R.drawable.ic_brindis; Accion.PEDIDO -> R.drawable.ic_pedido; Accion.COMPARTE -> R.drawable.ic_compartir; Accion.APLAUSO -> R.drawable.ic_aplauso; Accion.TEMA -> R.drawable.ic_tema
     Accion.TURNO -> R.drawable.ic_turno; Accion.PRODUCTO -> R.drawable.ic_producto; Accion.ANUNCIO -> R.drawable.ic_anuncio; Accion.ELIGE -> R.drawable.ic_elige; Accion.RULETA -> R.drawable.ic_ruleta; Accion.SORTEO -> R.drawable.ic_sorteo; Accion.MARCADOR -> R.drawable.ic_batalla }
 
+val Sonidos.Companion.Momento.dibujo: Int get() = when (id) {
+    Narrador.INICIO -> R.drawable.ic_batalla; Narrador.DOS -> R.drawable.ic_turno; Narrador.MINUTO -> R.drawable.ic_reloj; Narrador.RECTA -> R.drawable.ic_fuego; Narrador.ULTIMOS -> R.drawable.ic_tiempo
+    Narrador.ADELANTE -> R.drawable.ic_sube; Narrador.ATRAS -> R.drawable.ic_baja; Narrador.GOLPE -> R.drawable.ic_moneda; Narrador.VICTORIA -> R.drawable.ic_copa; Narrador.DERROTA -> R.drawable.ic_triste; Narrador.EMPATE -> R.drawable.ic_empate
+    Potenciadores.GUANTES -> R.drawable.ic_potenciador; Potenciadores.NEBLINA -> R.drawable.ic_neblina; Potenciadores.TIEMPO -> R.drawable.ic_tiempo
+    Animador.SALUD -> R.drawable.ic_brindis; Animador.PEDIDO -> R.drawable.ic_pedido; Animador.APLAUSO -> R.drawable.ic_aplauso; Animador.TURNO -> R.drawable.ic_turno; Animador.RULETA -> R.drawable.ic_ruleta
+    Animador.SORTEO -> R.drawable.ic_sorteo; Metas.CUMPLIDA -> R.drawable.ic_metas; Juegos.ACIERTO -> R.drawable.ic_trivia; Animador.APARTADO -> R.drawable.ic_producto; else -> R.drawable.ic_efectos }
+val Sonidos.Companion.Momento.color: Int get() = when (grupo) { "Batalla" -> TipoLive.BATALLA.color; "Potenciadores" -> Tema.AMBAR; "Venta" -> TipoLive.VENTA.color; else -> TipoLive.PODIO.color }
+
 /** Colores de la botonera, del regalo más barato al más caro. */
 val ESCALA = listOf("#3DE0B0", "#4FC3E8", "#5AA9FF", "#8E8BFF", "#B07CFF", "#FF8A3D", "#FF4D7E").map { Color.parseColor(it) }
 

@@ -79,7 +79,7 @@ object Motor {
             interrumpida = ajustes.leyendoA
             ajustes.leyendoA = ""
         }
-        sonidos = Sonidos(c.applicationContext, { ajustes.montos }) { ajustes.deFabrica }
+        sonidos = Sonidos(c.applicationContext, { ajustes.montos }, { ajustes.efectos }) { ajustes.deFabrica }
         catalogo = Catalogo(c.applicationContext, ajustes) { avisa() }
         lector = Lector(c.applicationContext, ajustes) { avisa() }
         historial = Historial({ ajustes.batallas }) { ajustes.batallas = it }
@@ -115,6 +115,7 @@ object Motor {
         val mio = ++turno
         if (!cuenta.equals(quien, true)) foto = ""
         cuenta = quien
+        ajustes.alMencionar = { n -> if (n.equals(cuenta, true) || n.equals(ajustes.nombreDe(cuenta), true)) apodo() else null }
         ajustes.leyendoDesde = System.currentTimeMillis()
         ajustes.leyendoA = quien
         lineas.clear(); version++
@@ -125,7 +126,7 @@ object Motor {
         detalle = "Conectando"
         // Todo llega por el hilo principal, y lo que quede de una conexión anterior se descarta.
         val cambia = { f: Fase, t: String -> hilo.post { if (mio == turno) { fase = f; detalle = t; avisa() } }; Unit }
-        val sala = { t: String, inicio: Long, f: String -> hilo.post { if (mio == turno) { if (f.isNotEmpty()) foto = f; empiezaSala(t, inicio) } }; Unit }
+        val sala = { t: String, inicio: Long, f: String -> hilo.post { if (mio == turno) { if (f.isNotEmpty()) foto = f; fuente?.nombre?.let { ajustes.anotaNombre(cuenta, it) }; empiezaSala(t, inicio) } }; Unit }
         val llega = { e: Evento -> hilo.post { if (mio == turno) recibe(e) }; Unit }
         fuente = TikTokLive(cuenta, ajustes.llave, cambia, sala, llega) { m, b -> registro.suma(m, b) }.also { it.empieza() }
         hilo.removeCallbacks(reloj)
@@ -156,7 +157,7 @@ object Motor {
     private fun nuevoResumidor() = Resumidor({ ajustes.informeSin }, { ajustes.vozMonedas }) { Filtro.nombreHablado(it.nombre, it.usuario, ajustes.reglas().groserias) }
 
     /** Cómo le habla la app a quien transmite. */
-    fun apodo(): String = ajustes.apodo.trim().ifEmpty { Filtro.nombreHablado(cuenta.ifEmpty { ajustes.usuario }, "amigo", emptySet()).let { if (it == Filtro.SIN_NOMBRE) "amigo" else it } }
+    fun apodo(): String = ajustes.apodo.trim().ifEmpty { Filtro.nombreHablado(ajustes.nombreDe(cuenta.ifEmpty { ajustes.usuario }), cuenta.ifEmpty { ajustes.usuario }.ifEmpty { "amigo" }, emptySet()).let { if (it == Filtro.SIN_NOMBRE) "amigo" else it } }
 
     private fun revisa() {
         val d = datos ?: return
@@ -178,13 +179,44 @@ object Motor {
 
     private fun llama(nombre: String, usuario: String) = Filtro.nombreHablado(nombre, usuario, ajustes.reglas().groserias)
 
-    private fun nuevoNarrador(): Narrador = Narrador({ cuenta }, { fuente?.numero ?: 0 }, { n, u -> llama(n, u) }, potenciadores) { historial.contra(it) }
+    private fun nuevoNarrador(): Narrador = Narrador({ cuenta }, { fuente?.numero ?: 0 }, { n, u -> llama(n, u) }, potenciadores, { ajustes.apodo.trim() }) { historial.contra(it) }
 
     private fun dice(d: Dicho, clave: String) {
         // Un audio prestado solo acompaña: la frase se dice igual.
-        val propio = if (d.sonido != 0L) sonidos.de(d.sonido) else null
-        val s = propio ?: Sonidos.PRESTADOS[d.sonido]?.let { sonidos.de(it) }
-        lector.urgente(if (propio == null || propio.gracias) d.texto else "", clave, s?.let { audio(it) }, Emocion.de(d))
+        if (lector.callado) return
+        val (texto, partes) = monta(d)
+        lector.urgente(texto, clave, partes, Emocion.de(d))
+    }
+
+    /** La música de los últimos segundos y los efectos cortos suenan aparte, debajo de la voz. */
+    private val musica = Parlante().apply { nivel = { if (golpe.ocupado || lector.suenaAlgo) 0.38f else 1f } }
+    private val golpe: Parlante by lazy { Parlante().apply { nivel = { if (lector.suenaAlgo) 0.45f else 1f } } }
+    private var musicaDeBatalla = false
+    private val ultimaToma = HashMap<Long, Long>()
+
+    fun callaEfectos() { musica.corta(); golpe.corta(); musicaDeBatalla = false }
+
+    /** Pone a sonar el efecto de este momento y devuelve lo que falta decir: su voz grabada, si hay, y el texto para la app. */
+    private fun monta(d: Dicho, prueba: Boolean = false): Pair<String, List<Parlante.Parte>> {
+        val id = d.sonido
+        if (id == 0L) return d.texto to emptyList()
+        val s = sonidos.de(id) ?: Sonidos.PRESTADOS[id]?.let { sonidos.de(it) }
+        val modo = if (s == null) Sonidos.ANTES else sonidos.modo(id)
+        val partes = ArrayList<Parlante.Parte>()
+        if (s != null) {
+            Puntos.oye?.invoke("efecto ${s.titulo}, modo $modo")
+            if (modo == Sonidos.ANTES) partes.add(audio(s))
+            else if (id == Narrador.RECTA) { golpe.corta(); musicaDeBatalla = !prueba; musica.suena(listOf(audio(s)), repite = !prueba) }
+            else golpe.suena(listOf(audio(s)))
+        }
+        if (s != null && modo == Sonidos.SOLO) return "" to emptyList()
+        // Nunca la misma grabación dos veces seguidas, si hay más de una.
+        val tomas = sonidos.tomas(id)
+        val toma = tomas.filter { it != ultimaToma[id] }.ifEmpty { tomas }.randomOrNull() ?: return d.texto to partes
+        ultimaToma[id] = toma
+        Puntos.oye?.invoke("voz grabada $toma")
+        partes.add(audio(sonidos.propio(toma)!!))
+        return (if (sonidos.completa(id)) d.resto else "") to partes
     }
 
     private fun narra(d: Dicho) {
@@ -198,11 +230,12 @@ object Motor {
                     juegos.vota("¿Quién gana?", listOf("nosotros", narrador.rival.ifEmpty { "el rival" }), 40, ahora, Votacion.Clase.PREDICCION)
             }
             Dicho.Que.TERMINA -> {
+                callaEfectos()
                 val f = narrador.fin
                 val acierto = if (f != null) juegos.revela(f.gano) else { juegos.termina(); "" }
                 if (f != null) historial.suma(f, ahora)
                 if (!ajustes.narra) return
-                dice(Dicho("${d.texto} $acierto".trim(), d.sonido), "batalla!")
+                dice(Dicho("${d.texto} $acierto".trim(), d.sonido, resto = "${d.resto} $acierto".trim()), "batalla!")
                 if (f != null && f.gano < 0 && ajustes.castiga && !lector.callado)
                     juegos.vota("El público elige el castigo.", ajustes.castigos.split('\n'), 40, ahora, Votacion.Clase.CASTIGO)
             }
@@ -213,6 +246,7 @@ object Motor {
     /** Una vez por segundo: el reloj de la batalla y de los juegos. */
     private fun juega() {
         val ahora = System.currentTimeMillis()
+        if (lector.callado || (musicaDeBatalla && !narrador.activa)) callaEfectos()
         for (d in narrador.tic(ahora)) narra(d)
         juegos.tic(ahora)
         animador.tic(ahora, datos, fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa)
@@ -304,9 +338,10 @@ object Motor {
     /** Después de recuperar un perfil, para usar las voces y los audios nuevos. */
     /** Escucha cómo se anunciará un potenciador. */
     fun pruebaPotenciador(t: Potenciadores.Tipo) {
-        val s = if (t.sonido != 0L) sonidos.de(t.sonido) else null
-        val d = Dicho(Narrador.fraseDe(t, potenciadores.nombre(t), true, "María", 5, 10), t.sonido)
-        lector.pruebaRegalo(if (s == null || s.gracias) d.texto else "", s?.let { audio(it) })
+        val d = Dicho(Narrador.fraseDe(t, potenciadores.nombre(t), true, "María", 5, 10), t.sonido, resto = "Fue María.")
+        callaEfectos()
+        val (x, partes) = monta(d, true)
+        lector.pruebaMomento(x, partes, Emocion.de(d))
     }
 
     fun cambioTodo() { version++; lector.enciende(); avisa() }
@@ -344,7 +379,7 @@ object Motor {
         fase = Fase.APAGADO
         detalle = ""
         if (this::ajustes.isInitialized) ajustes.leyendoA = ""
-        if (this::lector.isInitialized) { lector.limpia(); lector.enLlamada = false }
+        if (this::lector.isInitialized) { lector.limpia(); lector.enLlamada = false; callaEfectos() }
         if (this::juegos.isInitialized) juegos.termina()
         narrador = nuevoNarrador()
         avisa()
@@ -428,7 +463,9 @@ object Motor {
         val propio = sonidos.solo(r.id, t) ?: sonidos.de(r.id)
         val s = propio ?: Sonidos.PRESTADOS[r.id]?.let { sonidos.de(it) }
         val juego = Sonidos.DE_JUEGOS.firstOrNull { it.id == r.id }
-        val t = if (propio != null && !propio.gracias) "" else if (juego != null) juego.ejemplo else if (s == null || s.gracias) "María regaló " + (if (r.id < 0) (sonidos.niveles().firstOrNull { it.id == r.id }?.let { n -> if (n.desde == 1) "un regalo de una moneda" else "un regalo de ${n.desde} monedas" } ?: "un regalo") else Decir.regalo(comoSeDice(r), 1)) + ". ¡Muchas gracias!" else ""
+        callaEfectos()
+        if (juego != null) { val d = Dicho(juego.ejemplo, r.id, resto = juego.resto); val (x, partes) = monta(d, true); lector.pruebaMomento(x, partes, Emocion.de(d)); return }
+        val t = if (propio != null && !propio.gracias) "" else if (s == null || s.gracias) "María regaló " + (if (r.id < 0) (sonidos.niveles().firstOrNull { it.id == r.id }?.let { n -> if (n.desde == 1) "un regalo de una moneda" else "un regalo de ${n.desde} monedas" } ?: "un regalo") else Decir.regalo(comoSeDice(r), 1)) + ". ¡Muchas gracias!" else ""
         lector.pruebaRegalo(t, s?.let { audio(it) })
     }
 

@@ -62,6 +62,8 @@ class Ajustes(c: Context) {
     var entradas: Boolean get() = p.getBoolean("saluda_entrada", false); set(v) = pon("saluda_entrada", v)
     /** Usar los audios de regalos que ya trae la app. */
     var deFabrica: Boolean get() = p.getBoolean("de_fabrica", true); set(v) = pon("de_fabrica", v)
+    /** Los efectos que la app propone para las batallas y los juegos. */
+    var efectos: Boolean get() = p.getBoolean("efectos", true); set(v) = pon("efectos", v)
     var maximo: Int get() = p.getInt("maximo", 120); set(v) = pon("maximo", v)
     var cola: Int get() = p.getInt("cola", 5); set(v) = pon("cola", v)
     var groserias: String get() = txt("groserias", GROSERIAS); set(v) = pon("groserias", v)
@@ -89,6 +91,11 @@ class Ajustes(c: Context) {
     var logros: Boolean get() = p.getBoolean("logros", true); set(v) = pon("logros", v)
     /** Cómo te llama la app en los informes. Vacío: tu usuario. */
     var apodo: String get() = txt("apodo", ""); set(v) = pon("apodo", v)
+    /** El nombre que la última cuenta muestra en TikTok, para llamarla así si no escribió otro. */
+    fun nombreDe(quien: String): String = txt("nombre_cuenta", "").split('\t').let { if (it.size == 2 && it[0].equals(quien, true)) it[1] else "" }
+    fun anotaNombre(quien: String, nombre: String) { if (nombre.isNotEmpty()) pon("nombre_cuenta", quien.replace('\t', ' ') + "\t" + nombre.replace('\t', ' ').take(60)) }
+    /** Si nombran a quien transmite, cómo se le dice; si es otra persona, null. */
+    var alMencionar: (String) -> String? = { null }
     var vozInforme: Int get() = p.getInt("voz_app", 0); set(v) = pon("voz_app", v)
     /** Partes del informe que se apagaron. */
     var informeSin: Set<String> get() = grupo("informe_sin"); set(v) = pon("informe_sin", v)
@@ -148,7 +155,7 @@ class Ajustes(c: Context) {
 
     fun reglas(todo: Boolean = false) = Reglas(decirNombre, soloConSigno && !todo, maximo,
         groserias.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.toSet() + if (filtroFuerte) Filtro.INSULTOS else emptySet(),
-        silenciados, regalos || todo, seguidores || todo, entradas || todo)
+        silenciados, regalos || todo, seguidores || todo, entradas || todo, alMencionar)
 
     private fun txt(k: String, d: String): String = p.getString(k, d) ?: d
     private fun grupo(k: String): Set<String> = HashSet(p.getStringSet(k, emptySet()) ?: emptySet())
@@ -165,7 +172,7 @@ class Ajustes(c: Context) {
 
     companion object {
         private val TIPOS = mapOf("usuario" to 's', "natural" to 'b', "voz_fuera" to 'g', "voz_persona" to 'b', "velocidad" to 'i',
-            "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "saluda_entrada" to 'b', "de_fabrica" to 'b',
+            "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "saluda_entrada" to 'b', "de_fabrica" to 'b', "efectos" to 'b',
             "maximo" to 'i', "cola" to 'i', "groserias" to 's', "silenciados" to 'g', "informes_solos" to 'b', "voz_monedas" to 'b', "tipo_live" to 'i', "responde" to 'b', "respuestas_mias" to 's', "montos" to 's', "temas_mios" to 's', "cada_min" to 'i', "logros" to 'b',
             "apodo" to 's', "voz_app" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b', "calla_llamadas" to 'b',
             "filtro_fuerte" to 'b', "narra" to 'b', "recta_final" to 'b', "predice" to 'b', "castiga" to 'b', "castigos" to 's', "trivia_cada" to 'i', "preguntas" to 's',

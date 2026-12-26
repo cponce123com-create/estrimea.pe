@@ -9,7 +9,9 @@ class Reglas(
     val silenciados: Set<String> = emptySet(),
     val regalos: Boolean = true,
     val seguidores: Boolean = true,
-    val entradas: Boolean = false
+    val entradas: Boolean = false,
+    /** Cómo se le dice a quien transmite cuando lo nombran, o null si nombran a otra persona. */
+    val dueno: (String) -> String? = { null }
 )
 
 /** Limpia los comentarios para que suenen bien. No depende de Android. */
@@ -33,7 +35,7 @@ class Filtro {
                 if (t.isEmpty() && e.respondeA.isEmpty()) return null
                 if (repetido(e.usuario + "|" + e.respondeA.joinToString() + "|" + t.lowercase(), ahora)) return null
                 if (e.respondeA.isNotEmpty()) {
-                    val otros = e.respondeA.take(3).map { nombreHablado(it, it, r.groserias).let { n -> if (n == SIN_NOMBRE) n.lowercase() else n } }
+                    val otros = e.respondeA.take(3).map { r.dueno(it) ?: nombreHablado(it, it, r.groserias).let { n -> if (n == SIN_NOMBRE) n.lowercase() else n } }
                     val a = "$nombre le responde a " + if (otros.size == 1) otros[0] else otros.dropLast(1).joinToString(", ") + " y " + otros.last()
                     return if (t.isNotEmpty()) "$a: $t" else if (habiaAlgo) "$a con emojis" else a
                 }

@@ -19,14 +19,21 @@ class Parlante {
     /** Milisegundos que van sonando de la parte actual. */
     @Volatile var posicionMs = 0; private set
 
+    /** Baja o sube lo que está sonando, de 0 a 1. Se pregunta veinte veces por segundo y el cambio es gradual. */
+    var nivel: (() -> Float)? = null
+    @Volatile var ocupado = false; private set
+
     /** [alTerminar] se llama en el hilo principal, tanto si terminó como si se cortó. */
-    fun suena(partes: List<Parte>, alTerminar: () -> Unit) {
+    // Con [repite], vuelve a empezar hasta que alguien lo corte, dos minutos como máximo.
+    fun suena(partes: List<Parte>, repite: Boolean = false, alTerminar: () -> Unit = {}) {
         val mio = ++turno
         cola.execute {
+            ocupado = mio == turno
             for (p in partes) {
                 if (mio != turno) break
-                try { p.carga()?.let { toca(it, p.volumen, mio) } } catch (_: Exception) { }
+                try { p.carga()?.let { a -> val fin = System.nanoTime() + 120_000_000_000L; do toca(a, p.volumen, mio) while (repite && mio == turno && a.muestras.isNotEmpty() && System.nanoTime() < fin) } } catch (_: Exception) { }
             }
+            ocupado = false
             hilo.post { alTerminar() }
         }
     }
@@ -47,11 +54,17 @@ class Parlante {
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         try {
-            pista.setVolume(volumen)
+            var va = nivel?.invoke() ?: 1f
+            pista.setVolume(volumen * va)
             pista.play()
             var i = 0
             while (i < a.muestras.size) {
-                if (mio != turno) { pista.pause(); pista.flush(); return }
+                if (mio != turno) {
+                    // La música se apaga en un tercio de segundo, para que no suene a corte.
+                    if (nivel != null) for (k in 7 downTo 0) { pista.setVolume(volumen * va * k / 8); Thread.sleep(40) }
+                    pista.pause(); pista.flush(); return
+                }
+                nivel?.invoke()?.let { meta -> if (meta != va) { va = if (meta > va) minOf(meta, va + 0.08f) else maxOf(meta, va - 0.2f); pista.setVolume(volumen * va) } }
                 val n = pista.write(a.muestras, i, minOf(trozo, a.muestras.size - i))
                 if (n <= 0) return
                 i += n

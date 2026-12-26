@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private var dentro = ""
     private lateinit var cabeza: LinearLayout
     private var pideCuenta: View? = null
+    private var apodo: android.widget.EditText? = null
     private var ficha: View? = null
     private var pasa: TextView? = null
     private var editando = false
@@ -161,7 +162,7 @@ class MainActivity : Activity() {
         titulo()
         cuerpo.removeAllViews()
         estado = null; detalle = null; foto = null; campo = null; sinAbrir = null; bateria = null; comoBateria = ""; acciones = null; permiso = null; sinVoz = null; aviso = null; chat = null; informe = null
-        pideCuenta = null; ficha = null; pasa = null
+        pideCuenta = null; apodo = null; ficha = null; pasa = null
         pintada = -1; botones = ""; tablero = null; visto = ""
         estadoVoz = comoVoz()
         val lista = cual == SONIDOS && dentro.isEmpty()
@@ -233,6 +234,9 @@ class MainActivity : Activity() {
         campo.imeOptions = EditorInfo.IME_ACTION_GO
         campo.setOnEditorActionListener { _, _, _ -> if (otroLive()) conecta() else escondeTeclado(); true }
         this.campo = campo
+        pide.pon(letra("¿Cómo quieres que te llamen?", 15f, Tema.SUAVE), arriba = 12)
+        apodo = pide.pon(campoTexto(a.apodo, "") { a.apodo = it.take(40) }.apply { setSingleLine(true); contentDescription = "Cómo quieres que te llamen"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS }, arriba = 6)
         acciones = pide.pon(boton("Conectar", true) { conecta() }, arriba = 10)
         aviso = t.pon(letra("Preparando las voces. La primera vez tarda un poco.", 14f, Tema.AMBAR), arriba = 8)
 
@@ -355,6 +359,8 @@ class MainActivity : Activity() {
         // Si escribes otro usuario mientras escuchas un live, vuelve a aparecer el botón para conectarte.
         pideCuenta?.muestra(!Motor.encendido || editando)
         acciones?.muestra(otroLive())
+        // Vacío: el nombre que ya muestra en TikTok, si la app lo conoce.
+        apodo?.apply { val n = Motor.ajustes.nombreDe(Motor.ajustes.usuario); hint = if (n.isEmpty()) "Vacío: tu nombre de TikTok" else n }
         pasa?.apply { val x = if (Motor.encendido) Motor.animador.estado(System.currentTimeMillis()) else ""; text = x; muestra(x.isNotEmpty()) }
         val c = chat ?: return
         if (pintada != Motor.version) {
@@ -463,8 +469,6 @@ class MainActivity : Activity() {
         }, 0, 48, 1f, izquierda = if (i > 0) 6 else 0))
         marca()
         t.pon(interruptor("Avisar logros al momento", "Por ejemplo, al llegar a 100 personas viéndote.", a.logros) { a.logros = it }, arriba = 8)
-        t.pon(letra("Cómo te llama", 16f), arriba = 10)
-        t.pon(campoTexto(a.apodo, Motor.apodo()) { a.apodo = it }.apply { setSingleLine(true) }, arriba = 8)
         val voz = t.pon(boton("Voz: ${VozNatural.NOMBRES[a.vozInforme]}") {}, arriba = 10)
         voz.setOnClickListener {
             AlertDialog.Builder(this).setTitle("Voz de los informes")

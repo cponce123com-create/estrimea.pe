@@ -163,17 +163,23 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         t.pon(a.interruptor("Poner otra meta al llegar", "Por ejemplo, de 100 pasa a 200.", s.metaSube) { s.metaSube = it }, arriba = 6)
     }
 
+    /** Un icono por momento. Un micrófono indica que lo narra la voz de la persona. */
     private fun sonidos(t: LinearLayout) {
-        nota(t, "Pon tu propio audio a cada momento, igual que con los regalos. También salen en «Exportar mis audios».")
-        for (m in Sonidos.DE_JUEGOS) {
-            val r = Regalo(m.id, m.nombre, 0, "")
-            val puesto = Motor.sonidos.de(m.id)
-            val f = t.pon(a.fila().apply { minimumHeight = a.dp(60); background = toque(null, a.dp(14)); setOnClickListener { edita(r) } }, arriba = 4)
-            val col = f.pon(a.columna(), 0, -2, 1f)
-            col.pon(a.letra(m.nombre, 16f))
-            col.pon(a.letra(puesto?.titulo ?: "Solo la voz", 13f, if (puesto != null) Tema.MENTA else Tema.SUAVE).apply { maxLines = 1 }, arriba = 2)
-            f.pon(a.icono(R.drawable.ic_leer, "Escuchar: ${m.nombre}", Tema.MENTA) { Motor.pruebaRegalo(r) }, 48, 48)
+        nota(t, "Toca un momento para grabarlo con tu voz o cambiar su efecto.", 0)
+        for ((grupo, cosas) in Sonidos.DE_JUEGOS.groupBy { it.grupo }) {
+            t.pon(a.letra(grupo, 14f, Tema.SUAVE, true), arriba = 16)
+            t.rejilla(cosas.map { m ->
+                val conVoz = Motor.sonidos.tomas(m.id).isNotEmpty()
+                a.ficha(m.dibujo, m.nombre, m.color, 60) { a.startActivity(android.content.Intent(a, MomentoActivity::class.java).putExtra("id", m.id)) }.apply {
+                    if (conVoz) (getChildAt(0) as android.widget.FrameLayout).addView(android.widget.ImageView(a).apply {
+                        setImageResource(R.drawable.ic_voces); imageTintList = android.content.res.ColorStateList.valueOf(Tema.SOBRE_MENTA); setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3))
+                        background = forma(Tema.MENTA, a.dp(11))
+                    }, android.widget.FrameLayout.LayoutParams(a.dp(22), a.dp(22), Gravity.TOP or Gravity.END))
+                    contentDescription = m.nombre + if (conVoz) ", con tu voz" else ""
+                }
+            }, 4, 4, 6)
         }
+        t.pon(a.interruptor("Efectos de Estrimea", "Los que tú pongas suenan siempre.", s.efectos) { s.efectos = it }, arriba = 14)
     }
 
     fun pinta() {

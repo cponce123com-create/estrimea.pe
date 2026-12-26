@@ -189,7 +189,8 @@ class DatoBatalla(
 }
 
 /** Algo que la app va a decir, con el sonido que lo acompaña. */
-class Dicho(val texto: String, val sonido: Long = 0, val que: Que = Que.NADA) { enum class Que { NADA, EMPIEZA, TERMINA } }
+/** [resto] es lo que cambia cada vez, como nombres y puntos: se dice después cuando la frase fija ya la grabó la persona. */
+class Dicho(val texto: String, val sonido: Long = 0, val que: Que = Que.NADA, val resto: String = "") { enum class Que { NADA, EMPIEZA, TERMINA } }
 
 /** Cómo acabó una batalla. [gano]: 1 ganamos, 0 empate, -1 perdimos. */
 class FinBatalla(val rival: String, val rivalUsuario: String, val gano: Int, val nuestros: Long, val suyos: Long)
@@ -201,6 +202,8 @@ class Narrador(
     private val numero: () -> Long,
     private val decir: (nombre: String, usuario: String) -> String,
     private val potenciadores: Potenciadores = Potenciadores({ "" }, {}),
+    /** Cómo quiere que le digan quien transmite, si lo escribió. */
+    private val apodo: () -> String = { "" },
     /** Batallas anteriores contra alguien: ganadas y perdidas. */
     private val antes: (usuario: String) -> Pair<Int, Int> = { 0 to 0 }
 ) {
@@ -337,7 +340,8 @@ class Narrador(
             g == 0 -> " Nos debe la revancha: nos ganó ${Numeros.cosa(p.toLong(), "vez", "veces", true)}."
             else -> " Hasta hoy, le ganamos ${Numeros.cosa(g.toLong(), "vez", "veces", true)} y nos ganó ${Numeros.antes(p.toLong(), true)}."
         }
-        return Dicho("¡Empieza la batalla$contra!" + (if (tiempo.isNotEmpty()) " Tenemos $tiempo." else "") + historia + " ¡Todos a dar taps!", INICIO, Dicho.Que.EMPIEZA)
+        return Dicho("¡Empieza la batalla$contra!" + (if (tiempo.isNotEmpty()) " Tenemos $tiempo." else "") + historia + " ¡Todos a dar taps!", INICIO, Dicho.Que.EMPIEZA,
+            (if (contra.isNotEmpty()) "Nos toca$contra." else "") + (if (tiempo.isNotEmpty()) " Tenemos $tiempo." else "") + historia)
     }
 
     private fun signo() = nuestros.compareTo(suyos).coerceIn(-1, 1)
@@ -349,8 +353,8 @@ class Narrador(
         if (s != 0 && s != lider && ahora - liderAl > 9_000) {
             val primera = lider == 0 && nuestros + suyos < 200
             lider = s; liderAl = ahora
-            if (!primera) return listOf(ya(ahora, if (s > 0) listOf("¡Pasamos adelante!", "¡Les dimos la vuelta!", "¡Arriba nosotros!")[van++ % 3] + " Vamos ${Numeros.solo(nuestros)} contra ${Numeros.solo(suyos)}."
-                else listOf("¡Nos pasaron!", "¡Atención, vamos abajo!", "¡Tomaron la delantera!")[van++ % 3] + " Faltan ${puntos(suyos - nuestros)} para alcanzarlos. ¡Taps, taps!"))
+            if (!primera) return listOf(if (s > 0) ya(ahora, listOf("¡Pasamos adelante!", "¡Les dimos la vuelta!", "¡Arriba nosotros!")[van++ % 3] + " Vamos ${Numeros.solo(nuestros)} contra ${Numeros.solo(suyos)}.", ADELANTE, "Vamos ${Numeros.solo(nuestros)} contra ${Numeros.solo(suyos)}."
+                ) else ya(ahora, listOf("¡Nos pasaron!", "¡Atención, vamos abajo!", "¡Tomaron la delantera!")[van++ % 3] + " Faltan ${puntos(suyos - nuestros)} para alcanzarlos. ¡Taps, taps!", ATRAS, "Faltan ${puntos(suyos - nuestros)} para alcanzarlos."))
         }
         // Un aporte grande de una sola persona.
         val golpe = nuevos.maxByOrNull { it.value }
@@ -358,7 +362,7 @@ class Narrador(
             golpeAl = ahora
             val a = apoyos.first { it.id == golpe.key }
             figura = apoyos.first().id; figuraAl = ahora
-            return listOf(ya(ahora, "¡Qué golpe de ${nombre(a)}! Sumó ${puntos(golpe.value)}. " + tanteo()))
+            return listOf(ya(ahora, "¡Qué golpe de ${nombre(a)}! Sumó ${puntos(golpe.value)}. " + tanteo(), GOLPE, "Fue ${nombre(a)}, con ${puntos(golpe.value)}. " + tanteo()))
         }
         val f = apoyos.firstOrNull()
         if (f != null && f.id != figura && f.puntos >= 20 && ahora - dichoAl > 7_000 && ahora - figuraAl > (if (figura == 0L) 0 else 40_000) && (q < 0 || q > 15_000)) {
@@ -369,7 +373,7 @@ class Narrador(
         return emptyList()
     }
 
-    private fun ya(ahora: Long, t: String, sonido: Long = 0): Dicho { dichoAl = ahora; return Dicho(t, sonido) }
+    private fun ya(ahora: Long, t: String, sonido: Long = 0, resto: String = ""): Dicho { dichoAl = ahora; return Dicho(t, sonido, resto = resto) }
 
     /** Se llama cada segundo: los avisos de tiempo y el marcador de rato en rato. */
     fun tic(ahora: Long): List<Dicho> {
@@ -382,12 +386,12 @@ class Narrador(
             val m = MARCAS.lastOrNull { q - 3_000 <= it * 1000L }
             if (m != null && q > 0 && m !in marcas) {
                 marcas.addAll(MARCAS.filter { it >= m })
-                if (finMs - desfase - empezoMs > (m + 25) * 1000L && q > (m - 12) * 1000L) return listOf(ya(ahora, when (m) {
-                    120 -> "Quedan dos minutos. ${tanteo()}"
-                    60 -> "¡Último minuto! ${tanteo()}"
-                    30 -> "¡Treinta segundos! " + if (nuestros > suyos) "Vamos ganando por ${Numeros.solo(nuestros - suyos)}. ¡A defender!" else if (nuestros < suyos) "Faltan ${puntos(suyos - nuestros)}. ¡Todo por el todo!" else "¡Estamos empatados!"
-                    else -> "¡Últimos segundos! ¡Vamos, vamos!"
-                }, if (m == 30) RECTA else 0))
+                if (finMs - desfase - empezoMs > (m + 25) * 1000L && q > (m - 12) * 1000L) return listOf(when (m) {
+                    120 -> ya(ahora, "Quedan dos minutos. ${tanteo()}", DOS, tanteo())
+                    60 -> ya(ahora, "¡Último minuto! ${tanteo()}", MINUTO, tanteo())
+                    30 -> (if (nuestros > suyos) "Vamos ganando por ${Numeros.solo(nuestros - suyos)}. ¡A defender!" else if (nuestros < suyos) "Faltan ${puntos(suyos - nuestros)}. ¡Todo por el todo!" else "¡Estamos empatados!").let { ya(ahora, "¡Treinta segundos! $it", RECTA, it) }
+                    else -> ya(ahora, "¡Últimos segundos! ¡Vamos, vamos!", ULTIMOS)
+                })
             }
             if (q < 35_000) return emptyList()
         }
@@ -412,7 +416,8 @@ class Narrador(
         val p = Potenciadores.tipo(t.tipo) ?: return emptyList()
         if (!potenciadores.seDice(p)) return emptyList()
         val nuestra = t.quien == 0L || t.quien == yo
-        return listOf(Dicho(fraseDe(p, potenciadores.nombre(p), nuestra, if (t.nombre.isNotEmpty() && nuestra) decir(t.nombre, "") else "", t.veces, t.duraS), p.sonido))
+        return listOf(Dicho(fraseDe(p, potenciadores.nombre(p), nuestra, if (t.nombre.isNotEmpty() && nuestra) decir(t.nombre, "") else "", t.veces, t.duraS), p.sonido,
+            resto = if (!nuestra) "Fue el otro lado." else if (t.nombre.isNotEmpty()) "Fue ${decir(t.nombre, "")}." else ""))
     }
 
     private fun termina(d: DatoBatalla?, ahora: Long, cortada: Boolean): Dicho {
@@ -425,14 +430,16 @@ class Narrador(
         fin = FinBatalla(rival, rivalUsuario, gano, nuestros, suyos)
         racha = if (gano > 0) maxOf(racha, 0) + 1 else if (gano < 0) minOf(racha, 0) - 1 else 0
         val t = ArrayList<String>()
+        val yo = apodo().let { if (it.isEmpty()) "" else ", $it" }
         val cuanto = "${Numeros.solo(nuestros)} contra ${Numeros.solo(suyos)}"
-        t.add(when { gano > 0 -> "¡Ganamos la batalla! Quedó $cuanto."; gano < 0 -> "Esta vez ${if (rivales > 1 && rival.isEmpty()) "ganaron" else "ganó"} $quien, $cuanto."; else -> "¡Empate! Quedó $cuanto." })
+        t.add(when { gano > 0 -> "¡Ganamos la batalla$yo! Quedó $cuanto."; gano < 0 -> "Esta vez ${if (rivales > 1 && rival.isEmpty()) "ganaron" else "ganó"} $quien, $cuanto."; else -> "¡Empate! Quedó $cuanto." })
         if (gano > 0 && racha > 1) t.add("Van ${Numeros.cosa(racha.toLong(), "victoria seguida", "victorias seguidas", true)}.")
         apoyos.firstOrNull()?.let { a -> if (a.puntos > 0) t.add("La figura fue ${nombre(a)}, con ${puntos(a.puntos)}.") }
         if (apoyos.size > 1) t.add("Gracias también a ${apoyos.drop(1).take(2).joinToString(" y ") { nombre(it) }}.")
         if (cuantas > 1) guerreros.maxByOrNull { it.value.second }?.let { g -> if (g.key != apoyos.firstOrNull()?.id) t.add("Sumando todas las batallas de hoy, quien más ha aportado es ${decir(g.value.first, "")}.") }
+        val resto = (listOf(if (gano < 0) t[0].removePrefix("Esta vez ").replaceFirstChar { it.uppercase() } else "Quedó $cuanto.") + t.drop(1)).joinToString(" ")
         if (gano < 0) t.add("¡Vamos por la revancha!")
-        return Dicho(t.joinToString(" "), if (gano > 0) VICTORIA else if (gano < 0) DERROTA else 0, Dicho.Que.TERMINA)
+        return Dicho(t.joinToString(" "), if (gano > 0) VICTORIA else if (gano < 0) DERROTA else EMPATE, Dicho.Que.TERMINA, resto)
     }
 
     companion object {
@@ -441,6 +448,13 @@ class Narrador(
         const val RECTA = -202L
         const val VICTORIA = -203L
         const val DERROTA = -204L
+        const val DOS = -217L
+        const val MINUTO = -218L
+        const val ULTIMOS = -219L
+        const val ADELANTE = -220L
+        const val ATRAS = -221L
+        const val GOLPE = -222L
+        const val EMPATE = -223L
 
         /** Lo que se dice cuando alguien usa un potenciador. [quien] va vacío si no se sabe o si es del otro lado. */
         fun fraseDe(p: Potenciadores.Tipo, nombre: String, nuestra: Boolean, quien: String, veces: Int, duraS: Long): String {

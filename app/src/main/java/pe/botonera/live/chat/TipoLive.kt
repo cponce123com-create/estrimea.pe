@@ -136,7 +136,9 @@ class Animador(
             Accion.COMPARTE -> return pide(d?.porCompartir, "comparte", "compartió más el live", "Todavía nadie ha compartido el live", ahora)
             Accion.APLAUSO -> {
                 val x = mejor(d?.porTaps, "aplauso") ?: return "Todavía nadie ha dado taps"
-                di(Dicho("¡Un aplauso para ${decir(x.first.nombre, x.first.usuario)}! Es quien más taps dio en este rato, con ${Numeros.antes(x.second, false)}. ¡Muchas gracias!", APLAUSO))
+                val n = decir(x.first.nombre, x.first.usuario)
+                val con = "es quien más taps dio en este rato, con ${Numeros.antes(x.second, false)}. ¡Muchas gracias!"
+                di(Dicho("¡Un aplauso para $n! ${con.replaceFirstChar { it.uppercase() }}", APLAUSO, resto = "$n $con"))
             }
             Accion.TEMA -> {
                 val todos = temas()
@@ -162,7 +164,7 @@ class Animador(
             }
             Accion.MARCADOR -> return "Todavía no hay batalla"
             Accion.ELIGE -> if (!vota(opciones().shuffled().take(3))) return "Escribe al menos dos opciones para la ruleta"
-            Accion.RULETA -> { val g = gira() ?: return "Escribe al menos dos opciones para la ruleta"; di(Dicho("Gira la ruleta, y toca: ¡$g!", RULETA)) }
+            Accion.RULETA -> { val g = gira() ?: return "Escribe al menos dos opciones para la ruleta"; di(Dicho("Gira la ruleta, y toca: ¡$g!", RULETA, resto = "Toca: ¡$g!")) }
             Accion.SORTEO -> {
                 palabra = texto("sorteo_palabra").trim().ifEmpty { "yo" }
                 val s = numero("sorteo_seg").coerceIn(20, 300)
@@ -185,7 +187,7 @@ class Animador(
             brindis % 3 == 0 -> "¡Salud, pero con agua! Hay que llegar enteros al final."
             conTrago > tope -> "¡Salud con agua! Por hoy ya hubo bastantes brindis."
             else -> listOf("¡Salud con toda la gente del chat! Toca $que.", "¡Arriba, abajo, al centro y adentro! Toca $que.", "¡Un brindis por ustedes que nos acompañan! Toca $que.")[(brindis / 2) % 3]
-        }, SALUD))
+        }, SALUD, resto = if (brindis % 3 == 0 || conTrago > tope) "Esta vez, con agua." else "Toca $que."))
     }
 
     /** Quien más sumó desde la última vez, con cuánto. */
@@ -205,7 +207,7 @@ class Animador(
         val (p, _) = mejor(m, clave) ?: return falta
         elige = p.usuario.lowercase() to ahora + 3 * 60_000L
         val n = decir(p.nombre, p.usuario)
-        di(Dicho("¡Es momento del pedido musical! $n es quien $porque, así que elige la canción. $n, escríbela en el chat.", PEDIDO))
+        di(Dicho("¡Es momento del pedido musical! $n es quien $porque, así que elige la canción. $n, escríbela en el chat.", PEDIDO, resto = "$n es quien $porque. $n, escribe tu canción en el chat."))
         return null
     }
 
@@ -231,7 +233,7 @@ class Animador(
             if (de.any { it.usuario == u }) return true
             val n = decir(nombre, usuario)
             apartados.add(Apartado(producto, n, u, de.isNotEmpty())); if (apartados.size > 200) apartados.removeAt(0)
-            if (de.isEmpty()) { ventaHasta = minOf(ventaHasta, ahora + 60_000); di(Dicho("¡Apartado! El producto ${Numeros.solo(producto.toLong())} es para $n.", APARTADO)) }
+            if (de.isEmpty()) { ventaHasta = minOf(ventaHasta, ahora + 60_000); di(Dicho("¡Apartado! El producto ${Numeros.solo(producto.toLong())} es para $n.", APARTADO, resto = "El producto ${Numeros.solo(producto.toLong())} es para $n.")) }
             else if (de.size == 1) di(Dicho("$n queda en lista de espera."))
             return true
         }
@@ -244,7 +246,7 @@ class Animador(
         val x = anotados.entries.toList()[azar(anotados.size)]
         val n = decir(x.value, x.key)
         ganador = "Ganó ${Filtro.nombreEscrito(n, x.key)}, entre ${Numeros.cifra(anotados.size.toLong())}"
-        di(Dicho("Se cerró el sorteo con ${Numeros.cosa(anotados.size.toLong(), "participante", "participantes", false)}. Y la suerte dice que ganó: ¡$n! ¡Felicidades!", SORTEO))
+        di(Dicho("Se cerró el sorteo con ${Numeros.cosa(anotados.size.toLong(), "participante", "participantes", false)}. Y la suerte dice que ganó: ¡$n! ¡Felicidades!", SORTEO, resto = "Ganó $n. ¡Felicidades!"))
         anotados.clear()
     }
 

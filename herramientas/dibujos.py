@@ -54,7 +54,11 @@ ILUSTRACIONES = {
 ICONOS = dict(ic_brindis="sports_bar", ic_pedido="music_note", ic_compartir="share", ic_aplauso="favorite", ic_tema="forum", ic_turno="timer", ic_producto="sell", ic_anuncio="campaign", ic_elige="how_to_vote",
               ic_ruleta="casino", ic_sorteo="redeem", ic_trivia="quiz", ic_respuestas="question_answer", ic_metas="flag", ic_batalla="bolt", ic_potenciador="sports_mma", ic_resumen="bar_chart", ic_filtros="hearing",
               ic_perfil="person", ic_candado="lock", ic_sonidos="graphic_eq", ic_vivo="podcasts", ic_voces="mic", ic_apps="apps", ic_cerrar="close", ic_moneda="paid", ic_editar="edit", ic_app="home", ic_lupa="search", ic_parar="stop",
-              ic_efectos="music_video", ic_votacion="poll")
+              ic_efectos="music_video", ic_votacion="poll",
+              ic_borrar="delete", ic_reloj="hourglass_bottom", ic_sube="trending_up", ic_baja="trending_down", ic_copa="emoji_events", ic_triste="sentiment_dissatisfied", ic_empate="handshake", ic_tiempo="more_time",
+              ic_fuego="whatshot", ic_grabar="fiber_manual_record", ic_cortar="content_cut", ic_carpeta="folder_open", ic_listo="check_circle",
+              ic_tienda="storefront", ic_pedidos="receipt_long", ic_duda="contact_support", ic_oferta="local_offer", ic_ropa="checkroom", ic_comida="restaurant", ic_belleza="spa", ic_caja="inventory_2", ic_pago="payments",
+              ic_comercial="record_voice_over", ic_mapa="place", ic_neblina="cloud", ic_envio="local_shipping")
 
 
 def xml(w, h, partes, ancho, alto):
