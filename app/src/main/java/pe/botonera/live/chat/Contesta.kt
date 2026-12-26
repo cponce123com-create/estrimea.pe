@@ -42,7 +42,8 @@ class Contesta(private val texto: (clave: String) -> String, private val propias
 
     companion object {
         private val SALUDOS = listOf("como estas", "como esta", "como estan", "como te va", "que tal", "todo bien", "como te llamas", "como se llama", "que haces", "me lees", "me escuchas", "me saludas")
-        private val DUDA = listOf("cuanto", "precio", "tienes", "tienen", "hay", "venden", "vendes", "hacen", "haces", "envian", "donde", "cuando", "como", "puedo", "aceptan", "se puede", "cual", "cuales")
+        private val DUDA = listOf("cuanto", "precio", "tienes", "tienen", "hay", "venden", "vendes", "hacen", "haces", "envian", "donde", "cuando", "como", "puedo", "aceptan", "se puede", "cual", "cuales",
+            "hasta que", "a que", "de que", "que marca", "que material", "que medida", "que medidas", "que ofertas", "es nuevo", "es original", "son nuevos", "son nuevas", "son originales", "tu whatsapp", "tu numero", "su numero", "numero de", "aceptas", "envias", "entregan", "puedes", "me puedes", "cambia", "cambiame", "rebaja", "me rebajas", "descuento", "precio por", "contraentrega", "pago contra", "contra entrega", "pago al recibir")
 
         /** Parece una pregunta de verdad, de las que conviene contestar. */
         fun esDuda(mensaje: String): Boolean {
@@ -74,15 +75,15 @@ class Contesta(private val texto: (clave: String) -> String, private val propias
         val TEMAS = listOf(
             Tema(LUGAR, "¿De dónde eres? ¿Dónde estás?", "San Ramón, Chanchamayo",
                 f("de donde eres, de donde son, de donde es usted, de donde es, de donde transmites, de donde transmiten, de donde estas, desde donde, donde estas, donde estan, donde te encuentras, donde se encuentran, donde queda, donde quedan, " +
-                    "donde vives, donde es eso, en que ciudad, en que lugar, en que parte, que ciudad, que lugar es, en que pais, que pais, de que ciudad, de que pais, de que parte"), f("ubicacion, direccion, donde es")),
+                    "donde vives, donde es eso, en que ciudad, en que lugar, en que parte, que ciudad, que lugar es, en que pais, que pais, de que ciudad, de que pais, de que parte, donde recojo, donde puedo recoger, donde es la tienda, donde esta la tienda, donde tienes tu tienda, tienda fisica, tienen tienda, tienes tienda, tienen local, tienes local, donde los encuentro, donde te encuentro, donde te ubicas, donde se ubican"), f("ubicacion, direccion, donde es")),
+            Tema("envio", "¿Hacen envíos?", "Sí, enviamos a todo el Perú por agencia",
+                f("hacen envios, hace envios, haces envios, hacen envio, hace envio, envian a, envias a, hacen delivery, haces delivery, tienen delivery, cuanto el envio, costo de envio, envios a, cuesta el envio, precio del envio, sale el envio, es el envio, esta el envio, entregan a domicilio, hacen entregas, envio gratis"), f("envios, envio, delivery")),
             Tema("precio", "¿Cuánto cuesta?", "Los polos están a 25 soles y las casacas a 80",
                 f("cuanto cuesta, cuanto cuestan, cuanto vale, cuanto valen, cuanto esta, cuanto estan, cuanto sale, a cuanto, que precio, cual es el precio, a como, precio por favor, me das precio"), f("precio, precios, costo, cuanto, cuanto es")),
-            Tema("envio", "¿Hacen envíos?", "Sí, enviamos a todo el Perú por agencia",
-                f("hacen envios, hace envios, haces envios, hacen envio, hace envio, envian a, envias a, hacen delivery, haces delivery, tienen delivery, cuanto el envio, costo de envio, envios a"), f("envios, envio, delivery")),
             Tema("pago", "¿Cómo se paga?", "Puedes pagar con Yape, Plin o transferencia",
-                f("como pago, como se paga, como puedo pagar, aceptan yape, tienen yape, aceptan plin, aceptan tarjeta, metodos de pago, metodo de pago, formas de pago, forma de pago"), f("yape, plin")),
+                f("como pago, como se paga, como puedo pagar, aceptan yape, tienen yape, aceptan plin, aceptan tarjeta, metodos de pago, metodo de pago, formas de pago, forma de pago, como te pago, como les pago, como le pago, donde pago, donde deposito, donde yapeo, numero yapeo, numero de yape, numero de plin, numero de cuenta"), f("yape, plin")),
             Tema("compra", "¿Cómo compro? ¿WhatsApp?", "Escríbeme por mensaje interno y coordinamos",
-                f("como compro, como puedo comprar, como comprar, como pido, como hago mi pedido, como hago el pedido, tu whatsapp, su whatsapp, tu numero, su numero, como te contacto, como los contacto, donde compro"), f("whatsapp, whatsap, wasap, watsap")),
+                f("como compro, como puedo comprar, como comprar, como pido, como hago mi pedido, como hago el pedido, tu whatsapp, su whatsapp, tu numero, su numero, como te contacto, como los contacto, donde compro, como te compro, como les compro, como le compro, como hago para comprar, como se compra, como hago un pedido, como se pide"), f("whatsapp, whatsap, wasap, watsap")),
             Tema("talla", "¿Qué tallas o colores hay?", "Tenemos de la S a la XL, en negro, blanco y azul",
                 f("que tallas, que talla, tienen talla, hay talla, hay en talla, que colores, en otro color, en que colores, en que tallas"), f("tallas, talla, colores")),
             Tema("hora", "¿Hasta qué hora?", "Estamos en vivo hasta las 10 de la noche",

@@ -10,10 +10,10 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     private class Turno(texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
                         val antes: List<Parlante.Parte> = emptyList(), val informe: Boolean = false, val evento: Evento? = null, val clave: String = "",
-                        val emocion: Emocion = Emocion.NEUTRA) {
+                        val emocion: Emocion = Emocion.NEUTRA, val grupo: Int = 0) {
         val texto = Habla.enIngles(texto)
     }
-    private class Listo(val partes: List<Parlante.Parte>, val evento: Evento?)
+    private class Listo(val partes: List<Parlante.Parte>, val evento: Evento?, val grupo: Int)
 
     private val hilo = Handler(Looper.getMainLooper())
     private val cola = ArrayDeque<Turno>()
@@ -22,6 +22,11 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     val natural: VozNatural = VozNatural(contexto, ajustes) { cambioNatural() }
     val sistema: VozSistema = VozSistema(contexto, ajustes) { acaboSistema() }
+
+    /** De qué es lo que suena, y qué se pidió saltar: un comercial va en varias partes y se salta entero. */
+    private var grupoQueSuena = 0
+    private var saltado = 0
+    private var grupos = 0
 
     /** Cambia cada vez que se vacía la cola, para descartar lo que se estaba generando. */
     private var ronda = 0
@@ -84,10 +89,13 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     fun urgente(texto: String, clave: String, audio: List<Parlante.Parte> = emptyList(), emocion: Emocion = Emocion.NEUTRA) {
         if (callado || (texto.isEmpty() && audio.isEmpty())) return
         if (audio.isEmpty()) cola.removeAll { it.clave == clave && it.antes.isEmpty() }
-        val t = Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = audio, clave = clave,
-            emocion = emocion)
-        Puntos.oye?.invoke(t.texto)
-        cola.add(cola.indexOfLast { it.clave.isNotEmpty() } + 1, t)
+        var i = cola.indexOfLast { it.clave.isNotEmpty() } + 1
+        val g = ++grupos
+        for ((k, x) in Habla.partes(texto).withIndex()) {
+            val t = Turno(x, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = if (k == 0) audio else emptyList(), clave = clave, emocion = emocion, grupo = g)
+            Puntos.oye?.invoke(t.texto)
+            cola.add(i++, t)
+        }
         sigue()
     }
 
@@ -121,7 +129,8 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         // Los regalos pasan delante de los comentarios, en el orden en que llegaron.
         if (t.importante) cola.add(cola.indexOfLast { it.importante } + 1, t) else cola.addLast(t)
         // Si el chat va más rápido que la voz, se saltan los comentarios más viejos y se conservan los regalos.
-        while (cola.size > ajustes.cola) {
+        // Lo urgente no cuenta: un comercial largo no debe quitarle el sitio a los comentarios.
+        while (cola.count { it.clave.isEmpty() } > ajustes.cola) {
             // Una respuesta de la app no se salta mientras quede algún comentario por saltar.
             val i = cola.indexOfFirst { !it.importante && it.usuario != "informe" }.let { if (it >= 0) it else cola.indexOfFirst { x -> !x.importante } }
             cola.removeAt(if (i >= 0) i else cola.indexOfFirst { it.clave.isEmpty() }.coerceAtLeast(0))
@@ -135,13 +144,16 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     fun pruebaSistema(voz: Voice?) = prueba(Turno("Hola, así voy a leer los comentarios", "", true, sistema = voz))
 
     fun pruebaRegalo(texto: String, audio: Parlante.Parte?) = pruebaMomento(texto, listOfNotNull(audio), Emocion.NEUTRA)
-    fun pruebaMomento(texto: String, audio: List<Parlante.Parte>, e: Emocion) { if (texto.isNotEmpty() || audio.isNotEmpty()) prueba(Turno(texto, "", true, natural = if (e == Emocion.NEUTRA) null else ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = audio, emocion = e)) else calla() }
+    fun pruebaMomento(texto: String, audio: List<Parlante.Parte>, e: Emocion) { if (texto.isNotEmpty() || audio.isNotEmpty()) Habla.partes(texto).mapIndexed { k, x -> Turno(x, "", true, natural = if (e == Emocion.NEUTRA) null else ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = if (k == 0) audio else emptyList(), emocion = e) }.let { prueba(*it.toTypedArray()) } else calla() }
     /** Corta la prueba que esté sonando. */
     fun calla() { corta(); if (!callado) sigue() }
 
-    private fun prueba(t: Turno) { corta(); probando = true; cola.addLast(t); sigue() }
+    private fun prueba(vararg t: Turno) { corta(); probando = true; cola.addAll(t); sigue() }
 
-    fun salta() { if (sonando) parlante.corta(); sistema.salta() }
+    fun salta() {
+        if (grupoQueSuena > 0) { val g = grupoQueSuena; saltado = g; cola.removeAll { it.grupo == g }; if (listo?.grupo == g) listo = null }
+        if (sonando) parlante.corta(); sistema.salta()
+    }
 
     fun limpia() { corta(); reparto.olvida() }
 
@@ -163,6 +175,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
             val t = cola.removeFirstOrNull() ?: run { probando = false; return }
             val mia = ronda
             leyendo = t.evento
+            grupoQueSuena = t.grupo
             alCambiar()
             if (t.antes.isEmpty()) { sistema.di(t.texto, t.usuario, t.sistema, t.emocion, ajustes.gradoEmocion); return }
             sonando = true
@@ -177,7 +190,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         // Mientras suena uno, se va generando el siguiente.
         if (fabricando || listo != null) return
         val t = cola.removeFirstOrNull() ?: run { if (!sonando) probando = false; return }
-        if (t.texto.isEmpty()) { listo = Listo(t.antes, t.evento); sigue(); return }
+        if (t.texto.isEmpty()) { listo = Listo(t.antes, t.evento, t.grupo); sigue(); return }
         val usa = naturalesEnUso()
         val voz = t.natural ?: if (ajustes.vozPorPersona) reparto.voz(t.usuario, usa) else usa[0]
         val mia = ronda
@@ -186,7 +199,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
             if (mia == ronda) {
                 fabricando = false
                 val dicho = a?.let { x -> Parlante.Parte(ajustes.volumen / 100f) { x } }
-                (t.antes + listOfNotNull(dicho)).let { if (it.isNotEmpty()) listo = Listo(it, t.evento) }
+                (t.antes + listOfNotNull(dicho)).let { if (it.isNotEmpty() && (t.grupo == 0 || t.grupo != saltado)) listo = Listo(it, t.evento, t.grupo) }
                 sigue()
             }
         }
@@ -198,6 +211,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         listo = null
         sonando = true
         leyendo = l.evento
+        grupoQueSuena = l.grupo
         alCambiar()
         parlante.suena(l.partes) { sonando = false; if (leyendo === l.evento) leyendo = null; sigue(); alCambiar() }
     }

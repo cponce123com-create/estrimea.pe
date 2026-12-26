@@ -88,7 +88,7 @@ object Motor {
         banco = try { c.applicationContext.assets.open("trivia.txt").use { Pregunta.lista(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: java.io.IOException) { emptyList() }
         nombresDelPanel = Puerta(c.applicationContext).potenciadores
         temas = try { c.applicationContext.assets.open("temas.txt").use { String(it.readBytes(), Charsets.UTF_8) }.split('\n').map { it.trim() }.filter { it.isNotEmpty() } } catch (_: java.io.IOException) { emptyList() }
-        contesta = Contesta({ ajustes.textoLive("resp_$it") }) { ajustes.textoLive("respuestas_mias") }
+        contesta = Contesta({ k -> ajustes.textoLive("resp_$k").ifBlank { if (k == "compra" && ajustes.tipoLive == TipoLive.VENTA && tienda.productos.any { it.hay }) "Escribe aquí quiero, y el producto, y te lo anoto" else "" } }) { ajustes.textoLive("respuestas_mias") }
         tienda = Tienda({ ajustes.texto(it) }, { k, v -> ajustes.ponTexto(k, v) }) { Tienda.Rubro.de(ajustes.rubro) }
         animador = Animador({ ajustes.tipoLive }, { ajustes.minutos(it) }, { ajustes.textoLive(it) }, { ajustes.numeroLive(it) },
             { ajustes.textoLive("temas_mios").split('\n').map { it.trim() }.filter { it.isNotEmpty() } + temas }, { n, u -> llama(n, u) },

@@ -67,6 +67,8 @@ En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el 
 
 Cada producto puede llevar su stock: los pedidos lo descuentan y las cancelaciones lo devuelven. **Mostrar** elige el producto en pantalla, al que se refieren «¿cuánto cuesta?» y «mío». **Cierre de ventas** junta lo pedido por cliente para enviarlo por WhatsApp; nunca se dice en voz alta.
 
+El comercial nombra siempre todos los productos disponibles: si son más de seis, junta los que cuestan igual. Al final va, por turnos, un anuncio propio o un recordatorio de pagos y envíos.
+
 Todo se prepara antes del live, sin conexión: el catálogo (uno por uno o una lista pegada), los datos del negocio y un ensayo en el que quien vende escribe como cliente y oye la respuesta. El ensayo no anota pedidos.
 
 `Tienda.kt` entiende los comentarios comparándolos con el catálogo; no usa internet ni inventa: si algo no está escrito, no lo dice. Los pedidos quedan solo en el celular y no van en el perfil.

@@ -92,6 +92,16 @@ enum class Emocion(val nombre: String, val ritmo: Double, val tono: Double, val 
 
 /** Prepara el texto para las voces del celular, que pronuncian según lo que ven escrito. No depende de Android. */
 object Habla {
+    /** Un texto largo se dice por partes, cortando en los puntos: la voz se corta sola a los cuarenta segundos y tarda en empezar si es mucho de una vez. */
+    fun partes(t: String, tope: Int = 220): List<String> {
+        if (t.length <= tope + 60) return listOf(t)
+        val r = ArrayList<String>()
+        for (f in t.split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }) {
+            if (r.isNotEmpty() && r.last().length + f.length < tope) r[r.size - 1] = r.last() + " " + f else r.add(f)
+        }
+        return r
+    }
+
     /**
      * Las voces naturales aprendieron el español de España: varias dicen «corazón» y «gracias» con la zeta.
      * En Latinoamérica suena a ese, así que se escribe con ese. También los números, porque «cinco» y «diez» las llevan.
