@@ -15,9 +15,19 @@ class Producto(val id: Int, val nombre: String, val precio: Int, val opciones: L
         fun opciones(t: String, antes: List<Opcion> = emptyList()): List<Opcion> = t.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.map { x ->
             val m = CON_PRECIO.matchEntire(x)
             // «Talla 38» y «38» son tallas, no precios.
-            val (n, p) = if (m != null && !TALLA.containsMatchIn(m.groupValues[1])) m.groupValues[1].trim() to centimos(m.groupValues[2]) else x to 0
+            val (n, p) = if (m != null && !TALLA.containsMatchIn(m.groupValues[1])) m.groupValues[1].replace(COLA, "").trim() to centimos(m.groupValues[2]) else x to 0
             Opcion(n, antes.any { it.agotada && it.nombre.equals(n, true) }, p)
         }.distinctBy { it.nombre.lowercase() }.take(40)
+
+        /** Varios de una vez, uno por línea: «Blusas 10» o «Marcianos 1: mango, papaya». Los precios pueden ir con «a», «S/» y «soles». */
+        fun varios(t: String): List<Producto> = t.split('\n').mapNotNull { l ->
+            val x = l.trim().trimStart('-', '•', '*', ' ')
+            if (x.isEmpty()) return@mapNotNull null
+            val (antes, op) = if (':' in x) x.substringBefore(':') to x.substringAfter(':') else x to ""
+            val m = CON_PRECIO.matchEntire(antes.trim().trimEnd('.', ','))
+            val nombre = limpio((m?.groupValues?.get(1)?.replace(COLA, "") ?: antes).trim().trimEnd(',', '-', ' '))
+            if (nombre.none { it.isLetter() }) null else Producto(0, nombre, if (m != null) centimos(m.groupValues[2]) else 0, opciones(op))
+        }
 
         fun escribe(o: List<Opcion>): String = o.joinToString(", ") { it.nombre + if (it.precio > 0) " " + monto(it.precio) else "" }
 
@@ -41,6 +51,8 @@ class Producto(val id: Int, val nombre: String, val precio: Int, val opciones: L
         }
 
         private val CON_PRECIO = Regex("(.*[^\\d\\s.,].*?)\\s+(?:a\\s+)?(?:[sS]/\\.?\\s?)?(\\d{1,6}(?:[.,]\\d{1,2})?)(?:\\s+sol(?:es)?)?")
+        /** Lo que une el nombre con el precio: «a», «S/», «por». */
+        private val COLA = Regex("(\\s+(a|por|x|cuesta|cuestan|[sS]/\\.?|-))+\\s*$")
         private val TALLA = Regex("^(talla|número|numero|nro|modelo)$", RegexOption.IGNORE_CASE)
 
         fun lista(t: String): List<Producto> = t.split('\n').mapNotNull { l ->
@@ -155,8 +167,17 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         return p
     }
 
-    val dudas = ArrayList<Duda>()
-    fun olvida() { dudas.clear(); dicho.clear(); falta.clear(); ofertaHasta = 0; vuelta = 0 }
+    /** Se guardan: si el celular cierra la app, no se pierde ninguna. */
+    val dudas: List<Duda> get() = lee("dudas").split('\n').mapNotNull { l -> val c = l.split('\t'); if (c.size == 4) Duda(c[0], c[1], c[2], c[3].toLongOrNull() ?: 0) else null }
+    private fun guardaDudas(l: List<Duda>) = guarda("dudas", l.takeLast(40).joinToString("\n") { d -> listOf(d.usuario, d.nombre, d.texto).joinToString("\t") { x -> x.map { if (it < ' ') ' ' else it }.joinToString("") } + "\t${d.hora}" })
+    fun duda(d: Duda) { val l = dudas; if (l.none { it.usuario == d.usuario && it.texto == d.texto }) guardaDudas(l + d) }
+    fun resuelve(d: Duda) = guardaDudas(dudas.filterNot { it.usuario == d.usuario && it.texto == d.texto && it.hora == d.hora })
+
+    /** Para probar: contesta aunque acabe de decir lo mismo. */
+    fun sinEspera() { dicho.clear(); ultimo = "" }
+
+    /** Empieza un live. [mismo]: es el de antes, que se cortó. */
+    fun olvida(mismo: Boolean = false) { if (!mismo) guarda("dudas", ""); dicho.clear(); falta.clear(); ofertaHasta = 0; vuelta = 0 }
 
     // ---------- Entender ----------
 
@@ -213,6 +234,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         if (t.isEmpty()) return null
         val conT = " $t "
         val pregunta = '?' in mensaje
+        if (PIROPO.containsMatchIn(conT)) return null
         falta[u]?.let { f ->
             if (ahora > f.hasta) falta.remove(u)
             else if (t.count { it == ' ' } < 4) f.producto.disponibles.firstOrNull { o -> halla(t, listOf(Producto(1, "\u0000", 0, listOf(o)))) != null }?.let { o ->
@@ -221,7 +243,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
             }
         }
         // «Quiero dos», «me puede separar una blusa» y también, sin más, «2 de mango».
-        val pide = !pregunta && NO_PIDE.none { " $it " in conT } && (PIDE.any { " $it " in conT } || (EMPIEZA_CON.find(t)?.let { m -> CANTIDADES[m.groupValues[1]] ?: m.groupValues[1].toIntOrNull() } ?: 0) in 1..200)
+        val pide = !pregunta && NO_PIDE.none { " $it " in conT } && (PIDE.any { " $it " in conT } || (EMPIEZA_CON.find(t)?.takeIf { CUENTA.none { " $it " in conT } }?.let { m -> CANTIDADES[m.groupValues[1]] ?: m.groupValues[1].toIntOrNull() } ?: 0) in 1..200)
         if (pide) {
             pedido(u, nombre, t, l, ahora)?.let { return it }
             val hay = l.filter { it.hay }
@@ -244,7 +266,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
                 val con = l.filter { it.disponibles.isNotEmpty() }
                 if (w !in SIN_SENTIDO && con.size == 1) return contesta("no:$w", nombre, "De eso no tenemos por ahora. Hay ${conOpciones(con[0])}.", ahora)
             }
-            if (lista || (precio && t.split(' ').all { it in GENERICAS })) return contesta("lista", nombre, todo(l, 5), ahora)
+            if (lista || (precio && (pregunta || SOLO_PRECIO.any { " $it " in conT }) && t.split(' ').all { it in GENERICAS })) return contesta("lista", nombre, todo(l, 5), ahora)
             return null
         }
         if (!(precio || lista || hay || pregunta)) return null
@@ -352,6 +374,8 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
     }
 
     private fun comoPedir(p: Producto) = "Para pedir, escriban: quiero ${singular(entero(p, p.disponibles.firstOrNull())).let { articulo(it) + it }}."
+    /** Lo que escribiría un cliente, sin las letras de las tallas en palabras. */
+    fun ejemploDePedido(p: Producto): String { val o = p.disponibles.firstOrNull(); return (if (o != null && enLlano(o.nombre) in TAMANOS) "Quiero 1 " + minus(nombreCon(p, o)) else "Quiero 2 " + plural(minus(p.nombre))) + if (o != null) " ${nexo(o)}${o.nombre}" else "" }
 
     private var vuelta = 0
 
@@ -363,7 +387,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         if (hay.size > 1) t.add("¡$a, aprovechen! ${todo(hay, 4)}")
         for (p in hay) t.add(if (t.size % 2 == 0) "¡$a, aprovechen que tenemos ${conOpciones(p, 5)}! ${comoPedir(p)}" else "¡Atención, ${minus(a)}! Hay ${conOpciones(p, 5)}. ${comoPedir(p)}")
         for (l in anuncio.split('\n').map { it.trim() }.filter { it.isNotEmpty() }) t.add(l)
-        if (hay.isNotEmpty() || t.isNotEmpty()) for (r in recuerdos.filter { it.isNotBlank() }) t.add("$a, un dato: ${minus(r.trim())}".let { if (it.last().isLetterOrDigit()) "$it." else it })
+        if (hay.isNotEmpty() || t.isNotEmpty()) for (r in recuerdos.filter { it.isNotBlank() && !Regex("^(por ahora )?(no|todavia no|aun no) ").containsMatchIn(enLlano(it) + " ") }) t.add("$a, un dato: ${minus(r.trim())}".let { if (it.last().isLetterOrDigit()) "$it." else it })
         if (t.isEmpty()) return null
         val x = t[vuelta++ % t.size]
         return Dicho(x, COMERCIAL)
@@ -376,9 +400,15 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
 
         private val PIDE = listOf("quiero", "quisiera", "dame", "deme", "me llevo", "apartame", "apartamelo", "aparteme", "separame", "separeme", "anotame", "anoteme", "me das", "para mi", "me separas", "me apartas", "pido", "vendeme", "resérvame", "reservame", "mandame", "enviame", "separar", "apartar", "reservar", "quiero comprar", "me separa", "me aparta", "me guarda", "guardame", "me anota", "me vende", "deseo")
         private val EMPIEZA_CON = Regex("^(?:yo |a mi |hola |casera |casero |amiga |senora )?([a-z]+|\\d{1,3}) (?:de |del |la |el |[a-z]{4,})")
-        private val NO_PIDE = listOf("quiero ver", "quiero saber", "quiero preguntar", "cuanto", "precio", "no quiero", "un saludo", "saludame", "quisiera saber", "quisiera ver", "ya no")
+        private val NO_PIDE = listOf("quiero ver", "quiero saber", "quiero preguntar", "cuanto", "precio", "no quiero", "un saludo", "saludame", "quisiera saber", "quisiera ver", "ya no",
+            "quiero verte", "quisiera verte", "quiero que", "quiero ir", "quiero ser", "quiero estar", "quiero bailar", "quiero cantar", "quiero decir", "quiero decirte", "quiero conocerte")
+        /** «Una blusa así tenía mi hermana» no es un pedido, aunque empiece con cantidad. */
+        private val CUENTA = listOf("tenia", "tengo", "tuve", "tiene", "compre", "use", "uso", "usaba", "vi", "perdi")
+        /** «Te queda lindo ese vestido» es un piropo, no pregunta si quedan. */
+        private val PIROPO = Regex(" (?:te|le) quedan? (?:muy |super |re |tan |bien |lind|bonit|hermos|genial|perfect|precios|espectacular|chevere|mejor |guap|divin)")
         private val CANCELA = listOf("cancela mi pedido", "cancelar mi pedido", "ya no quiero", "cancelame", "cancele mi pedido", "anula mi pedido")
         private val PRECIO = listOf("cuanto", "cuantos soles", "precio", "precios", "a como", "costo", "cuesta", "cuestan", "vale", "valen", "sale", "salen")
+        private val SOLO_PRECIO = listOf("cuanto", "cuantos", "precio", "precios", "a como", "costo")
         private val LISTA = listOf("que sabores", "que sabor", "cuales son los sabores", "que tienes", "que tiene", "que tienen", "que vendes", "que venden", "que vende", "que productos", "que hay", "que modelos", "que tallas", "que colores", "que tonos", "que opciones", "catalogo",
             "que ofreces", "que ofrecen", "de que sabores", "de que sabor", "de que son", "cuales tienes", "cuales tienen", "que mas tienes", "que mas hay", "sabores")
         private val HAY = listOf("hay", "tienes", "tiene", "tienen", "queda", "quedan", "tendra", "tendran", "tendras", "vendes", "venden", "te queda", "les queda", "habra", "disponible", "aun hay", "todavia hay")

@@ -143,6 +143,7 @@ object Motor {
     }
 
     private fun empiezaSala(sala: String, inicio: Long) {
+        val mismo = ajustes.ultimaSala == sala
         ajustes.ultimaSala = sala
         catalogo.actualiza()
         // Si solo se cortó la conexión y sigue siendo el mismo live, los conteos continúan.
@@ -153,7 +154,7 @@ object Motor {
         metas.olvida()
         animador.olvida()
         contesta.olvida()
-        tienda.olvida()
+        tienda.olvida(mismo)
         juegos.borraPuntos()
         proximaTrivia = ahora + ajustes.triviaCada * 60_000L
         proximoInforme = ahora + ajustes.cadaMin * 60_000L
@@ -273,7 +274,23 @@ object Motor {
 
     private fun comercial(): Dicho? = tienda.comercial(ajustes.textoLive("trato"), ajustes.textoLive("anuncio"), listOf("pago", "envio").map { ajustes.textoLive("resp_$it") })
 
-    fun pruebaComercial() { val d = comercial() ?: return; callaEfectos(); val (t, partes) = monta(d, true); lector.pruebaMomento(t, partes, Emocion.de(d)) }
+    // ---------- Ensayo: la tienda contesta a quien vende, sin live y sin anotar pedidos de verdad ----------
+
+    private var pedidosDeEnsayo = ""
+    private val ensayo by lazy { Tienda({ if (it == "pedidos") pedidosDeEnsayo else if (it == "dudas") "" else ajustes.texto(it) }, { k, v -> if (k == "pedidos") pedidosDeEnsayo = v }) { Tienda.Rubro.de(ajustes.rubro) } }
+
+    /** Lo que diría la app si un cliente escribe esto, o null si no sabría contestar. En vivo no suena, para que no lo oiga el público. */
+    fun ensaya(mensaje: String): String? {
+        ensayo.sinEspera(); contesta.olvida()
+        val ahora = System.currentTimeMillis()
+        val t = ensayo.llega("cliente", "Rosa", mensaje, ahora)?.dice ?: contesta.responde(mensaje, "Rosa", ahora)
+        if (!encendido) { callaEfectos(); if (t != null) lector.pruebaMomento(t, emptyList(), Emocion.ALEGRE) }
+        return t
+    }
+    fun empiezaEnsayo() { pedidosDeEnsayo = ""; ensayo.olvida() }
+
+    /** Suena para probarlo antes del live. Falso: todavía no hay nada que anunciar. */
+    fun pruebaComercial(): Boolean { val d = comercial() ?: return false; callaEfectos(); val (t, partes) = monta(d, true); lector.pruebaMomento(t, partes, Emocion.de(d)); return true }
 
     /** Quien transmite le enseñó a la app qué contestar: se lo dice también a quien preguntó. */
     fun contestaA(d: Duda, r: String) = lector.contesta("${d.nombre}, sobre tu pregunta: $r")
@@ -288,9 +305,7 @@ object Motor {
             else if (r.pedido || ajustes.responde) porDecir = r.dice
             return r.pedido
         }
-        if (!contesta.conoce(e.texto) && Contesta.esDuda(e.texto) && tienda.dudas.none { it.usuario == e.usuario && it.texto == e.texto }) {
-            tienda.dudas.add(Duda(e.usuario, n, e.texto, ahora)); if (tienda.dudas.size > 40) tienda.dudas.removeAt(0)
-        }
+        if (!contesta.conoce(e.texto) && Contesta.esDuda(e.texto)) tienda.duda(Duda(e.usuario, n, e.texto, ahora))
         return false
     }
     /** La respuesta sale después de leer la pregunta. */

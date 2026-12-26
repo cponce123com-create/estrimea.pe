@@ -119,7 +119,7 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual); b.putString("dentro", dentro) }
 
     private lateinit var venta: PantallaVenta
-    private fun vuelve() { if (dentro == "producto") venta.guardaAlSalir(); ve(cual, if (dentro == "producto") "catalogo" else "") }
+    private fun vuelve() { if (dentro == "producto") venta.guardaAlSalir(); ve(cual, if (dentro == "producto" || dentro == "varios") "catalogo" else "") }
     private fun ve(seccion: Int, pantalla: String = "") { cual = seccion; dentro = pantalla; editando = false; escondeTeclado(); arma() }
 
     @Deprecated("Android antiguo")
@@ -276,15 +276,15 @@ class MainActivity : Activity() {
         val t = Motor.ajustes.tipoLive
         cuerpo.rejilla(TipoLive.values().map { x -> tarjetaTipo(x, x == t, 92, 15f) { if (x != t) { Motor.ponTipo(x); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } } } }, 2, 10, 14)
         val c = cuerpo.pon(tarjeta(), arriba = 14)
-        // En Venta, primero lo que se administra y debajo lo que se lanza.
-        if (t == TipoLive.VENTA) { c.rejilla(venta.accesos(), 4, 4, 0); accesosDe = cuentaVentas() }
-        val cosas = t.acciones.filter { it != Accion.OFERTA }.map { x -> ficha(x.dibujo, x.nombre, t.color) { Motor.lanza(x).let { e -> if (e != null) aviso(e) } } } +
+        accesosDe = cuentaVentas()
+        if (t == TipoLive.VENTA) { venta.principal(c); return }
+        val cosas = t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color) { Motor.lanza(x).let { e -> if (e != null) aviso(e) } } } +
             ficha(R.drawable.ic_ajustes, "Ajustar", Tema.SUAVE) { ve(VIVO, "tipo") }
-        c.rejilla(cosas, if (cosas.size > 4) 5 else 4, 4, if (t == TipoLive.VENTA) 6 else 0)
+        c.rejilla(cosas, if (cosas.size > 4) 5 else 4, 4, 0)
     }
 
     private var accesosDe = ""
-    private fun cuentaVentas() = "${Motor.tienda.pedidos.count { !it.entregado }}:${Motor.tienda.dudas.size}"
+    private fun cuentaVentas() = "${Motor.tienda.pedidos.count { !it.entregado }}:${Motor.tienda.dudas.size}:${Motor.encendido}"
 
     /** Aparece la primera vez que se lee un live, y de nuevo si el celular llegó a cortar una lectura. */
     private fun pintaBateria() {

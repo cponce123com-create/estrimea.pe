@@ -26,7 +26,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
     fun guardaAlSalir(): Boolean = (alSalir?.invoke() ?: false).also { if (it) alSalir = null }
 
     fun arma(c: LinearLayout, que: String) {
-        when (que) { "catalogo" -> catalogo(c); "producto" -> producto(c); "pedidos" -> pedidos(c); "dudas" -> dudas(c); else -> oferta(c) }
+        when (que) { "catalogo" -> catalogo(c); "varios" -> varios(c); "negocio" -> negocio(c); "probar" -> probar(c); "producto" -> producto(c); "pedidos" -> pedidos(c); "dudas" -> dudas(c); else -> oferta(c) }
         vistos = firma()
     }
 
@@ -35,14 +35,33 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
     /** Llegó un pedido o una pregunta mientras se mira la lista. */
     fun pinta(que: String) { if (que in VIVAS && firma() != vistos) otraVez() }
 
-    /** Los accesos de la pantalla principal. */
-    fun accesos(): List<View> {
-        val p = tienda.pedidos.count { !it.entregado }
-        return listOf(a.ficha(R.drawable.ic_tienda, "Catálogo", color) { ir("catalogo") },
-            a.ficha(R.drawable.ic_pedidos, "Pedidos", Tema.MENTA) { ir("pedidos") }.insignia(p),
-            a.ficha(R.drawable.ic_duda, "Preguntas", Tema.AMBAR) { ir("dudas") }.insignia(tienda.dudas.size),
-            a.ficha(R.drawable.ic_oferta, "Oferta", TipoLive.BATALLA.color) { ir("oferta") })
+    /** Lo que se ve en la pantalla principal. Sin live, solo lo que sirve para prepararse; en vivo, lo que sirve para vender. */
+    fun principal(c: LinearLayout) {
+        val t = TipoLive.VENTA
+        val comercial = a.ficha(R.drawable.ic_anuncio, "Comercial", t.color) {
+            if (Motor.fase == Fase.EN_VIVO) Motor.lanza(Accion.ANUNCIO)?.let { a.aviso(it) } else if (!Motor.pruebaComercial()) a.aviso("Primero agrega un producto")
+        }
+        val pedidos = a.ficha(R.drawable.ic_pedidos, "Pedidos", Tema.MENTA) { ir("pedidos") }.insignia(tienda.pedidos.count { !it.entregado })
+        val dudas = a.ficha(R.drawable.ic_duda, "Preguntas", Tema.AMBAR) { ir("dudas") }.insignia(tienda.dudas.size)
+        val oferta = a.ficha(R.drawable.ic_oferta, "Oferta", TipoLive.BATALLA.color) { ir("oferta") }
+        val catalogo = a.ficha(R.drawable.ic_tienda, "Catálogo", t.color) { ir("catalogo") }
+        val negocio = a.ficha(R.drawable.ic_mapa, "Mi negocio", TipoLive.PODIO.color) { ir("negocio") }
+        val ajustar = a.ficha(R.drawable.ic_ajustes, "Ajustar", Tema.SUAVE) { ir("tipo") }
+        if (Motor.encendido) {
+            c.rejilla(listOf(catalogo, pedidos, dudas, oferta), 4, 4, 0)
+            c.rejilla(listOf(comercial) + t.acciones.filter { it != Accion.OFERTA && it != Accion.ANUNCIO }.map { x -> a.ficha(x.dibujo, x.nombre, t.color) { Motor.lanza(x)?.let { a.aviso(it) } } } + ajustar, 5, 4, 6)
+            return
+        }
+        val hay = tienda.productos.isNotEmpty()
+        c.pon(a.letra(if (hay) "Tu tienda" else "Prepara tu tienda", 18f, Tema.TEXTO, true))
+        nota(c, if (hay) "Pruébala antes de encender el live." else "Hazlo ahora, sin estar en vivo. Toma un par de minutos.")
+        if (!hay) { c.pon(a.boton("Agregar mis productos", true) { ir("catalogo") }, arriba = 12); c.rejilla(listOf(negocio, ajustar), 4, 4, 10); return }
+        c.rejilla(listOf(catalogo.insignia(tienda.productos.size), negocio, a.ficha(R.drawable.ic_jugar, "Probar", Tema.MENTA) { ir("probar") }, comercial), 4, 4, 10)
+        c.rejilla(listOf(pedidos, dudas, oferta, ajustar), 4, 4, 6)
+        if (!listo()) c.pon(a.boton("Falta: lugar, pagos y envíos") { ir("negocio") }, arriba = 12)
     }
+
+    private fun listo() = listOf("lugar", "pago", "envio").all { s.textoLive("resp_$it").isNotBlank() }
 
     private fun LinearLayout.insignia(n: Int): LinearLayout {
         if (n <= 0) return this
@@ -65,7 +84,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
             nota(t, "La app contestará y anunciará con lo que pongas aquí.")
             val r = listOf(Tienda.Rubro.COMIDA to R.drawable.ic_comida, Tienda.Rubro.ROPA to R.drawable.ic_ropa, Tienda.Rubro.BELLEZA to R.drawable.ic_belleza, Tienda.Rubro.OTRO to R.drawable.ic_caja)
             t.rejilla(r.map { (x, d) -> a.ficha(d, x.nombre, color, 64) { s.rubro = x.numero; if (tienda.productos.isEmpty()) { editando = null; ir("producto") } else otraVez() } }, 4, 4, 12)
-            if (l.isEmpty()) return
+            if (l.isEmpty()) { c.pon(a.boton("Tengo muchos: agregar la lista") { if (s.rubro < 0) s.rubro = 0; ir("varios") }, arriba = 12); return }
         }
         for ((i, p) in l.withIndex()) {
             val t = c.pon(a.tarjeta(), arriba = if (i == 0 && c.childCount == 0) 0 else 10)
@@ -78,7 +97,8 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         }
         if (l.any { it.opciones.isNotEmpty() }) nota(c, "Toca una opción cuando se acabe. Tócala otra vez cuando haya más.", 10)
         c.pon(a.boton("Agregar producto", true) { editando = null; ir("producto") }, arriba = 14)
-        if (l.any { it.hay }) c.pon(a.boton("Escuchar el comercial") { Motor.pruebaComercial() }, arriba = 8)
+        c.pon(a.boton("Agregar varios de una vez") { ir("varios") }, arriba = 8)
+        if (l.any { it.hay }) c.pon(a.boton("Probar como cliente") { ir("probar") }, arriba = 8)
     }
 
     private fun opcion(p: Producto, o: Producto.Opcion): View = a.letra(o.nombre + if (o.precio > 0) " · ${Producto.monto(o.precio)}" else "", 14f, if (o.agotada || p.agotado) Tema.SUAVE else Tema.TEXTO, true).apply {
@@ -113,9 +133,116 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
             n.isNotEmpty()
         }
         c.pon(a.boton("Guardar", true) { if (guardaAlSalir()) ir("catalogo") else a.aviso("Escribe el nombre del producto") }, arriba = 14)
+        if (p == null) c.pon(a.boton("Guardar y agregar otro") { if (guardaAlSalir()) { a.aviso("Guardado: ${Producto.limpio(nombre)}"); otraVez() } else a.aviso("Escribe el nombre del producto") }, arriba = 8)
         if (p != null) c.pon(a.boton("Eliminar producto") {
             AlertDialog.Builder(a).setTitle("¿Eliminar ${p.nombre}?").setPositiveButton("Eliminar") { _, _ -> alSalir = null; tienda.quita(p.id); ir("catalogo") }.setNegativeButton("Cancelar", null).show()
         }, arriba = 8)
+    }
+
+    /** Una lista entera, escrita o pegada, un producto por línea. */
+    private fun varios(c: LinearLayout) {
+        var x = ""
+        val t = c.pon(a.tarjeta())
+        t.pon(a.letra("Un producto por línea, con su precio", 17f, Tema.TEXTO, true))
+        nota(t, "Si tiene sabores, tallas o colores, ponlos después de dos puntos.")
+        val leidos = a.letra("", 14f, Tema.MENTA)
+        val r = Tienda.Rubro.de(s.rubro)
+        t.pon(a.campoTexto("", "${r.ejemplo} 10: ${r.variantes}\nOtro producto 5\nOtro más 3.50") { x = it; val l = Producto.varios(it); leidos.muestra(l.isNotEmpty())
+            leidos.text = l.joinToString("\n") { p -> "✓ ${p.nombre}" + (if (p.precio > 0) " · S/ ${Producto.monto(p.precio)}" else " · sin precio") + if (p.opciones.isNotEmpty()) " · ${p.opciones.size} opciones" else "" } }.apply {
+            setSingleLine(false); minLines = 5; gravity = Gravity.TOP; contentDescription = "Lista de productos"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }, arriba = 10)
+        t.pon(leidos, arriba = 10); leidos.muestra(false)
+        // También se guarda al salir con la flecha.
+        alSalir = {
+            val l = Producto.varios(x)
+            // Si ya existe uno con ese nombre, se actualiza en vez de repetirse.
+            for (p in l) { val ya = tienda.productos.firstOrNull { it.nombre.equals(p.nombre, true) }; tienda.pon(Producto(ya?.id ?: 0, p.nombre, p.precio, p.opciones.ifEmpty { ya?.opciones ?: emptyList() }, false)) }
+            l.isNotEmpty()
+        }
+        c.pon(a.boton("Agregar", true) { if (guardaAlSalir()) ir("catalogo") else a.aviso("Escribe al menos un producto") }, arriba = 14)
+    }
+
+    // ---------- Mi negocio ----------
+
+    private fun negocio(c: LinearLayout) {
+        fun campo(t: LinearLayout, clave: String, pista: String) = t.pon(a.campoTexto(s.textoLive("resp_$clave"), pista) { s.ponTextoLive("resp_$clave", it) }.apply { contentDescription = pista }, arriba = 8)
+        val l = c.pon(a.tarjeta())
+        l.pon(a.letra("¿Dónde estás?", 17f, Tema.TEXTO, true))
+        campo(l, "lugar", "San Ramón, Chanchamayo")
+
+        val p = c.pon(a.tarjeta(), arriba = 10)
+        p.pon(a.letra("¿Cómo te pagan?", 17f, Tema.TEXTO, true))
+        val fichas = a.columna(); p.pon(fichas)
+        val texto = campo(p, "pago", "Puedes pagar con Yape o efectivo")
+        val formas = listOf("Yape", "Plin", "Efectivo", "Transferencia", "Tarjeta")
+        fun pintaFormas() {
+            fichas.removeAllViews()
+            val hay = formas.filter { it.lowercase() in s.textoLive("resp_pago").lowercase() }
+            fichas.rejilla(formas.map { f -> chip(f, f in hay) {
+                val n = if (f in hay) hay - f else formas.filter { it in hay || it == f }
+                val m = n.map { if (it == "Yape" || it == "Plin") it else it.lowercase() }
+                texto.setText(if (m.isEmpty()) "" else "Puedes pagar con " + if (m.size == 1) m[0] else m.dropLast(1).joinToString(", ") + " o " + m.last()); pintaFormas()
+            } }, 3, 6, 10)
+        }
+        pintaFormas()
+
+        val e = c.pon(a.tarjeta(), arriba = 10)
+        e.pon(a.letra("¿Haces envíos?", 17f, Tema.TEXTO, true))
+        val caja = a.columna(); e.pon(caja)
+        val dice = campo(e, "envio", "Sí, enviamos a todo el Perú")
+        val envios = listOf("A todo el Perú" to "Sí, enviamos a todo el Perú", "En mi ciudad" to "Sí, hacemos delivery en la ciudad", "No" to "Por ahora no hacemos envíos")
+        fun pintaEnvios() { caja.removeAllViews(); caja.rejilla(envios.map { (n, x) -> chip(n, s.textoLive("resp_envio").trim() == x) { dice.setText(x); pintaEnvios() } }, 3, 6, 10) }
+        pintaEnvios()
+
+        val w = c.pon(a.tarjeta(), arriba = 10)
+        w.pon(a.letra("¿Cómo te compran?", 17f, Tema.TEXTO, true))
+        campo(w, "compra", "Escribe quiero y el producto, o mándame un mensaje")
+
+        c.pon(a.boton("Listo", true) { ir(if (tienda.productos.isEmpty()) "catalogo" else "probar") }, arriba = 14)
+        nota(c, "Se guarda solo. Lo que dejes vacío, la app no lo contesta.", 10)
+    }
+
+    private fun chip(t: String, si: Boolean, al: () -> Unit): View = a.letra(t, 14f, if (si) Tema.SOBRE_MENTA else Tema.TEXTO, true).apply {
+        gravity = Gravity.CENTER; minHeight = a.dp(46); setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4)); isSelected = si
+        background = toque(forma(if (si) Tema.MENTA else Tema.PIEZA_ALTA, a.dp(14)), a.dp(14)); setOnClickListener { al() }
+    }
+
+    // ---------- Probar ----------
+
+    private val charla = ArrayList<Pair<String, String?>>()
+
+    /** Quien vende escribe como si fuera un cliente y oye lo que diría la app. */
+    private fun probar(c: LinearLayout) {
+        charla.clear(); Motor.empiezaEnsayo()
+        val hay = tienda.productos.filter { it.hay }
+        val t = c.pon(a.tarjeta())
+        t.pon(a.letra("Escribe como si fueras un cliente", 17f, Tema.TEXTO, true))
+        nota(t, if (Motor.encendido) "Estás en vivo: aquí solo se lee, para que no lo oiga tu público." else "La app te contesta en voz alta. Aquí no se anota ningún pedido.")
+        val lista = a.columna()
+        fun pinta() {
+            lista.removeAllViews()
+            for ((dice, r) in charla.takeLast(6).reversed()) {
+                val k = lista.pon(a.tarjeta(), arriba = 10)
+                k.pon(a.letra(dice, 15f, Tema.SUAVE))
+                k.pon(a.letra(r ?: if (Contesta.esDuda(dice)) "No sabría contestar. En el live quedaría en Preguntas." else "No es una pregunta ni un pedido: en el live solo se lee.", 16f, if (r != null) Tema.MENTA else Tema.AMBAR, true).apply { setLineSpacing(0f, 1.1f) }, arriba = 4)
+                if (r == null && Contesta.esDuda(dice)) k.pon(marca("Enseñarle la respuesta", R.drawable.ic_respuestas, false) { ensena(Duda("", "", dice, 0)) { charla.remove(dice to null); charla.add(dice to Motor.ensaya(dice)); pinta() } }, -1, 46, arriba = 10)
+            }
+        }
+        fun manda(x: String) { val m = x.trim(); if (m.isNotEmpty()) { charla.add(m to Motor.ensaya(m)); pinta() } }
+        var escrito = ""
+        val f = t.pon(a.fila(), arriba = 12)
+        val campo = f.pon(a.campoTexto("", "¿Qué sabores tienes?".takeIf { s.rubro == 1 } ?: "¿Qué tienes?") { escrito = it }.apply { contentDescription = "Mensaje de prueba" }, 0, -2, 1f)
+        val envia = { manda(escrito); campo.setText("") }
+        campo.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+        campo.setOnEditorActionListener { _, _, _ -> envia(); true }
+        f.pon(a.icono(R.drawable.ic_leer, "Enviar", Tema.SOBRE_MENTA) { envia() }.apply { background = toque(forma(Tema.MENTA, a.dp(16)), a.dp(16)) }, 52, 52, izquierda = 8)
+        val p = hay.firstOrNull { it.disponibles.isNotEmpty() } ?: hay.firstOrNull()
+        val ideas = ArrayList<String>()
+        if (p != null) { ideas.add("¿Qué tienes?"); ideas.add("¿A cuánto está?"); ideas.add(tienda.ejemploDePedido(p)) }
+        for ((k, x) in listOf("lugar" to "¿De dónde eres?", "pago" to "¿Cómo pago?", "envio" to "¿Hacen envíos?")) if (s.textoLive("resp_$k").isNotBlank()) ideas.add(x)
+        t.rejilla(ideas.map { x -> chip(x, false) { manda(x) } }, 2, 6, 10)
+        c.pon(lista)
+        if (p == null) c.pon(a.boton("Agregar mis productos", true) { ir("catalogo") }, arriba = 14)
     }
 
     // ---------- Pedidos ----------
@@ -180,14 +307,14 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
             t.pon(a.letra(Filtro.nombreEscrito(d.nombre, d.usuario), 14f, Tema.persona(d.usuario), true))
             t.pon(a.letra(d.texto, 17f, Tema.TEXTO, true), arriba = 2)
             val b = t.pon(a.fila(), arriba = 10)
-            b.pon(marca("Ya le contesté", R.drawable.ic_listo, false) { l.remove(d); otraVez() }, 0, 46, 1f)
+            b.pon(marca("Ya le contesté", R.drawable.ic_listo, false) { tienda.resuelve(d); otraVez() }, 0, 46, 1f)
             b.pon(marca("Enseñar", R.drawable.ic_respuestas, false) { ensena(d) }, 0, 46, 1f, izquierda = 6)
         }
         c.pon(a.boton("Ver todas las respuestas") { ir("respuestas") }, arriba = 14)
     }
 
     /** La próxima vez que pregunten lo mismo, la app ya sabrá qué decir. */
-    private fun ensena(d: Duda) {
+    private fun ensena(d: Duda, alGuardar: () -> Unit = otraVez) {
         val c = a.columna(20)
         var cuando = enLlano(d.texto); var di = ""
         c.pon(a.letra("Cuando escriban", 15f, Tema.SUAVE))
@@ -203,9 +330,9 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
             if (k.isEmpty() || r.isEmpty()) a.aviso("Completa los dos espacios")
             else {
                 s.ponTextoLive("respuestas_mias", (s.textoLive("respuestas_mias").trimEnd() + "\n$k = $r").trim())
-                Motor.tienda.dudas.remove(d); v.dismiss()
-                if (Motor.encendido) Motor.contestaA(d, r)
-                otraVez()
+                tienda.resuelve(d); v.dismiss()
+                if (Motor.encendido && d.usuario.isNotEmpty()) Motor.contestaA(d, r)
+                alGuardar()
             }
         } }
     }
@@ -240,10 +367,11 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         t.pon(a.letra("Cuánto dura", 16f), arriba = 16)
         t.pon(a.elige(listOf(3 to "3 min", 5 to "5 min", 10 to "10 min"), { s.ofertaMin }) { s.ofertaMin = it }, arriba = 8)
         c.pon(a.boton("Lanzar la oferta", true) { Motor.lanza(Accion.OFERTA).let { e -> if (e != null) a.aviso(e) else otraVez() } }, arriba = 14)
+        if (!Motor.encendido) nota(c, "Déjala lista ahora y lánzala cuando estés en vivo.", 10)
     }
 
     companion object {
-        val PANTALLAS = mapOf("catalogo" to "Catálogo", "producto" to "Tu producto", "pedidos" to "Pedidos", "dudas" to "Preguntas sin responder", "oferta" to "Oferta relámpago")
+        val PANTALLAS = mapOf("catalogo" to "Catálogo", "producto" to "Tu producto", "varios" to "Agregar varios", "negocio" to "Mi negocio", "probar" to "Probar como cliente", "pedidos" to "Pedidos", "dudas" to "Preguntas sin responder", "oferta" to "Oferta relámpago")
         private val VIVAS = setOf("pedidos", "dudas", "oferta")
     }
 }
