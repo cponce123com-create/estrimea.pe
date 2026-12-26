@@ -83,7 +83,8 @@ class MainActivity : Activity() {
         rollo = todo.pon(ScrollView(this).apply { addView(cuerpo); isFillViewport = true }, -1, 0, 1f)
         regalos = PanelRegalos(this, { edita(it, true, regalos.tipo) }, { edita(it, false, regalos.tipo) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
         todo.pon(regalos.vista, -1, 0, 1f)
-        juegos = PantallaJuegos(this, { edita(it, false) }) {
+        venta = PantallaVenta(this, { ve(VIVO, it) }) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
+        juegos = PantallaJuegos(this, { edita(it, false) }, { ve(cual, it) }) {
             val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
             pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Estrimea $hoy.txt"), EXPORTA_BATALLAS)
         }
@@ -117,12 +118,14 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual); b.putString("dentro", dentro) }
 
+    private lateinit var venta: PantallaVenta
+    private fun vuelve() { if (dentro == "producto") venta.guardaAlSalir(); ve(cual, if (dentro == "producto") "catalogo" else "") }
     private fun ve(seccion: Int, pantalla: String = "") { cual = seccion; dentro = pantalla; editando = false; escondeTeclado(); arma() }
 
     @Deprecated("Android antiguo")
     override fun onBackPressed() {
         if (cual == SONIDOS && regalos.atras()) return
-        if (dentro.isNotEmpty()) ve(cual) else if (cual != VIVO) ve(VIVO) else @Suppress("DEPRECATION") super.onBackPressed()
+        if (dentro.isNotEmpty()) vuelve() else if (cual != VIVO) ve(VIVO) else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     override fun onDestroy() { if (this::regalos.isInitialized) regalos.cierra(); super.onDestroy() }
@@ -173,6 +176,7 @@ class MainActivity : Activity() {
             dentro == "lectura" -> filtros()
             dentro == "perfil" -> perfil()
             dentro == "privacidad" -> privacidad()
+            dentro in PantallaVenta.PANTALLAS -> venta.arma(cuerpo, dentro)
             dentro.isNotEmpty() -> juegos.arma(cuerpo, dentro)
             cual == VIVO -> live()
             cual == SONIDOS -> Motor.catalogo.actualiza()
@@ -186,8 +190,8 @@ class MainActivity : Activity() {
     private fun titulo() {
         cabeza.removeAllViews()
         if (dentro.isNotEmpty()) {
-            cabeza.pon(icono(R.drawable.ic_volver, "Volver") { ve(cual) }, 44, 44)
-            val n = if (dentro == "tipo") Motor.ajustes.tipoLive.nombre else MENU.firstOrNull { it.clave == dentro }?.nombre.orEmpty()
+            cabeza.pon(icono(R.drawable.ic_volver, "Volver") { vuelve() }, 44, 44)
+            val n = PantallaVenta.PANTALLAS[dentro] ?: if (dentro == "tipo") Motor.ajustes.tipoLive.nombre else MENU.firstOrNull { it.clave == dentro }?.nombre.orEmpty()
             cabeza.pon(letra(n, 22f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 6)
         } else cabeza.pon(letra(listOf(getString(R.string.app_name), "Botonera", "Voces", "Más")[cual], 26f, Tema.TEXTO, true), 0, -2, 1f)
     }
@@ -272,10 +276,15 @@ class MainActivity : Activity() {
         val t = Motor.ajustes.tipoLive
         cuerpo.rejilla(TipoLive.values().map { x -> tarjetaTipo(x, x == t, 92, 15f) { if (x != t) { Motor.ponTipo(x); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } } } }, 2, 10, 14)
         val c = cuerpo.pon(tarjeta(), arriba = 14)
-        val cosas = t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color) { Motor.lanza(x).let { e -> if (e != null) aviso(e) } } } +
+        // En Venta, primero lo que se administra y debajo lo que se lanza.
+        if (t == TipoLive.VENTA) { c.rejilla(venta.accesos(), 4, 4, 0); accesosDe = cuentaVentas() }
+        val cosas = t.acciones.filter { it != Accion.OFERTA }.map { x -> ficha(x.dibujo, x.nombre, t.color) { Motor.lanza(x).let { e -> if (e != null) aviso(e) } } } +
             ficha(R.drawable.ic_ajustes, "Ajustar", Tema.SUAVE) { ve(VIVO, "tipo") }
-        c.rejilla(cosas, if (cosas.size > 4) 5 else 4, 4, 0)
+        c.rejilla(cosas, if (cosas.size > 4) 5 else 4, 4, if (t == TipoLive.VENTA) 6 else 0)
     }
+
+    private var accesosDe = ""
+    private fun cuentaVentas() = "${Motor.tienda.pedidos.count { !it.entregado }}:${Motor.tienda.dudas.size}"
 
     /** Aparece la primera vez que se lee un live, y de nuevo si el celular llegó a cortar una lectura. */
     private fun pintaBateria() {
@@ -340,10 +349,13 @@ class MainActivity : Activity() {
     private fun pinta() {
         val l = Motor.lector
         if (dentro == "resumen") { pintaTablero(); return }
+        if (dentro in PantallaVenta.PANTALLAS) { venta.pinta(dentro); return }
         if (dentro.isNotEmpty()) { juegos.pinta(); return }
         if (cual == VOCES) { if (estadoVoz != comoVoz()) arma(); return }
         if (cual == SONIDOS) { regalos.refresca(); return }
         if (cual != VIVO) return
+        // Llegó un pedido o una pregunta: se actualizan los números de los botones.
+        if (Motor.ajustes.tipoLive == TipoLive.VENTA && accesosDe != cuentaVentas()) { accesosDe = cuentaVentas(); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) }; return }
         val color = Motor.color()
         foto?.apply { pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
         sinAbrir?.muestra(Motor.ajustes.noAbre)

@@ -167,14 +167,24 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
     private var ultimo = ""
     private var ultimoMs = 0L
 
-    private class Hallado(val producto: Producto, val opcion: Producto.Opcion?, val porNombre: Boolean)
+    /** [varios]: nombró algo que calza con más de un producto, como «vestido». */
+    private class Hallado(val producto: Producto, val opcion: Producto.Opcion?, val porNombre: Boolean, val varios: List<Producto> = emptyList())
 
     /** Qué producto y qué opción nombra un texto ya en llano. */
     private fun halla(t: String, l: List<Producto>): Hallado? {
         val p = t.split(' ').map { raiz(it) }
         fun esta(que: String): Int { val q = enLlano(que).split(' ').filter { it.isNotEmpty() && it !in VACIAS }.map { raiz(it) }; return if (q.isNotEmpty() && q.all { x -> p.any { parecido(it, x) } }) q.sumOf { it.length } else 0 }
-        // Primero el nombre más largo que calce: «polo manga larga» antes que «polo».
-        val nombrado = l.map { it to maxOf(esta(it.nombre), esta(it.nombre.substringBefore(" de ")).let { n -> if (l.count { o -> esta(o.nombre.substringBefore(" de ")) > 0 } == 1) n else 0 }) }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
+        fun algo(que: String): Int = enLlano(que).split(' ').filter { it.length > 3 && it !in VACIAS }.map { raiz(it) }.filter { x -> p.any { parecido(it, x) } }.sumOf { it.length }
+        fun <T> mejores(cosas: List<T>, nombre: (T) -> String): List<T> {
+            // Primero el nombre completo más largo que calce: «polo manga larga» antes que «polo». Si no, el que comparta más palabras.
+            for (como in listOf<(String) -> Int>({ esta(it) }, { algo(it) })) {
+                val m = cosas.map { it to como(nombre(it)) }.filter { it.second > 0 }
+                val tope = m.maxOfOrNull { it.second } ?: continue
+                return m.filter { it.second == tope }.map { it.first }
+            }
+            return emptyList()
+        }
+        val nombrados = mejores(l) { it.nombre }
         // Una talla como «M» o «32» solo vale después del producto o de una palabra que la anuncie; si no, puede ser una cantidad.
         fun corta(o: Producto.Opcion, x: Producto): Boolean {
             val i = p.lastIndexOf(raiz(enLlano(o.nombre)))
@@ -182,9 +192,11 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
             val nombre = enLlano(x.nombre).split(' ').map { raiz(it) }
             return p.size <= 2 || (i > 0 && p[i - 1] in ANUNCIA) || p.take(i).any { w -> w.length > 2 && nombre.any { parecido(w, it) } }
         }
-        fun opcion(x: Producto): Producto.Opcion? = x.opciones.map { it to if (it.nombre.length <= 3) (if (corta(it, x)) 1 else 0) else esta(it.nombre) }
-            .filter { it.second > 0 }.maxByOrNull { it.second }?.first
-        if (nombrado != null) return Hallado(nombrado, opcion(nombrado), true)
+        fun opcion(x: Producto): Producto.Opcion? = x.opciones.map { it to if (it.nombre.length <= 3) (if (corta(it, x)) 1 else 0) else 0 }.firstOrNull { it.second > 0 }?.first ?: mejores(x.opciones.filter { it.nombre.length > 3 }) { it.nombre }.let { m -> m.firstOrNull { !it.agotada } ?: m.firstOrNull() }
+        if (nombrados.isNotEmpty()) {
+            val x = nombrados.firstOrNull { it.opciones.isNotEmpty() && opcion(it) != null } ?: nombrados.firstOrNull { it.hay } ?: nombrados[0]
+            return Hallado(x, opcion(x), true, if (nombrados.size > 1 && opcion(x) == null) nombrados else emptyList())
+        }
         for (x in l.sortedByDescending { it.hay }) opcion(x)?.let { return Hallado(x, it, false) }
         return null
     }
@@ -208,8 +220,15 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
                 return confirma(u, nombre, listOf(cosa(f.producto, o, f.cuanto)), ahora)
             }
         }
-        val pide = PIDE.any { " $it " in conT } && !pregunta && NO_PIDE.none { " $it " in conT }
-        if (pide) pedido(u, nombre, t, l, ahora)?.let { return it }
+        // «Quiero dos», «me puede separar una blusa» y también, sin más, «2 de mango».
+        val pide = !pregunta && NO_PIDE.none { " $it " in conT } && (PIDE.any { " $it " in conT } || (EMPIEZA_CON.find(t)?.let { m -> CANTIDADES[m.groupValues[1]] ?: m.groupValues[1].toIntOrNull() } ?: 0) in 1..200)
+        if (pide) {
+            pedido(u, nombre, t, l, ahora)?.let { return it }
+            val hay = l.filter { it.hay }
+            // «Yo quiero uno», sin decir qué.
+            if (hay.isNotEmpty() && t.split(' ').all { it in GENERICAS || it in QUIERE }) return contesta("elige", nombre, "¿Qué te gustaría? ${todo(l, 5)}", ahora)
+            if (hay.isNotEmpty() && Regex("(?:\\d{1,3}|${CANTIDADES.keys.joinToString("|")}) de [a-z]{4,}").containsMatchIn(t)) return contesta("no hay", nombre, "De eso no tenemos por ahora. ${todo(l, 5)}", ahora)
+        }
         if (CANCELA.any { " $it " in conT }) {
             val p = pedidos.lastOrNull { it.usuario == u && !it.pagado && !it.entregado } ?: return null
             cambia(p, null); falta.remove(u)
@@ -229,6 +248,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
             return null
         }
         if (!(precio || lista || hay || pregunta)) return null
+        if (x.varios.isNotEmpty()) return contesta("varios:" + x.varios.joinToString { "${it.id}" }, nombre, "Tenemos ${unir(x.varios.filter { it.hay }.ifEmpty { return contesta("nada", nombre, "Ya no hay por ahora.", ahora) }.take(5).map { minus(it.nombre) + seguido(it) })}.", ahora)
         val p = x.producto; val o = x.opcion
         val clave = "${p.id}:${o?.nombre.orEmpty()}:$precio"
         if (p.agotado || (o != null && o.agotada) || !p.hay) {
@@ -259,6 +279,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
             deAntes = x.producto
             val n = cuantos(parte, x)
             when {
+                x.varios.isNotEmpty() -> return contesta("cual:" + x.varios.joinToString { "${it.id}" }, nombre, "¿Cuál te gustaría? Hay ${unir(x.varios.filter { it.hay }.take(5).map { minus(it.nombre) + seguido(it) })}.", ahora).let { Resultado(it.dice, it.clave, true) }
                 !x.producto.hay || x.opcion?.agotada == true -> agotado = entero(x.producto, x.opcion)
                 x.opcion == null && x.producto.disponibles.size > 1 -> sinOpcion.add(x.producto to n)
                 else -> cosas.add(cosa(x.producto, x.opcion ?: x.producto.disponibles.firstOrNull(), n))
@@ -353,16 +374,18 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         const val COMERCIAL = -225L
         const val PEDIDO = -226L
 
-        private val PIDE = listOf("quiero", "quisiera", "dame", "deme", "me llevo", "apartame", "apartamelo", "aparteme", "separame", "separeme", "anotame", "anoteme", "me das", "para mi", "me separas", "me apartas", "pido", "vendeme", "resérvame", "reservame", "mandame", "enviame")
+        private val PIDE = listOf("quiero", "quisiera", "dame", "deme", "me llevo", "apartame", "apartamelo", "aparteme", "separame", "separeme", "anotame", "anoteme", "me das", "para mi", "me separas", "me apartas", "pido", "vendeme", "resérvame", "reservame", "mandame", "enviame", "separar", "apartar", "reservar", "quiero comprar", "me separa", "me aparta", "me guarda", "guardame", "me anota", "me vende", "deseo")
+        private val EMPIEZA_CON = Regex("^(?:yo |a mi |hola |casera |casero |amiga |senora )?([a-z]+|\\d{1,3}) (?:de |del |la |el |[a-z]{4,})")
         private val NO_PIDE = listOf("quiero ver", "quiero saber", "quiero preguntar", "cuanto", "precio", "no quiero", "un saludo", "saludame", "quisiera saber", "quisiera ver", "ya no")
         private val CANCELA = listOf("cancela mi pedido", "cancelar mi pedido", "ya no quiero", "cancelame", "cancele mi pedido", "anula mi pedido")
         private val PRECIO = listOf("cuanto", "cuantos soles", "precio", "precios", "a como", "costo", "cuesta", "cuestan", "vale", "valen", "sale", "salen")
         private val LISTA = listOf("que sabores", "que sabor", "cuales son los sabores", "que tienes", "que tiene", "que tienen", "que vendes", "que venden", "que vende", "que productos", "que hay", "que modelos", "que tallas", "que colores", "que tonos", "que opciones", "catalogo",
             "que ofreces", "que ofrecen", "de que sabores", "de que sabor", "de que son", "cuales tienes", "cuales tienen", "que mas tienes", "que mas hay", "sabores")
-        private val HAY = listOf("hay", "tienes", "tiene", "tienen", "queda", "quedan", "vendes", "venden", "te queda", "les queda", "habra", "disponible", "aun hay", "todavia hay")
+        private val HAY = listOf("hay", "tienes", "tiene", "tienen", "queda", "quedan", "tendra", "tendran", "tendras", "vendes", "venden", "te queda", "les queda", "habra", "disponible", "aun hay", "todavia hay")
         /** Con esto y nada más, «cuánto cuesta» pregunta por lo que se está vendiendo. */
         private val GENERICAS = (listOf("cuanto", "cuantos", "soles", "sol", "a", "como", "precio", "precios", "costo", "cuesta", "cuestan", "vale", "valen", "sale", "salen", "esta", "estan", "es", "son", "el", "la", "los", "las", "de", "del", "eso", "esos", "esas", "esto", "estos", "esta", "ese", "esa",
-            "todo", "todos", "producto", "productos", "cada", "uno", "una", "cu", "por", "favor", "porfa", "porfavor", "me", "das", "da", "dan", "dame", "hola", "buenas", "tardes", "noches", "dias", "buenos", "amiga", "amigo", "casera", "casero", "caserita", "senora", "seno", "y", "que", "cual", "tiene", "tienen", "xfa", "pls")).toSet()
+            "todo", "todos", "producto", "productos", "cada", "uno", "una", "cu", "por", "favor", "porfa", "porfavor", "me", "das", "da", "dan", "dame", "hola", "buenas", "tardes", "noches", "dias", "buenos", "amiga", "amigo", "casera", "casero", "caserita", "senora", "seno", "y", "que", "cual", "tiene", "tienen", "xfa", "pls", "x")).toSet()
+        private val QUIERE = setOf("yo", "quiero", "quisiera", "uno", "una", "un", "comprar", "pedir", "comprarte", "comprarles", "deseo", "hacer", "pedido", "llevar", "me", "anotame", "vendeme", "apartame", "separame", "dos", "tres")
         private val ANUNCIA = setOf("talla", "en", "de", "la", "el", "numero", "color", "tamano")
         private val VACIAS = setOf("de", "del", "la", "el", "los", "las", "con", "para", "en", "un", "una", "y", "a")
         private val SIN_SENTIDO = setOf("todo", "verdad", "nuevo", "donde", "que", "cual", "ti", "mi", "eso", "esos", "esas", "la", "el", "los", "las", "vivo", "live", "edad", "venta", "oferta", "tu", "casa", "hoy", "serio", "stock", "tienda", "peru", "lima")

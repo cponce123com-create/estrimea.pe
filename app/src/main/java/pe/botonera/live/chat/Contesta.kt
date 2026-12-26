@@ -11,17 +11,22 @@ class Contesta(private val texto: (clave: String) -> String, private val propias
     fun olvida() = dicho.clear()
 
     /** La respuesta, o null si no es una pregunta conocida, no tiene respuesta escrita o se acaba de contestar. */
-    fun responde(mensaje: String, nombre: String, ahora: Long): String? {
+    fun responde(mensaje: String, nombre: String, ahora: Long): String? = busca(mensaje)?.let { (clave, r) -> cierra(clave, r, nombre, ahora) }
+
+    /** Sabe contestar esto, aunque lo acabe de decir. */
+    fun conoce(mensaje: String): Boolean = busca(mensaje) != null
+
+    private fun busca(mensaje: String): Pair<String, String>? {
         val t = enLlano(Filtro.habla(mensaje))
         if (t.isEmpty()) return null
         val breve = '?' in mensaje || t.count { it == ' ' } < 3
         for ((claves, respuesta) in lista(propias())) {
-            if (claves.any { val k = enLlano(it); k.isNotEmpty() && " $k " in " $t " && (' ' in k || breve) }) return cierra("propia:" + claves[0], respuesta, nombre, ahora)
+            if (claves.any { val k = enLlano(it); k.isNotEmpty() && " $k " in " $t " && (' ' in k || breve) }) return "propia:" + claves[0] to respuesta
         }
         for (x in TEMAS) {
             val r = texto(x.clave).trim()
             if (r.isEmpty()) continue
-            if (x.frases.any { " $it " in " $t " } || (breve && x.cortas.any { " $it " in " $t " })) return cierra(x.clave, if (x.clave == LUGAR) lugar(r) else r, nombre, ahora)
+            if (x.frases.any { " $it " in " $t " } || (breve && x.cortas.any { " $it " in " $t " })) return x.clave to if (x.clave == LUGAR) lugar(r) else r
         }
         return null
     }
@@ -36,6 +41,16 @@ class Contesta(private val texto: (clave: String) -> String, private val propias
     }
 
     companion object {
+        private val SALUDOS = listOf("como estas", "como esta", "como estan", "como te va", "que tal", "todo bien", "como te llamas", "como se llama", "que haces", "me lees", "me escuchas", "me saludas")
+        private val DUDA = listOf("cuanto", "precio", "tienes", "tienen", "hay", "venden", "vendes", "hacen", "haces", "envian", "donde", "cuando", "como", "puedo", "aceptan", "se puede", "cual", "cuales")
+
+        /** Parece una pregunta de verdad, de las que conviene contestar. */
+        fun esDuda(mensaje: String): Boolean {
+            val t = " ${enLlano(mensaje)} "
+            if (t.count { it.isLetter() } < 4 || SALUDOS.any { " $it " in t }) return false
+            return '?' in mensaje || DUDA.any { t.startsWith(" $it ") }
+        }
+
         const val LUGAR = "lugar"
         const val ESPERA = 30_000L
 

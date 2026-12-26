@@ -300,9 +300,35 @@ ve("En vivo"); sube(); toca("Conectar", 12, baja=1)
 orden("chat|leysi|@piateria.happyworld hola"); aguanta("te llama por tu apodo", "le responde a Carlitos")
 orden("abre|66"); aguanta("suena la fanfarria", "efecto Fanfarria alegre"); orden("marca|300|900"); orden("marca|1800|900"); time.sleep(12); orden("marca|1900|2500"); foto("batalla-corta", True)
 aguanta("suena el suspenso", "efecto Música de suspenso"); aguanta("suena tu voz", "voz grabada -10202", 5); time.sleep(6); foto("recta-final", True); orden("cierra"); aguanta("suena el final", "La figura", 25)
-print("DICHO", [x.split("Dicho")[1][3:110] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines()[-40:]])
+print("DICHO", [x.split("Dicho")[1][3:110] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines()[-40:] if "Dicho" in x])
 sh(f"am force-stop {APP}")
 if os.environ.get("SOLO_MOMENTOS"): print("Momentos sin cierres"); sys.exit(0)
+
+# Ventas: catálogo, respuestas, pedidos, preguntas sin responder, oferta y comercial.
+def escribe(campo, t, baja=1):
+    toca(campo, 1, baja=baja); sh("input text " + t.replace(" ", "%s")); time.sleep(0.8)
+    if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
+
+
+adb("logcat", "-c"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+ve("En vivo"); sube(); toca("Venta", 1.5); sh("input swipe 540 1600 540 900 300"); time.sleep(1); foto("venta-inicio", True)
+toca("Catálogo", 1.5, baja=1); foto("que-vendes", True); toca("Comida", 1.5); foto("producto", True)
+escribe("Marcianos", "Marcianos", 0); escribe("1.50", "1"); escribe("maracuyá, mango, papaya", "mango, papaya, fresa"); foto("producto-lleno", True); toca("Guardar", 1.5, baja=1); foto("catalogo", True)
+ve("En vivo"); sube(); toca("Conectar", 14, baja=1)
+orden("chat|leysi|que sabores tienes?"); aguanta("dice los sabores", "Tenemos marcianos de mango, papaya y fresa, a un sol")
+orden("chat|suki|quiero 2 de mango"); aguanta("anota el pedido", "Anotado, suki: dos marcianos de mango. Son dos soles.")
+if dijo("suki dice: quiero 2 de mango"): sys.exit("FALLA leyó el pedido además de anotarlo")
+orden("chat|leysi|@piateria.happyworld hay de papaya?"); aguanta("contesta con arroba", "Sí, hay marcianos de papaya, a un sol")
+orden("chat|leysi|aceptan visa?"); time.sleep(3); sh("input swipe 540 1600 540 900 300"); time.sleep(1); foto("venta-en-vivo", True)
+toca("Preguntas", 1.5, baja=1); foto("preguntas", True); toca("Enseñar", 1.5); escribe("Escribe la respuesta", "Solo Yape y Plin", 0); foto("ensenar", True); toca("Guardar", 1.5); aguanta("contesta lo enseñado", "sobre tu pregunta: Solo Yape y Plin", 20)
+time.sleep(31); orden("chat|suki|aceptan visa?"); aguanta("aprendió la respuesta", "Hola, suki. Solo Yape y Plin", 20)
+ve("En vivo"); toca("Pedidos", 1.5, baja=2); toca("Pagado, no", 1.5, obliga=False); foto("pedidos", True)
+ve("En vivo"); toca("Oferta", 1.5, baja=2); escribe("Precio de oferta", "0.5"); foto("oferta", True); toca("Lanzar la oferta", 2, baja=1); aguanta("lanza la oferta", "Oferta relámpago! Marcianos a cincuenta céntimos", 20); foto("oferta-en-marcha", True)
+ve("En vivo"); foto("oferta-arriba", True); sh("input swipe 540 1600 540 700 300"); time.sleep(1); toca("Comercial", 2); aguanta("suena el comercial", "efecto Musiquita", 20)
+sh("input keyevent 3"); time.sleep(3); sh("input swipe 981 620 150 1200 900"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-venta", True); barra(RESUMEN); foto("panel-venta-resumen", True)
+print("DICHO", [x.split("Dicho")[1][3:200] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines() if "Dicho" in x and "costo" not in x and "Comentario" not in x][-40:])
+sh(f"am force-stop {APP}")
+if os.environ.get("SOLO_VENTAS"): print("Ventas sin cierres"); sys.exit(0)
 
 # Batalla, votación y trivia con el live simulado.
 
@@ -325,7 +351,7 @@ toca("Sorteo", 2); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: b
 sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-chupi", True)
 barra(RESUMEN); foto("panel-resumen-chupi", True); barra(ABRIR, 4)
 ve("Más", "Resumen"); espera("el tablero", lambda: busca("Viéndote ahora") or busca("Monedas")); foto("tablero", True)
-ve("En vivo"); sube(); toca("Venta", 1); toca("Producto", 1, baja=1); orden("chat|leysi|mio"); espera("aparta el producto", lambda: dijo("¡Apartado!")); foto("venta", True)
+ve("En vivo"); sube(); toca("Venta", 1); toca("Mío", 1, baja=2); orden("chat|leysi|mio"); espera("aparta el producto", lambda: dijo("¡Apartado!")); foto("venta", True)
 ve("En vivo"); sube(); toca("En la calle", 1); toca("Ruleta", 1, baja=1); espera("gira la ruleta", lambda: dijo("Gira la ruleta"))
 sube(); toca("Clásico", 1)
 if dijo("monedas"): sys.exit("FALLA dijo las monedas en voz alta")

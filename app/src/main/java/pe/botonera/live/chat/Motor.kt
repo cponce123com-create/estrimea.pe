@@ -32,6 +32,7 @@ object Motor {
     val metas = Metas()
     lateinit var animador: Animador; private set
     lateinit var contesta: Contesta; private set
+    lateinit var tienda: Tienda; private set
     private var temas: List<String> = emptyList()
     private var banco: List<Pregunta> = emptyList()
     private var proximaTrivia = 0L
@@ -88,10 +89,15 @@ object Motor {
         nombresDelPanel = Puerta(c.applicationContext).potenciadores
         temas = try { c.applicationContext.assets.open("temas.txt").use { String(it.readBytes(), Charsets.UTF_8) }.split('\n').map { it.trim() }.filter { it.isNotEmpty() } } catch (_: java.io.IOException) { emptyList() }
         contesta = Contesta({ ajustes.textoLive("resp_$it") }) { ajustes.textoLive("respuestas_mias") }
+        tienda = Tienda({ ajustes.texto(it) }, { k, v -> ajustes.ponTexto(k, v) }) { Tienda.Rubro.de(ajustes.rubro) }
         animador = Animador({ ajustes.tipoLive }, { ajustes.minutos(it) }, { ajustes.textoLive(it) }, { ajustes.numeroLive(it) },
             { ajustes.textoLive("temas_mios").split('\n').map { it.trim() }.filter { it.isNotEmpty() } + temas }, { n, u -> llama(n, u) },
             { t -> val r = ajustes.reglas(); if (Filtro.tieneGroseria(t, r.groserias)) null else Filtro.habla(Filtro.limpia(t, 80)).takeIf { it.any { c -> c.isLetterOrDigit() } } },
-            { dice(it, "live${frases++}") }, { juegos.vota("¿Qué hago ahora?", it, 45, System.currentTimeMillis()) })
+            { dice(it, "live${frases++}") }, { juegos.vota("¿Qué hago ahora?", it, 45, System.currentTimeMillis()) },
+            comercial = { comercial() },
+            oferta = { ahora -> tienda.producto(ajustes.ofertaId)?.takeIf { it.hay && ajustes.ofertaPrecio > 0 }?.let { tienda.ofrece(it, ajustes.ofertaPrecio, ajustes.ofertaMin, ahora) } },
+            alApartar = { u, n, p -> tienda.anota(u, n, listOf(Pedido.Cosa(1, "Producto $p", 0)), System.currentTimeMillis()) },
+            vendiendoAhora = { ahora -> if (tienda.ofertaHasta > ahora) "Oferta: ${tienda.producto(tienda.ofertaId)?.nombre.orEmpty()} a S/ ${Producto.monto(tienda.ofertaPrecio)}, quedan ${Animador.reloj(tienda.ofertaHasta - ahora)}" else "" })
         juegos = Juegos({ n, u -> llama(n, u) }, { dice(it, "juego${frases++}") }, { sacaPregunta() })
     }
 
@@ -147,6 +153,7 @@ object Motor {
         metas.olvida()
         animador.olvida()
         contesta.olvida()
+        tienda.olvida()
         juegos.borraPuntos()
         proximaTrivia = ahora + ajustes.triviaCada * 60_000L
         proximoInforme = ahora + ajustes.cadaMin * 60_000L
@@ -211,7 +218,7 @@ object Motor {
         }
         if (s != null && modo == Sonidos.SOLO) return "" to emptyList()
         // Nunca la misma grabación dos veces seguidas, si hay más de una.
-        val tomas = sonidos.tomas(id)
+        val tomas = if (id == Tienda.COMERCIAL && !prueba && comercialVa++ % 2 == 1) emptyList() else sonidos.tomas(id)
         val toma = tomas.filter { it != ultimaToma[id] }.ifEmpty { tomas }.randomOrNull() ?: return d.texto to partes
         ultimaToma[id] = toma
         Puntos.oye?.invoke("voz grabada $toma")
@@ -249,13 +256,45 @@ object Motor {
         if (lector.callado || (musicaDeBatalla && !narrador.activa)) callaEfectos()
         for (d in narrador.tic(ahora)) narra(d)
         juegos.tic(ahora)
-        animador.tic(ahora, datos, fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa)
+        if (fase == Fase.EN_VIVO) tienda.tic(ahora)?.let { dice(it, "oferta") }
+        // El comercial espera a que termine de leer y contestar, pero no más de dos minutos.
+        if (lector.tranquilo) calmaMs = ahora
+        val calma = ajustes.tipoLive != TipoLive.VENTA || lector.tranquilo || ahora - calmaMs > 120_000
+        animador.tic(ahora, datos, fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa && calma)
         if (ajustes.triviaCada > 0 && ahora >= proximaTrivia && fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa && !animador.ocupado) {
             proximaTrivia = ahora + ajustes.triviaCada * 60_000L
             juegos.trivia(ahora, 1)
         }
         if (narrador.activa || juegos.activo || animador.ocupado || ajustes.tipoLive != TipoLive.CLASICO) avisa()
     }
+
+    private var calmaMs = 0L
+    private var comercialVa = 0
+
+    private fun comercial(): Dicho? = tienda.comercial(ajustes.textoLive("trato"), ajustes.textoLive("anuncio"), listOf("pago", "envio").map { ajustes.textoLive("resp_$it") })
+
+    fun pruebaComercial() { val d = comercial() ?: return; callaEfectos(); val (t, partes) = monta(d, true); lector.pruebaMomento(t, partes, Emocion.de(d)) }
+
+    /** Quien transmite le enseñó a la app qué contestar: se lo dice también a quien preguntó. */
+    fun contestaA(d: Duda, r: String) = lector.contesta("${d.nombre}, sobre tu pregunta: $r")
+
+    /** Lo que la tienda entendió de un comentario. Verdadero si era un pedido, que no se lee aparte. */
+    private fun vende(e: Evento, ahora: Long): Boolean {
+        val n = llama(e.nombre, e.usuario)
+        val r = tienda.llega(e.usuario, n, e.texto, ahora)
+        if (r != null) {
+            if (r.dice.isEmpty()) return r.pedido
+            if (r.clave == "pedido") dice(Dicho(r.dice, Tienda.PEDIDO, resto = r.dice), "pedido${frases++}")
+            else if (r.pedido || ajustes.responde) porDecir = r.dice
+            return r.pedido
+        }
+        if (!contesta.conoce(e.texto) && Contesta.esDuda(e.texto) && tienda.dudas.none { it.usuario == e.usuario && it.texto == e.texto }) {
+            tienda.dudas.add(Duda(e.usuario, n, e.texto, ahora)); if (tienda.dudas.size > 40) tienda.dudas.removeAt(0)
+        }
+        return false
+    }
+    /** La respuesta sale después de leer la pregunta. */
+    private var porDecir = ""
 
     fun reprogramaTrivia() { proximaTrivia = System.currentTimeMillis() + ajustes.triviaCada * 60_000L }
 
@@ -350,7 +389,13 @@ object Motor {
     fun cuentas(ahora: Long): String {
         val d = datos ?: return "Aparecerá cuando te conectes a un live."
         val n = { x: Long -> Numeros.cifra(x) }
-        val r = arrayListOf("Llevas ${Numeros.tiempo(d.dura(ahora))} en vivo")
+        val v = ArrayList<String>()
+        if (ajustes.tipoLive == TipoLive.VENTA) {
+            val p = tienda.pedidos.filter { !it.entregado }
+            if (p.isNotEmpty()) v.add("Pedidos por entregar: ${p.size}\n" + p.takeLast(15).reversed().joinToString("\n") { "${Filtro.nombreEscrito(it.nombre, it.usuario)}: " + it.escrito().replace("\n", ", ") } + "\n")
+            if (tienda.dudas.isNotEmpty()) v.add("Sin responder\n" + tienda.dudas.takeLast(6).reversed().joinToString("\n") { "${Filtro.nombreEscrito(it.nombre, it.usuario)}: ${it.texto}" } + "\n")
+        }
+        val r = v; r.addAll(listOf("Llevas ${Numeros.tiempo(d.dura(ahora))} en vivo"))
         if (d.hayPublico) r.add("Viéndote: ${n(d.viendo)} · máximo ${n(d.pico)}")
         r.add("Monedas: ${n(d.monedas)} en ${n(d.regalos)} ${if (d.regalos == 1L) "regalo" else "regalos"}")
         r.add("Seguidores nuevos: ${n(d.siguieron.size.toLong())}")
@@ -414,7 +459,10 @@ object Motor {
             val ahora = System.currentTimeMillis()
             // Las respuestas y los votos se cuentan, pero no se leen uno por uno. Quien transmite no juega en su propio live.
             val juega = !e.usuario.equals(cuenta, true) && (juegos.llega(e.usuario, e.nombre, llegado.texto, ahora) || animador.chat(e.usuario, e.nombre, llegado.texto, ahora))
-            if (juega || (ajustes.narra && ajustes.rectaFinal && narrador.recta(ahora))) frase = null
+            // Cuenta lo que le escriben a quien vende, con su arroba o sin ella; no lo que se dicen entre ellos.
+            val vendio = !juega && ajustes.tipoLive == TipoLive.VENTA && !e.usuario.equals(cuenta, true) && e.respondeA.all { ajustes.alMencionar(it) != null } &&
+                !Filtro.tieneGroseria(e.texto, ajustes.reglas().groserias) && vende(e, ahora)
+            if (juega || vendio || (ajustes.narra && ajustes.rectaFinal && narrador.recta(ahora))) frase = null
         }
         lineas.addLast(Linea(e, frase != null && !lector.callado))
         while (lineas.size > 40) lineas.removeFirst()
@@ -424,9 +472,10 @@ object Motor {
             lector.regalo(if (s == null || s.gracias) frase.orEmpty() else "", e.usuario, s?.let { audio(it) }, e)
         } else if (frase != null) {
             lector.di(frase, e.usuario, false, e)
-            if (e.tipo == Tipo.CHAT && ajustes.responde && e.respondeA.isEmpty() && !e.usuario.equals(cuenta, true))
+            if (porDecir.isEmpty() && e.tipo == Tipo.CHAT && ajustes.responde && e.respondeA.all { ajustes.alMencionar(it) != null } && !e.usuario.equals(cuenta, true))
                 contesta.responde(e.texto, llama(e.nombre, e.usuario), System.currentTimeMillis())?.let { lector.contesta(it) }
         }
+        if (porDecir.isNotEmpty()) { lector.contesta(porDecir); porDecir = "" }
         avisa()
     }
 

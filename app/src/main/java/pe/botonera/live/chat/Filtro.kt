@@ -82,6 +82,8 @@ class Filtro {
         /** Así se llama a las cuentas que no se pusieron nombre: «user8273645510». */
         const val SIN_NOMBRE = "Un user"
         private const val CIFRAS = 4
+        /** Al recortar un nombre largo no debe quedar «Una persona con un». */
+        private val SUELTO_AL_FINAL = Regex("( (de|del|con|un|una|el|la|los|las|y|en|a|por|para))+$", RegexOption.IGNORE_CASE)
         private val LARGAS = Regex("\\d{2,}")
         private val AUTOMATICO = Regex("(user|usuario) ?(?=[a-z0-9 ]*\\d)[a-z0-9 ]*", RegexOption.IGNORE_CASE)
         private val SEPARA = Regex("(\\p{L})(\\d{2,})$")
@@ -99,7 +101,8 @@ class Filtro {
 
         fun nombreHablado(nombre: String, usuario: String, groserias: Set<String>): String {
             fun arma(t: String) = limpia(sinCifras(limpia(t.replace('_', ' ').replace('.', ' ').replace('@', ' '), 200)), 24)
-            val base = arma(nombre).ifEmpty { arma(usuario) }
+            fun corta(t: String) = arma(t).let { if (it.length >= 14 && t.length > 24) it.replace(SUELTO_AL_FINAL, "") else it }
+            val base = corta(nombre).ifEmpty { corta(usuario) }
                 .let { if (it.length > 3 && it.none { c -> c.isLowerCase() }) it.lowercase().replaceFirstChar { c -> c.uppercase() } else it }
             if (base.isEmpty() && (nombre + usuario).any { it.isLetterOrDigit() }) return SIN_NOMBRE
             // También se revisa el nombre original: al quitarle los números podría dejar de reconocerse un insulto disfrazado.

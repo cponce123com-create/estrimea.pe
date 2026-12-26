@@ -12,6 +12,8 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 - Tiene seis tipos de live que se cambian con un botón: Clásico, Batallas, Podio, Chupi Stream, Venta y En la calle. Cada uno trae sus cronómetros, sus botones en la ventana flotante y su propia botonera.
 - Contesta en voz alta las preguntas de siempre (de dónde eres, cuánto cuesta, si haces envíos) con lo que tú escribas.
 - Hace sorteos, ruleta, turnos, pedidos musicales y anota quién apartó cada producto.
+- Pone efectos a cada momento de la batalla, con música de suspenso en los últimos 30 segundos, y deja grabar cada frase con la propia voz.
+- En el modo Venta contesta con el catálogo, anota pedidos con su total, junta las preguntas que no supo contestar, lanza ofertas con cuenta regresiva y dice un comercial cada cierto tiempo.
 - Muestra el resumen del live con las monedas solo en tu pantalla. En voz alta no las dice, salvo que lo actives.
 - Narra las batallas: marcador, tiempo, quién más aporta, retos, tarjetas y resultado. Los potenciadores llevan el nombre que tú elijas. El público puede predecir quién gana y votar un castigo.
 - Hace trivia y votaciones que se responden en el chat, y celebra metas de público, seguidores y taps.
@@ -57,6 +59,14 @@ En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el 
 
 `herramientas/dibujos.py` crea las ilustraciones de los tipos de live y los iconos de `res/drawable`.
 
+## Efectos y grabadora
+
+`herramientas/efectos.py` crea los 24 efectos de `assets/efectos` desde cero, sin grabaciones ajenas. Cada momento (`Sonidos.DE_JUEGOS`) tiene un efecto de serie (`Sonidos.DE_SERIE`) y hasta tres grabaciones de la persona, que se guardan como otro audio más (`Sonidos.voz`). `Dicho.resto` es lo que la app agrega después de su voz: nombres y puntos.
+
+## Modo Venta
+
+`Tienda.kt` entiende los comentarios comparándolos con el catálogo; no usa internet ni inventa: si algo no está escrito, no lo dice. Los pedidos quedan solo en el celular y no van en el perfil.
+
 ## Trivia
 
 Las preguntas están en `app/src/main/assets/trivia.txt`, una por línea: la pregunta, un signo igual y las respuestas válidas separadas por comas.
@@ -92,6 +102,8 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Juegos.kt`, `PantallaJuegos.kt` | Trivia, votación y metas |
 | `TipoLive.kt` | Tipos de live, cronómetros, brindis, sorteo, ruleta, turnos y apartados |
 | `Contesta.kt` | Respuestas automáticas |
+| `Tienda.kt`, `PantallaVenta.kt` | Catálogo, pedidos, preguntas, oferta y comercial |
+| `MomentoActivity.kt`, `Grabadora.kt` | Efecto y voz propia de cada momento |
 | `Estadisticas.kt`, `Resumidor.kt` | Datos del live e informes |
 | `Emocion.kt` | Ánimo de cada comentario, pronunciación latina y números en palabras |
 | `Potenciadores.kt` | Nombres de los potenciadores de las batallas |

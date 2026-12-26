@@ -6,7 +6,7 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
     BATALLA(1, "Batallas", "Marcador narrado, predicciones y castigos. Entre batalla y batalla, reconoce a quien da más taps."),
     PODIO(2, "Podio", "Subes invitados a conversar: turnos con cronómetro y temas de charla."),
     CHUPI(3, "Chupi Stream", "Brindis con cronómetro, pedidos musicales y regalos que suenan a botella."),
-    VENTA(4, "Venta", "Contesta las preguntas de siempre y anota quién apartó cada producto."),
+    VENTA(4, "Venta", "Contesta con tu catálogo, anota los pedidos y lanza el comercial."),
     CALLE(5, "En la calle", "El público te hace pasar roche: cada regalo dispara un sonido.");
 
     /** Lo que se puede lanzar desde la ventana flotante en este tipo de live. */
@@ -15,7 +15,7 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
         BATALLA -> listOf(Accion.MARCADOR, Accion.APLAUSO, Accion.RULETA, Accion.SORTEO)
         PODIO -> listOf(Accion.TURNO, Accion.TEMA, Accion.SORTEO)
         CHUPI -> listOf(Accion.SALUD, Accion.PEDIDO, Accion.RULETA, Accion.SORTEO)
-        VENTA -> listOf(Accion.PRODUCTO, Accion.ANUNCIO, Accion.SORTEO)
+        VENTA -> listOf(Accion.ANUNCIO, Accion.OFERTA, Accion.PRODUCTO, Accion.APLAUSO, Accion.SORTEO)
         CALLE -> listOf(Accion.RULETA, Accion.ELIGE, Accion.PEDIDO, Accion.SORTEO)
     }
 
@@ -23,8 +23,8 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
 }
 
 enum class Accion(val nombre: String) {
-    SALUD("Brindis"), PEDIDO("Pedido musical"), COMPARTE("Premiar compartidos"), APLAUSO("Aplauso"), TEMA("Tema"), TURNO("Turno"),
-    PRODUCTO("Producto"), ANUNCIO("Anuncio"), ELIGE("El público elige"), RULETA("Ruleta"), SORTEO("Sorteo"), MARCADOR("Cómo vamos")
+    SALUD("Brindis"), PEDIDO("Pedido musical"), COMPARTE("Premiar compartidos"), APLAUSO("Taps"), TEMA("Tema"), TURNO("Turno"),
+    PRODUCTO("Mío"), ANUNCIO("Comercial"), OFERTA("Oferta"), ELIGE("El público elige"), RULETA("Ruleta"), SORTEO("Sorteo"), MARCADOR("Cómo vamos")
 }
 
 /** Algo que la app hace sola cada cierto tiempo. [defecto] son los minutos en cada tipo de live; si no figura, viene apagado. */
@@ -36,10 +36,10 @@ class Reloj(val accion: Accion, val clave: String, val nombre: String, val nota:
             Reloj(Accion.SALUD, "salud", "Brindis", "Uno de cada tres es con agua.", 10, mapOf(TipoLive.CHUPI to 20)),
             Reloj(Accion.PEDIDO, "pedido", "Pedido musical", "Elige la canción quien dio más taps desde el pedido anterior.", 3, mapOf(TipoLive.CHUPI to 15)),
             Reloj(Accion.COMPARTE, "comparte", "Premio a quien más comparte", "También elige una canción.", 3, mapOf(TipoLive.CHUPI to 30)),
-            Reloj(Accion.APLAUSO, "aplauso", "Reconocer a quien da más taps", "Lo nombra y le da las gracias.", 3, mapOf(TipoLive.BATALLA to 10)),
+            Reloj(Accion.APLAUSO, "aplauso", "Reconocer a quien da más taps", "Dice cuántos taps van y le da las gracias.", 3, mapOf(TipoLive.BATALLA to 10, TipoLive.VENTA to 10)),
             Reloj(Accion.TEMA, "tema", "Tema de conversación", "Lanza una pregunta para que no se apague la charla.", 3, mapOf(TipoLive.PODIO to 10)),
             Reloj(Accion.ELIGE, "elige", "El público elige qué haces", "Votación con las opciones de la ruleta.", 5, mapOf(TipoLive.CALLE to 15)),
-            Reloj(Accion.ANUNCIO, "anuncio", "Tu anuncio", "Lo que quieras recordar cada cierto tiempo.", 3, mapOf(TipoLive.VENTA to 10)))
+            Reloj(Accion.ANUNCIO, "anuncio", "Comercial", "Anuncia tus productos por turnos.", 3, mapOf(TipoLive.VENTA to 10)))
     }
 }
 
@@ -58,7 +58,12 @@ class Animador(
     private val limpia: (String) -> String?,
     private val di: (Dicho) -> Unit,
     private val vota: (opciones: List<String>) -> Boolean,
-    private val azar: (Int) -> Int = { kotlin.random.Random.nextInt(it) }
+    private val azar: (Int) -> Int = { kotlin.random.Random.nextInt(it) },
+    /** Lo del modo Venta: el comercial de turno, la oferta elegida, qué hacer con lo apartado y qué mostrar. */
+    private val comercial: () -> Dicho? = { texto("anuncio").trim().let { if (it.isEmpty()) null else Dicho(it) } },
+    private val oferta: (Long) -> Dicho? = { null },
+    private val alApartar: (usuario: String, nombre: String, producto: Int) -> Unit = { _, _, _ -> },
+    private val vendiendoAhora: (Long) -> String = { "" }
 ) {
     class Pedido(val quien: String, val que: String)
     class Apartado(val producto: Int, val quien: String, val usuario: String, val espera: Boolean)
@@ -120,7 +125,8 @@ class Animador(
         for (r in Reloj.TODOS) {
             val m = minutos(r)
             if (m <= 0) { proximos.remove(r.clave); continue }
-            val toca = proximos.getOrPut(r.clave) { ahora + m * 60_000L }
+            // El de los taps empieza a la mitad, para que no salga pegado al comercial.
+            val toca = proximos.getOrPut(r.clave) { ahora + m * 60_000L / if (r.accion == Accion.APLAUSO) 2 else 1 }
             if (!libre || ocupado || ahora < toca || ahora - dichoMs < 30_000) continue
             proximos[r.clave] = ahora + m * 60_000L
             // Si no hay nada que decir, por ejemplo porque nadie dio taps, se deja para la próxima.
@@ -137,8 +143,9 @@ class Animador(
             Accion.APLAUSO -> {
                 val x = mejor(d?.porTaps, "aplauso") ?: return "Todavía nadie ha dado taps"
                 val n = decir(x.first.nombre, x.first.usuario)
+                val van = (d?.taps ?: 0).let { if (it >= 100) "Ya van ${Numeros.solo(if (it > 1000) it / 100 * 100 else it)} taps en el live. " else "" }
                 val con = "es quien más taps dio en este rato, con ${Numeros.antes(x.second, false)}. ¡Muchas gracias!"
-                di(Dicho("¡Un aplauso para $n! ${con.replaceFirstChar { it.uppercase() }}", APLAUSO, resto = "$n $con"))
+                di(Dicho("$van¡Un aplauso para $n! ${con.replaceFirstChar { it.uppercase() }}", APLAUSO, resto = "$van$n $con"))
             }
             Accion.TEMA -> {
                 val todos = temas()
@@ -158,10 +165,9 @@ class Animador(
                 di(Dicho("¡Producto número ${Numeros.solo(producto.toLong())}! El primero que escriba mío, se lo lleva."))
             }
             Accion.ANUNCIO -> {
-                val t = texto("anuncio").trim()
-                if (t.isEmpty()) return "Escribe tu anuncio en la pestaña Juegos"
-                di(Dicho(t))
+                di(comercial() ?: return "Primero agrega productos a tu catálogo")
             }
+            Accion.OFERTA -> di(oferta(ahora) ?: return "Elige el producto y el precio de la oferta")
             Accion.MARCADOR -> return "Todavía no hay batalla"
             Accion.ELIGE -> if (!vota(opciones().shuffled().take(3))) return "Escribe al menos dos opciones para la ruleta"
             Accion.RULETA -> { val g = gira() ?: return "Escribe al menos dos opciones para la ruleta"; di(Dicho("Gira la ruleta, y toca: ¡$g!", RULETA, resto = "Toca: ¡$g!")) }
@@ -233,7 +239,7 @@ class Animador(
             if (de.any { it.usuario == u }) return true
             val n = decir(nombre, usuario)
             apartados.add(Apartado(producto, n, u, de.isNotEmpty())); if (apartados.size > 200) apartados.removeAt(0)
-            if (de.isEmpty()) { ventaHasta = minOf(ventaHasta, ahora + 60_000); di(Dicho("¡Apartado! El producto ${Numeros.solo(producto.toLong())} es para $n.", APARTADO, resto = "El producto ${Numeros.solo(producto.toLong())} es para $n.")) }
+            if (de.isEmpty()) { alApartar(u, n, producto); ventaHasta = minOf(ventaHasta, ahora + 60_000); di(Dicho("¡Apartado! El producto ${Numeros.solo(producto.toLong())} es para $n.", APARTADO, resto = "El producto ${Numeros.solo(producto.toLong())} es para $n.")) }
             else if (de.size == 1) di(Dicho("$n queda en lista de espera."))
             return true
         }
@@ -253,6 +259,7 @@ class Animador(
     /** Lo que está pasando y lo que viene, para la pantalla. */
     fun estado(ahora: Long): String {
         val r = ArrayList<String>()
+        vendiendoAhora(ahora).let { if (it.isNotEmpty()) r.add(it) }
         if (turnoFin > ahora) r.add("Turno: quedan ${reloj(turnoFin - ahora)}")
         if (sorteoFin > ahora) r.add("Sorteo con «$palabra»: ${anotados.size} ${if (anotados.size == 1) "anotado" else "anotados"}, cierra en ${reloj(sorteoFin - ahora)}") else if (ganador.isNotEmpty()) r.add("Sorteo: $ganador")
         if (ventaHasta > 0) r.add("Producto $producto abierto: esperando «mío»")

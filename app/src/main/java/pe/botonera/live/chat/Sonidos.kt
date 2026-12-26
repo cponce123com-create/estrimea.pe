@@ -174,7 +174,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
         /** El efecto que trae cada momento. El nombre es el del archivo. */
         val DE_SERIE = mapOf(Narrador.INICIO to "fanfarria", Narrador.MINUTO to "reloj", Narrador.RECTA to "suspenso", Narrador.VICTORIA to "victoria", Narrador.DERROTA to "trombon",
             Narrador.ADELANTE to "subida", Narrador.ATRAS to "alerta", Narrador.GOLPE to "bocina", Potenciadores.GUANTES to "golpe", Potenciadores.NEBLINA to "viento", Potenciadores.TIEMPO to "reloj",
-            Animador.PEDIDO to "jingle", Animador.APLAUSO to "aplausos", Animador.TURNO to "pelea", Animador.RULETA to "ruleta", Animador.SORTEO to "redoble", Animador.APARTADO to "registradora",
+            Animador.PEDIDO to "jingle", Animador.APLAUSO to "aplausos", Animador.TURNO to "pelea", Animador.RULETA to "ruleta", Animador.SORTEO to "redoble", Animador.APARTADO to "registradora", Tienda.COMERCIAL to "jingle", Tienda.OFERTA to "bocina", Tienda.PEDIDO to "registradora",
             Metas.CUMPLIDA to "brillo", Juegos.ACIERTO to "acierto")
 
         private val CLAVE = Regex("([snqf])_(-?\\d{1,18})")
@@ -206,6 +206,9 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
             Momento(Animador.SORTEO, "Juegos", "Sorteo", "¡Ya tenemos ganador!", "Ganó María. ¡Felicidades!"),
             Momento(Metas.CUMPLIDA, "Juegos", "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!", "Llegamos a mil taps."),
             Momento(Juegos.ACIERTO, "Juegos", "Respuesta correcta", "¡Respuesta correcta!", "Fue María."),
+            Momento(Tienda.COMERCIAL, "Venta", "Comercial", "¡Caseros, aprovechen! Hoy tenemos marcianos de maracuyá y mango, a un sol."),
+            Momento(Tienda.OFERTA, "Venta", "Oferta", "¡Oferta relámpago!", "Marcianos a cincuenta céntimos, solo por cinco minutos."),
+            Momento(Tienda.PEDIDO, "Venta", "Pedido nuevo", "¡Tenemos un pedido!", "Anotado, María: dos marcianos de mango. Son dos soles."),
             Momento(Animador.APARTADO, "Venta", "Producto apartado", "¡Apartado!", "El producto uno es para María."))
     }
 

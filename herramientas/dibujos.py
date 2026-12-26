@@ -58,7 +58,7 @@ ICONOS = dict(ic_brindis="sports_bar", ic_pedido="music_note", ic_compartir="sha
               ic_borrar="delete", ic_reloj="hourglass_bottom", ic_sube="trending_up", ic_baja="trending_down", ic_copa="emoji_events", ic_triste="sentiment_dissatisfied", ic_empate="handshake", ic_tiempo="more_time",
               ic_fuego="whatshot", ic_grabar="fiber_manual_record", ic_cortar="content_cut", ic_carpeta="folder_open", ic_listo="check_circle",
               ic_tienda="storefront", ic_pedidos="receipt_long", ic_duda="contact_support", ic_oferta="local_offer", ic_ropa="checkroom", ic_comida="restaurant", ic_belleza="spa", ic_caja="inventory_2", ic_pago="payments",
-              ic_comercial="record_voice_over", ic_mapa="place", ic_neblina="cloud", ic_envio="local_shipping")
+              ic_comercial="record_voice_over", ic_mapa="place", ic_neblina="cloud", ic_mano="front_hand", ic_envio="local_shipping")
 
 
 def xml(w, h, partes, ancho, alto):

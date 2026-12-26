@@ -107,6 +107,9 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         encola(Turno(texto, usuario, true, antes = listOfNotNull(audio), evento = evento, emocion = evento?.let { Emocion.de(it) } ?: Emocion.ALEGRE))
     }
 
+    /** No hay nada sonando ni por sonar. */
+    val tranquilo: Boolean get() = !suenaAlgo && cola.isEmpty() && !fabricando && listo == null
+
     /** La app contesta una pregunta del chat, con su propia voz y en el orden de los comentarios. */
     fun contesta(texto: String) {
         if (callado) return
@@ -119,7 +122,8 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         if (t.importante) cola.add(cola.indexOfLast { it.importante } + 1, t) else cola.addLast(t)
         // Si el chat va más rápido que la voz, se saltan los comentarios más viejos y se conservan los regalos.
         while (cola.size > ajustes.cola) {
-            val i = cola.indexOfFirst { !it.importante }
+            // Una respuesta de la app no se salta mientras quede algún comentario por saltar.
+            val i = cola.indexOfFirst { !it.importante && it.usuario != "informe" }.let { if (it >= 0) it else cola.indexOfFirst { x -> !x.importante } }
             cola.removeAt(if (i >= 0) i else cola.indexOfFirst { it.clave.isEmpty() }.coerceAtLeast(0))
         }
         sigue()
