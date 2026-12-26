@@ -8,7 +8,7 @@ import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs
@@ -17,7 +17,7 @@ import kotlin.math.tanh
 
 /**
  * Voces naturales que se generan en el propio celular, sin internet ni límite de uso.
- * Usa el modelo Supertonic 3 con el motor sherpa-onnx.
+ * Usa el modelo Pocket TTS en español con el motor sherpa-onnx. Cada voz viene ya calculada en voz_N.bin (ver herramientas/calcular_voces.py).
  */
 class VozNatural(private val contexto: Context, private val ajustes: Ajustes, private val alCambiar: () -> Unit) {
 
@@ -28,10 +28,13 @@ class VozNatural(private val contexto: Context, private val ajustes: Ajustes, pr
     private val hilo = Handler(Looper.getMainLooper())
     private val fabrica = Executors.newSingleThreadExecutor { r -> Thread(r, "voces") }
     private var motor: OfflineTts? = null
-    @Volatile private var pasos = PASOS_MINIMO
+    private var muestras: List<FloatArray> = emptyList()
+    @Volatile private var pasos = 4
 
     var estado = Estado.APAGADA; private set
     var motivo = ""; private set
+    /** Segundos de trabajo por cada segundo de voz. Más de 1: este celular no alcanza a leer al ritmo del chat. */
+    @Volatile var costo = 0.0; private set
 
     fun arranca() {
         if (estado == Estado.PREPARANDO || estado == Estado.LISTA) return
@@ -49,14 +52,17 @@ class VozNatural(private val contexto: Context, private val ajustes: Ajustes, pr
             try {
                 val c = copia()
                 val m = OfflineTts(null, OfflineTtsConfig(model = OfflineTtsModelConfig(
-                    supertonic = OfflineTtsSupertonicModelConfig(
-                        durationPredictor = "$c/duration_predictor.onnx", textEncoder = "$c/text_encoder.onnx",
-                        vectorEstimator = "$c/vector_estimator.onnx", vocoder = "$c/vocoder.onnx",
-                        ttsJson = "$c/tts.json", unicodeIndexer = "$c/unicode_indexer.bin", voiceStyle = "$c/voces.bin"),
+                    pocket = OfflineTtsPocketModelConfig(
+                        lmFlow = "$c/lm_flow.int8.onnx", lmMain = "$c/lm_main.int8.onnx", encoder = "$c/encoder.onnx", decoder = "$c/decoder.int8.onnx",
+                        textConditioner = "$c/text_conditioner.onnx", vocabJson = "$c/vocab.json", tokenScoresJson = "$c/token_scores.json"),
                     numThreads = HILOS)))
+                muestras = NOMBRES.indices.map { i ->
+                    val b = java.nio.ByteBuffer.wrap(File(c, "voz_$i.bin").readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                    FloatArray(b.capacity()).also { b.get(it) }
+                }
                 motor = m
                 // La primera frase siempre tarda más: se gasta aquí, sin que suene.
-                genera("Hola, ya estoy lista.", 0, 1f)
+                genera("Hola, ya estoy lista.", ajustes.vozInforme.coerceIn(NOMBRES.indices), 1f)
             } catch (e: Throwable) {
                 motor = null
                 falla = when (e) {
@@ -68,7 +74,7 @@ class VozNatural(private val contexto: Context, private val ajustes: Ajustes, pr
             }
             hilo.post {
                 ajustes.cargandoVoces = false
-                if (falla == null) cambia(Estado.LISTA, "") else cambia(Estado.FALLO, falla)
+                if (falla == null) { cambia(Estado.LISTA, "") } else cambia(Estado.FALLO, falla)
             }
         }
     }
@@ -81,6 +87,8 @@ class VozNatural(private val contexto: Context, private val ajustes: Ajustes, pr
         val marca = File(carpeta, "listo_$MODELO")
         if (!marca.exists()) {
             carpeta.mkdirs()
+            // Las voces de una versión anterior pesan mucho: se borran antes de copiar las nuevas.
+            carpeta.listFiles()?.forEach { it.delete() }
             for (n in ARCHIVOS) contexto.assets.open("voces/$n").use { e -> File(carpeta, n).outputStream().use { s -> e.copyTo(s, 1 shl 16) } }
             marca.writeText("ok")
         }
@@ -98,35 +106,32 @@ class VozNatural(private val contexto: Context, private val ajustes: Ajustes, pr
     private fun genera(texto: String, voz: Int, velocidad: Float, e: Emocion = Emocion.NEUTRA, grado: Double = 0.0): Audio? {
         val m = motor ?: return null
         val t = Habla.latina(if (grado > 0) Habla.conAnimo(texto.trim(), e) else texto.trim())
-        val frase = if (t.isNotEmpty() && t.last().isLetterOrDigit()) "$t." else t
-        // El tono se cambia después, estirando el audio, y eso también cambia la duración: aquí se compensa.
+        // El tono se cambia después, estirando el audio, y eso también cambia la duración: el ritmo lo compensa.
         val tono = Math.pow(2.0, e.tono * grado / 12)
-        val ritmo = velocidad * (1 + (e.ritmo - 1) * grado) * (if (grado > 0 && e == Emocion.EUFORICA) 1.12 else 1.0) / tono
+        val ritmo = velocidad * (1 + (e.ritmo - 1) * grado) / tono
         val antes = System.nanoTime()
-        val r = m.generateWithConfig(frase, GenerationConfig(silenceScale = 0.2f, speed = ritmo.toFloat().coerceIn(0.6f, 1.8f),
-            sid = voz, numSteps = pasos, extra = mapOf("lang" to "es")))
+        val r = m.generateWithConfig(Habla.limpia(t), GenerationConfig(silenceScale = 0.4f, referenceAudio = muestras[voz], referenceSampleRate = HZ, numSteps = pasos,
+            // Un tope según el largo, por si alguna vez no sabe cuándo terminar. Son 12 cuadros y medio por segundo.
+            extra = mapOf("max_frames" to (40 + t.length * 2).coerceAtMost(500).toString())))
         if (r.samples.isEmpty() || r.sampleRate <= 0) return null
         // Cuánto tarda por cada segundo de voz: si al celular le sobra fuerza, se usa en más calidad.
-        val costo = (System.nanoTime() - antes) / 1e9 / (r.samples.size.toDouble() / r.sampleRate)
-        if (costo < 0.35 && pasos < PASOS_MAXIMO) pasos++ else if (costo > 0.6 && pasos > PASOS_MINIMO) pasos--
-        return Audio(iguala(Habla.tono(r.samples, tono), 1 + (e.fuerza - 1) * grado), r.sampleRate)
+        costo = (System.nanoTime() - antes) / 1e9 / (r.samples.size.toDouble() / r.sampleRate)
+        if (costo < 0.35 && pasos < PASOS_MAXIMO) pasos++ else if (costo > 0.7 && pasos > PASOS_MINIMO) pasos--
+        Puntos.oye?.invoke("costo %.2f pasos %d voz %d".format(costo, pasos, voz))
+        return Audio(iguala(Habla.ritmo(Habla.tono(r.samples, tono), r.sampleRate, ritmo.coerceIn(0.6, 1.9)), 1 + (e.fuerza - 1) * grado), r.sampleRate)
     }
 
     companion object {
-        const val MODELO = "supertonic3_1"
+        const val MODELO = "pocket_es_2"
         private const val HILOS = 2
-        private const val PASOS_MINIMO = 5
-        private const val PASOS_MAXIMO = 10
-        private val ARCHIVOS = listOf("duration_predictor.onnx", "text_encoder.onnx", "vector_estimator.onnx", "vocoder.onnx",
-            "tts.json", "unicode_indexer.bin", "voces.bin")
+        private const val PASOS_MINIMO = 2
+        private const val PASOS_MAXIMO = 8
+        private const val HZ = 24000
+        private val ARCHIVOS = listOf("lm_main.int8.onnx", "lm_flow.int8.onnx", "encoder.onnx", "decoder.int8.onnx", "text_conditioner.onnx",
+            "vocab.json", "token_scores.json") + (0..7).map { "voz_$it.bin" }
 
-        /** Del 0 al 9 son las voces del modelo; las demás son mezclas de ellas. El orden sigue a voces.bin. */
-        val NOMBRES = listOf(
-            "Camila", "Lucía", "Valeria", "Daniela", "Sofía", "Mateo", "Diego", "Andrés", "Bruno", "Javier",
-            "Mariana", "Elena", "Paula", "Carmen", "Julia", "Andrea", "Milagros",
-            "Renzo", "Martín", "Gabriel", "Hugo", "Álvaro", "Tomás", "Nicolás")
-        val MUJERES = (0..4) + (10..16)
-        val HOMBRES = (5..9) + (17..23)
+        /** El orden es el de los archivos voz_N.bin. Los nombres son inventados. */
+        val NOMBRES = listOf("Camila", "Mateo", "Valeria", "Diego", "Lucía", "Bruno", "Daniela", "Renzo")
 
         /** Deja todas las voces a un volumen parecido y bien audible, sin que lleguen a saturar. */
         fun iguala(x: FloatArray, fuerza: Double = 1.0): ShortArray {

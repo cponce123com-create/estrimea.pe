@@ -5,7 +5,7 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 ## Qué hace
 
 - Lee el chat de cualquier persona que esté en vivo, solo con su nombre de usuario y sin contraseña.
-- Usa 24 voces naturales que se generan en el celular, sin internet ni límite, con pronunciación latina. Cada persona conserva la suya.
+- Usa ocho voces peruanas que se generan en el celular, sin internet ni límite. Cada persona conserva la suya.
 - Reconoce el ánimo de cada comentario y lo expresa: alegre, emocionada, triste, cariñosa, seria, molesta o con risa.
 - En las respuestas con arroba dice quién le responde a quién.
 - Dice los regalos en español y los convierte en una botonera: siete botones por precio (1, 5, 10, 20, 30, 50 y 100 monedas, que se pueden cambiar) y, si quieres, un audio para un regalo en especial.
@@ -116,6 +116,7 @@ No es oficial y puede dejar de funcionar si TikTok cambia algo. La firma que exi
 
 ## Licencias de terceros
 
-- Voces: Supertonic 3, de Supertone Inc., con licencia OpenRAIL-M. `voces.bin` incluye las 10 voces del modelo y 14 mezclas hechas con `herramientas/mezclar_voces.py`. Quien reciba la app debe respetar las restricciones de uso de esa licencia: https://huggingface.co/Supertone/supertonic-3
+- Voces: Pocket TTS en español, de Kyutai (CC BY 4.0), convertido por `sunpebble/voices` (Hugging Face) con el codificador de `myned-ai/pocket-tts-greek` (CC BY 4.0). El modelo está en la rama `modelo-voz` y `herramientas/preparar_voces.py` lo trae. Los usos prohibidos incluyen engañar o hacerse pasar por alguien.
+- Las ocho voces (`assets/voces/voz_N.bin`, calculadas con `herramientas/calcular_voces.py`) salen de fragmentos de *Crowdsourced high-quality Peruvian Spanish speech data set*, de Google, OpenSLR 73 (CC BY-SA 4.0), unidos y pasados a 24 kHz. Las grabaciones están en la rama `modelo-voz`, carpeta `peru`. Esos archivos y los `.bin` mantienen esa licencia. Los nombres que muestra la app son inventados.
 - Motor: sherpa-onnx (Apache 2.0) y ONNX Runtime (MIT), compilados para Android por el paquete `@siteed/sherpa-onnx.rn` (MIT).
 - Iconos: Material Icons, de Google (Apache 2.0).

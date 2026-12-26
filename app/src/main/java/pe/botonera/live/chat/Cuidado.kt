@@ -72,7 +72,8 @@ object Cuidado {
 
 /** Qué pasa con los datos. Si cambias esto, cambia también servidor/privacidad.html. */
 object Privacidad {
-    const val LICENCIA = "https://huggingface.co/Supertone/supertonic-3"
+    const val LICENCIA = "https://www.openslr.org/73/"
+    const val CREDITO = "Se generan en tu celular con Pocket TTS, de Kyutai (CC BY 4.0), e imitan grabaciones de voluntarios peruanos publicadas por Google en OpenSLR 73 (CC BY-SA 4.0). Los nombres son inventados. No las uses para engañar ni para hacerte pasar por otra persona."
 
     private val PARTES = listOf(
         "En tu celular" to "Los comentarios, los nombres y las fotos del chat se usan mientras lees el live y no se guardan ni se envían a nadie. " +
@@ -81,7 +82,7 @@ object Privacidad {
             "Como en cualquier página web, ambos ven tu dirección de internet. No se pide tu contraseña de TikTok.",
         "Si entraste con PIN" to "Quien administra la app ve el usuario que escribiste, si tocaste «Seguir», el modelo de tu celular, la versión, y cuándo y cuántas veces la abriste. " +
             "Sirve para dar o pausar el acceso. Se guarda en un servidor alojado en Render y Neon. Puedes pedirle que borre tus datos; al hacerlo, pierdes el acceso.",
-        "Las voces" to "Son de Supertonic 3, de Supertone. Su licencia prohíbe ciertos usos, como engañar o dañar a otras personas.",
+        "Las voces" to CREDITO,
         "TikTok" to "Estrimea es independiente. No pertenece a TikTok ni está aprobada por ellos.")
 
     fun muestra(a: Activity) {

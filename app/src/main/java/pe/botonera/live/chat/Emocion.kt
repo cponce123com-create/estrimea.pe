@@ -92,7 +92,7 @@ enum class Emocion(val nombre: String, val ritmo: Double, val tono: Double, val 
 /** Prepara el texto para las voces del celular, que pronuncian según lo que ven escrito. No depende de Android. */
 object Habla {
     /**
-     * Las voces del celular aprendieron el español de España: dicen «corazón» y «gracias» con la zeta.
+     * Las voces naturales aprendieron el español de España: varias dicen «corazón» y «gracias» con la zeta.
      * En Latinoamérica suena a ese, así que se escribe con ese. También los números, porque «cinco» y «diez» las llevan.
      */
     /** «Live» se dice como en inglés, con cualquier voz. */
@@ -204,6 +204,48 @@ object Habla {
             Emocion.TRISTE -> "$limpio..."
             Emocion.SERIA, Emocion.NEUTRA -> resto
         }
+    }
+
+    /** Los signos de apertura y las repeticiones hacen que la voz agregue sílabas que no están. */
+    fun limpia(texto: String): String = texto.filter { it != '¡' && it != '¿' }.replace("…", ".").replace(REPETIDO, "$1").trim()
+        .let { if (it.isNotEmpty() && it.last().isLetterOrDigit()) "$it." else it }
+    private val REPETIDO = Regex("([.!?,])[.!?,]+")
+
+    /** Habla más rápido o más lento sin cambiar el tono: junta trozos cortos donde mejor calzan (WSOLA). */
+    fun ritmo(x: FloatArray, hz: Int, factor: Double): FloatArray {
+        val paso = hz * 15 / 1000
+        val largo = paso * 2
+        val busca = hz * 8 / 1000
+        if (factor in 0.98..1.02 || x.size < largo * 3) return x
+        val ventana = FloatArray(largo) { (0.5 - 0.5 * Math.cos(2 * Math.PI * it / largo)).toFloat() }
+        val n = (x.size / factor).toInt()
+        val r = FloatArray(n + largo)
+        for (i in 0 until paso) r[i] = x[i] * ventana[paso + i]
+        var ideal = 0  // dónde seguiría el audio si no se cortara
+        var k = 0
+        while (k * paso < n) {
+            val centro = (k * paso * factor).toInt()
+            var mejor = centro
+            if (k > 0) {
+                var puntaje = -Float.MAX_VALUE
+                var d = -busca
+                while (d <= busca) {
+                    val p = centro + d
+                    if (p >= 0 && p + largo <= x.size && ideal + largo <= x.size) {
+                        var cruz = 0f; var energia = 1e-6f
+                        var i = 0
+                        while (i < largo) { val v = x[p + i]; cruz += v * x[ideal + i]; energia += v * v; i += 3 }
+                        val q = cruz / Math.sqrt(energia.toDouble()).toFloat()
+                        if (q > puntaje) { puntaje = q; mejor = p }
+                    }
+                    d += 2
+                }
+            }
+            for (i in 0 until largo) { val v = x.getOrElse(mejor + i) { 0f }; if (k * paso + i < r.size) r[k * paso + i] += v * ventana[i] }
+            ideal = mejor + paso
+            k++
+        }
+        return r.copyOf(n)
     }
 
     /** Sube o baja el tono sin cambiar el volumen. Quien genera la voz compensa la duración con el ritmo. */

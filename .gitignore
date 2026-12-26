@@ -8,7 +8,8 @@ node_modules/
 # Los descarga herramientas/preparar_voces.py
 app/src/main/jniLibs/
 app/src/main/assets/voces/*.onnx
-app/src/main/assets/voces/tts.json
-app/src/main/assets/voces/unicode_indexer.bin
+!app/src/main/assets/voces/encoder.onnx
+app/src/main/assets/voces/*.json
 firma/
 *.p12
+__pycache__/

@@ -376,6 +376,7 @@ class MainActivity : Activity() {
             t.pon(letra("${l.natural.motivo} Mientras tanto se usan las de tu celular.", 14f, Tema.AMBAR))
             t.pon(boton("Volver a intentar") { l.enciende(); arma() }, arriba = 10)
         }
+        if (l.usaNatural() && l.natural.costo > 1) t.pon(letra("Tu celular genera estas voces más lento que el chat. Si se atrasa mucho, abajo puedes usar las propias del celular.", 14f, Tema.AMBAR))
         val f = t.pon(fila())
         f.pon(letra("Emoción", 16f), 0, -2, 1f)
         f.pon(icono(R.drawable.ic_leer, "Escuchar la emoción", Tema.MENTA) { val x = EJEMPLOS[ejemplo++ % EJEMPLOS.size]; l.pruebaEmocion(x.first, x.second) }, 48, 48)
@@ -386,7 +387,7 @@ class MainActivity : Activity() {
         if (a.vozNatural && l.natural.estado != VozNatural.Estado.FALLO) {
             if (l.usaNatural()) {
                 cuerpo.pon(letra("Toca una voz para usarla o quitarla.", 14f, Tema.SUAVE), arriba = 16)
-                cuerpo.rejilla((VozNatural.MUJERES + VozNatural.HOMBRES).map { voz(it) }, 2, 8, 8)
+                cuerpo.rejilla(VozNatural.NOMBRES.indices.map { voz(it) }, 2, 8, 8)
             }
         } else delCelular()
         cuerpo.pon(interruptor("Usar las voces propias del celular", "Suenan más robóticas, pero gastan menos.", !a.vozNatural) { a.vozNatural = !it; l.enciende(); arma() }, arriba = 16)
@@ -535,9 +536,9 @@ class MainActivity : Activity() {
                 .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")), IMPORTA)
         }, arriba = 8)
         if (puerta.equipo.isNotEmpty()) cuerpo.pon(boton("Unirme al equipo en TikTok") { abreEnlace(puerta.equipo) }, arriba = 12)
-        cuerpo.pon(letra("Versión ${Informe.VERSION}. Voces: Supertonic 3, de Supertone Inc., con licencia OpenRAIL-M, que prohíbe usarlas para engañar o dañar a otros.", 13f, Tema.SUAVE), arriba = 16)
+        cuerpo.pon(letra("Versión ${Informe.VERSION}. ${Privacidad.CREDITO}", 13f, Tema.SUAVE), arriba = 16)
         cuerpo.pon(letra("Ver la licencia de las voces", 13f, Tema.MENTA).apply {
-            minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { abreEnlace("https://huggingface.co/Supertone/supertonic-3") } })
+            minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { abreEnlace(Privacidad.LICENCIA) } })
     }
 
     private fun creaZip(nombre: String, cual: Int) {

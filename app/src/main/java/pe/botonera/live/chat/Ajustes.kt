@@ -9,7 +9,7 @@ class Ajustes(c: Context) {
 
     init {
         // Lo que quedó de las voces por internet, que ya no existen. Incluye la llave.
-        val viejas = p.all.keys.filter { it.startsWith("nube") || it == "retos" || it == "ruleta_desde" }
+        val viejas = p.all.keys.filter { it.startsWith("nube") || it == "retos" || it == "ruleta_desde" || it == "naturales_apagadas" || it == "voz_informe" }
         if (viejas.isNotEmpty()) p.edit().apply { for (k in viejas) remove(k) }.apply()
     }
 
@@ -22,7 +22,7 @@ class Ajustes(c: Context) {
 
     var vozNatural: Boolean get() = p.getBoolean("natural", true); set(v) = pon("natural", v)
     /** Números de las voces naturales apagadas. */
-    var naturalesApagadas: Set<String> get() = grupo("naturales_apagadas"); set(v) = pon("naturales_apagadas", v)
+    var naturalesApagadas: Set<String> get() = grupo("voz_fuera"); set(v) = pon("voz_fuera", v)
     /** Queda encendido si la app se cierra mientras carga las voces naturales. Se guarda al instante. */
     var cargandoVoces: Boolean
         get() = p.getBoolean("cargando_voces", false)
@@ -89,7 +89,7 @@ class Ajustes(c: Context) {
     var logros: Boolean get() = p.getBoolean("logros", true); set(v) = pon("logros", v)
     /** Cómo te llama la app en los informes. Vacío: tu usuario. */
     var apodo: String get() = txt("apodo", ""); set(v) = pon("apodo", v)
-    var vozInforme: Int get() = p.getInt("voz_informe", 4); set(v) = pon("voz_informe", v)
+    var vozInforme: Int get() = p.getInt("voz_app", 0); set(v) = pon("voz_app", v)
     /** Partes del informe que se apagaron. */
     var informeSin: Set<String> get() = grupo("informe_sin"); set(v) = pon("informe_sin", v)
     /** Cien Rosas seguidas cuentan como un regalo de cien monedas para los audios por precio. */
@@ -164,10 +164,10 @@ class Ajustes(c: Context) {
     }
 
     companion object {
-        private val TIPOS = mapOf("usuario" to 's', "natural" to 'b', "naturales_apagadas" to 'g', "voz_persona" to 'b', "velocidad" to 'i',
+        private val TIPOS = mapOf("usuario" to 's', "natural" to 'b', "voz_fuera" to 'g', "voz_persona" to 'b', "velocidad" to 'i',
             "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "saluda_entrada" to 'b', "de_fabrica" to 'b',
             "maximo" to 'i', "cola" to 'i', "groserias" to 's', "silenciados" to 'g', "informes_solos" to 'b', "voz_monedas" to 'b', "tipo_live" to 'i', "responde" to 'b', "respuestas_mias" to 's', "montos" to 's', "temas_mios" to 's', "cada_min" to 'i', "logros" to 'b',
-            "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b', "calla_llamadas" to 'b',
+            "apodo" to 's', "voz_app" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b', "calla_llamadas" to 'b',
             "filtro_fuerte" to 'b', "narra" to 'b', "recta_final" to 'b', "predice" to 'b', "castiga" to 'b', "castigos" to 's', "trivia_cada" to 'i', "preguntas" to 's',
             "solo_mias" to 'b', "vota_pregunta" to 's', "vota_opciones" to 's', "vota_seg" to 'i', "meta_seguidores" to 'i', "meta_taps" to 'i', "meta_compartidos" to 'i',
             "meta_publico" to 'i', "meta_premio" to 's', "meta_sube" to 'b', "expresion" to 'i', "potenciadores" to 's')
@@ -180,7 +180,7 @@ class Ajustes(c: Context) {
 
         private fun tipo(k: String): Char? = TIPOS[k] ?: if (k in TEXTOS || (k.startsWith("resp_") && Contesta.TEMAS.any { "resp_${it.clave}" == k })) 's' else if (k in NUMEROS || POR_TIPO.matches(k)) 'i' else null
 
-        private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23, "trivia_cada" to 0..60, "vota_seg" to 15..300, "expresion" to 0..2,
+        private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_app" to 0..7, "trivia_cada" to 0..60, "vota_seg" to 15..300, "expresion" to 0..2,
             "meta_seguidores" to 0..1_000_000, "meta_taps" to 0..100_000_000, "meta_compartidos" to 0..1_000_000, "meta_publico" to 0..1_000_000)
 
         const val GROSERIAS = "mierda, puta, puto, hijo de puta, concha tu madre, conchatumadre, ctm, csm, chucha, pinga, " +
