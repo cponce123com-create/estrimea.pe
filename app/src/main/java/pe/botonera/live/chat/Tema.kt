@@ -255,7 +255,7 @@ fun Context.ficha(dibujo: Int, nombre: String, color: Int, lado: Int = 60, alToc
 /** Reparte piezas en filas iguales. */
 fun LinearLayout.rejilla(piezas: List<View>, porFila: Int, aire: Int = 8, arriba: Int = 10) {
     for ((k, grupo) in piezas.chunked(porFila).withIndex()) {
-        val f = pon(LinearLayout(context), arriba = if (k == 0) arriba else aire)
+        val f = pon(LinearLayout(context).apply { isBaselineAligned = false }, arriba = if (k == 0) arriba else aire)
         for ((i, v) in grupo.withIndex()) f.pon(v, 0, -2, 1f, izquierda = if (i > 0) aire else 0)
         for (i in grupo.size until porFila) f.pon(View(context), 0, 1, 1f, izquierda = aire)
     }
