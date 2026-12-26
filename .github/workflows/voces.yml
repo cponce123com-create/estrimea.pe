@@ -3,12 +3,17 @@ on:
   push:
     branches: [prueba-voces]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  muestras:
+  modelo:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - run: pip install -q sherpa-onnx==2.0.4 huggingface_hub numpy soundfile scipy || pip install -q sherpa-onnx huggingface_hub numpy soundfile scipy
-      - run: python3 herramientas/muestras_voces.py
+      - run: pip install -q huggingface_hub
+      - run: python3 -c "from huggingface_hub import snapshot_download as s; s('sunpebble/voices', allow_patterns=['es/*','README.md'], local_dir='m')"
+      - name: Guardar el modelo en una rama temporal
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd m && rm -rf .cache && ls -la . es && git init -q -b temporal-voz && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Modelo Pocket TTS en español (Kyutai, CC-BY-4.0), temporal"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" temporal-voz
