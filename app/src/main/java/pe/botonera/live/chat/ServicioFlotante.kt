@@ -61,7 +61,9 @@ class ServicioFlotante : Service() {
     private var cuentas: ScrollView? = null
     private var textoCuentas: TextView? = null
     private var acciones: LinearLayout? = null
-    private var accionesDe: TipoLive? = null
+    private var accionesDe = ""
+    /** Se está eligiendo qué producto enseñar. */
+    private var eligiendo = false
     private var juego: ScrollView? = null
     private var comoVa: TextView? = null
     private var corta: View? = null
@@ -327,7 +329,7 @@ class ServicioFlotante : Service() {
         burbuja?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         panel?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         burbuja = null; panel = null
-        foto = null; titulo = null; estado = null; nota = null; pausa = null; filas.clear(); marcador = null; jugar = null; juego = null; comoVa = null; corta = null; resumen = null; cuentas = null; textoCuentas = null; acciones = null; accionesDe = null; lista = null; rollo = null; vacio = null
+        foto = null; titulo = null; estado = null; nota = null; pausa = null; filas.clear(); marcador = null; jugar = null; juego = null; comoVa = null; corta = null; resumen = null; cuentas = null; textoCuentas = null; acciones = null; accionesDe = ""; eligiendo = false; lista = null; rollo = null; vacio = null
     }
 
     /** Los juegos, para lanzarlos sin salir de TikTok. */
@@ -343,11 +345,21 @@ class ServicioFlotante : Service() {
     private fun pintaAcciones() {
         val t = Motor.ajustes.tipoLive
         val c = acciones ?: return
-        if (accionesDe == t) return
-        accionesDe = t
+        val productos = if (t == TipoLive.VENTA && eligiendo) Motor.tienda.productos else emptyList()
+        if (productos.isEmpty()) eligiendo = false
+        val como = "$t " + productos.joinToString { "${it.id}${it.nombre}${it.hay}${it.stock}" } + Motor.tienda.enPantalla?.id
+        if (accionesDe == como) return
+        accionesDe = como
         c.removeAllViews()
         fun lanza(e: String?) { if (e != null) aviso(e) else pinta() }
-        val cosas = t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color, 56) { lanza(Motor.lanza(x)) } } +
+        if (eligiendo) {
+            val f = c.pon(fila())
+            f.pon(icono(R.drawable.ic_volver, "Volver a las acciones") { eligiendo = false; pinta() }, 44, 44)
+            f.pon(letra("¿Qué estás mostrando?", 15f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 4)
+            c.rejilla(productos.map { p -> fichaProducto(p, p.id == Motor.tienda.enPantalla?.id) { lanza(Motor.muestra(p)) } }, 2, 6, 6)
+            return
+        }
+        val cosas = t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color, 56) { if (x == Accion.PRODUCTO && Motor.tienda.productos.isNotEmpty()) { eligiendo = true; pinta() } else lanza(Motor.lanza(x)) } } +
             ficha(R.drawable.ic_trivia, "Trivia", Tema.TEXTO, 56) { lanza(Motor.lanzaTrivia(1)) } + ficha(R.drawable.ic_votacion, "Votación", Tema.TEXTO, 56) { lanza(Motor.lanzaVotacion()) }
         c.rejilla(cosas, if (cosas.size > 6) 4 else 3, 4, 0)
         c.pon(letra(t.nombre, 14f, t.color, true).apply { gravity = Gravity.CENTER }, arriba = 12)

@@ -1,14 +1,15 @@
 package pe.botonera.live.chat
 
-/** Algo que se vende. Los precios van en céntimos; 0 es «sin precio». */
-class Producto(val id: Int, val nombre: String, val precio: Int, val opciones: List<Opcion> = emptyList(), val agotado: Boolean = false) {
+/** Algo que se vende. Los precios van en céntimos; 0 es «sin precio». [stock]: cuántos quedan, o -1 si no se lleva la cuenta. */
+class Producto(val id: Int, val nombre: String, val precio: Int, val opciones: List<Opcion> = emptyList(), private val fuera: Boolean = false, val stock: Int = -1) {
     /** Un sabor, una talla o un color. Con [precio] mayor que 0, cuesta distinto. */
     class Opcion(val nombre: String, val agotada: Boolean = false, val precio: Int = 0)
 
+    val agotado: Boolean get() = fuera || stock == 0
     val hay: Boolean get() = !agotado && (opciones.isEmpty() || opciones.any { !it.agotada })
     val disponibles: List<Opcion> get() = if (agotado) emptyList() else opciones.filter { !it.agotada }
 
-    fun con(agotado: Boolean = this.agotado, opciones: List<Opcion> = this.opciones) = Producto(id, nombre, precio, opciones, agotado)
+    fun con(agotado: Boolean = fuera, opciones: List<Opcion> = this.opciones, stock: Int = this.stock) = Producto(id, nombre, precio, opciones, agotado, stock.coerceIn(-1, 9_999))
 
     companion object {
         /** «grande 12, chico 8.50»: una opción puede traer su precio al final. Conserva lo que estaba agotado. */
@@ -57,13 +58,13 @@ class Producto(val id: Int, val nombre: String, val precio: Int, val opciones: L
 
         fun lista(t: String): List<Producto> = t.split('\n').mapNotNull { l ->
             val c = l.split('\t')
-            if (c.size != 5) return@mapNotNull null
+            if (c.size !in 5..6) return@mapNotNull null
             Producto(c[0].toIntOrNull() ?: return@mapNotNull null, c[1], c[2].toIntOrNull() ?: 0, c[4].split('|').mapNotNull { x ->
-                val o = x.split('~'); if (o.size == 3) Opcion(o[0], o[1] == "1", o[2].toIntOrNull() ?: 0) else null }, c[3] == "1")
+                val o = x.split('~'); if (o.size == 3) Opcion(o[0], o[1] == "1", o[2].toIntOrNull() ?: 0) else null }, c[3] == "1", c.getOrNull(5)?.toIntOrNull() ?: -1)
         }
 
-        fun guarda(l: List<Producto>): String = l.joinToString("\n") { p -> "${p.id}\t${limpio(p.nombre)}\t${p.precio}\t${if (p.agotado) 1 else 0}\t" +
-            p.opciones.joinToString("|") { "${limpio(it.nombre)}~${if (it.agotada) 1 else 0}~${it.precio}" } }
+        fun guarda(l: List<Producto>): String = l.joinToString("\n") { p -> "${p.id}\t${limpio(p.nombre)}\t${p.precio}\t${if (p.fuera) 1 else 0}\t" +
+            p.opciones.joinToString("|") { "${limpio(it.nombre)}~${if (it.agotada) 1 else 0}~${it.precio}" } + "\t${p.stock}" }
 
         fun limpio(t: String): String = t.map { if (it < ' ' || it == '|' || it == '~') ' ' else it }.joinToString("").trim().take(60)
     }
@@ -71,7 +72,8 @@ class Producto(val id: Int, val nombre: String, val precio: Int, val opciones: L
 
 /** Lo que pidió una persona en el live. */
 class Pedido(val usuario: String, val nombre: String, val hora: Long, val cosas: List<Cosa>, val pagado: Boolean = false, val entregado: Boolean = false) {
-    class Cosa(val cuanto: Int, val que: String, val precio: Int)
+    /** [id]: el producto del catálogo, para devolver el stock si se cancela; 0 si no viene de ahí. */
+    class Cosa(val cuanto: Int, val que: String, val precio: Int, val id: Int = 0)
 
     val total: Int get() = cosas.sumOf { it.cuanto * it.precio }
     fun con(cosas: List<Cosa> = this.cosas, pagado: Boolean = this.pagado, entregado: Boolean = this.entregado) = Pedido(usuario, nombre, hora, cosas, pagado, entregado)
@@ -81,11 +83,18 @@ class Pedido(val usuario: String, val nombre: String, val hora: Long, val cosas:
         fun lista(t: String): List<Pedido> = t.split('\n').mapNotNull { l ->
             val c = l.split('\t')
             if (c.size != 6) return@mapNotNull null
-            Pedido(c[0], c[1], c[2].toLongOrNull() ?: 0, c[5].split('|').mapNotNull { x -> val o = x.split('~'); if (o.size == 3) Cosa(o[0].toIntOrNull() ?: 1, o[1], o[2].toIntOrNull() ?: 0) else null }, c[3] == "1", c[4] == "1")
+            Pedido(c[0], c[1], c[2].toLongOrNull() ?: 0, c[5].split('|').mapNotNull { x -> val o = x.split('~'); if (o.size in 3..4) Cosa(o[0].toIntOrNull() ?: 1, o[1], o[2].toIntOrNull() ?: 0, o.getOrNull(3)?.toIntOrNull() ?: 0) else null }, c[3] == "1", c[4] == "1")
         }
         fun guarda(l: List<Pedido>): String = l.joinToString("\n") { p -> "${Producto.limpio(p.usuario)}\t${Producto.limpio(p.nombre)}\t${p.hora}\t${if (p.pagado) 1 else 0}\t${if (p.entregado) 1 else 0}\t" +
-            p.cosas.joinToString("|") { "${it.cuanto}~${Producto.limpio(it.que)}~${it.precio}" } }
+            p.cosas.joinToString("|") { "${it.cuanto}~${Producto.limpio(it.que)}~${it.precio}~${it.id}" } }
     }
+}
+
+/** Todo lo que pidió una persona, para el cierre de ventas. */
+class Cliente(val usuario: String, val nombre: String, val pedidos: List<Pedido>) {
+    val total: Int get() = pedidos.sumOf { it.total }
+    val debe: Int get() = pedidos.filter { !it.pagado }.sumOf { it.total }
+    val pagado: Boolean get() = pedidos.all { it.pagado }
 }
 
 /** Una pregunta que la app no supo contestar. */
@@ -113,11 +122,28 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
     fun producto(id: Int): Producto? = productos.firstOrNull { it.id == id }
     fun pon(p: Producto): Producto {
         val l = productos
-        val x = if (p.id > 0) p else Producto((l.maxOfOrNull { it.id } ?: 0) + 1, p.nombre, p.precio, p.opciones, p.agotado)
+        val x = if (p.id > 0) p else Producto((l.maxOfOrNull { it.id } ?: 0) + 1, p.nombre, p.precio, p.opciones).con(agotado = p.agotado && p.stock != 0, stock = p.stock)
         productos = if (l.any { it.id == x.id }) l.map { if (it.id == x.id) x else it } else l + x
         return x
     }
     fun quita(id: Int) { productos = productos.filter { it.id != id } }
+
+    /** Cambia un producto tal como está ahora: mientras se mira la pantalla pueden llegar pedidos. */
+    fun ajusta(id: Int, como: (Producto) -> Producto) { producto(id)?.let { pon(como(it)) } }
+
+    // ---------- Producto en pantalla ----------
+
+    /** Lo que se está enseñando en el live: «¿cuánto cuesta?» y «mío» se refieren a esto. */
+    val enPantalla: Producto? get() = lee("en_pantalla").toIntOrNull()?.let { producto(it) }
+    fun esconde() = guarda("en_pantalla", "")
+    fun muestra(p: Producto): Dicho {
+        guarda("en_pantalla", "${p.id}")
+        val o = p.disponibles.firstOrNull().takeIf { p.opciones.size > 1 }
+        return Dicho("¡Miren! ${mayus(conOpciones(p))}.${pocos(p)}" + if (p.hay) " Para pedir, escriban: mío${if (o != null) decirTallas(" ${nexo(o)}${minus(o.nombre)}") else ""}." else "")
+    }
+
+    private fun quedan(p: Producto): String = singular(minus(p.nombre)).let { if (p.stock == 1) "queda ${articulo(it)}$it" else "quedan " + Numeros.antes(p.stock.toLong(), plural(minus(p.nombre)).substringBefore(' ').endsWith("as")) + " " + plural(minus(p.nombre)) }
+    private fun pocos(p: Producto, tope: Int = 5) = if (p.hay && p.stock in 1..tope) " ¡Solo ${quedan(p)}!" else ""
 
     // ---------- Oferta ----------
 
@@ -150,7 +176,14 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
     // ---------- Pedidos y dudas ----------
 
     var pedidos: List<Pedido> get() = Pedido.lista(lee("pedidos")); private set(v) = guarda("pedidos", Pedido.guarda(v.takeLast(300)))
-    fun cambia(p: Pedido, nuevo: Pedido?) { pedidos = pedidos.mapNotNull { if (it.usuario == p.usuario && it.hora == p.hora) nuevo else it } }
+    /** Con [nuevo] nulo se cancela, y lo que no estaba pagado ni entregado vuelve al stock. */
+    fun cambia(p: Pedido, nuevo: Pedido?) {
+        if (nuevo == null) pedidos.firstOrNull { it.usuario == p.usuario && it.hora == p.hora && !it.pagado && !it.entregado }?.let { mueveStock(it.cosas, 1) }
+        pedidos = pedidos.mapNotNull { if (it.usuario == p.usuario && it.hora == p.hora) nuevo else it }
+    }
+    private fun mueveStock(cosas: List<Pedido.Cosa>, signo: Int) {
+        for (c in cosas) if (c.id > 0) ajusta(c.id) { if (it.stock < 0) it else it.con(stock = maxOf(0, it.stock + signo * c.cuanto)) }
+    }
     fun borraPedidos() { pedidos = emptyList(); falta.clear() }
 
     /** Suma cosas al pedido abierto de esa persona o empieza uno. Lo ya pagado no se toca. */
@@ -159,12 +192,36 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         val abierto = pedidos.lastOrNull { it.usuario == u && !it.pagado && !it.entregado && ahora - it.hora < 12 * 3_600_000L }
         val junto = ArrayList(abierto?.cosas ?: emptyList())
         for (c in cosas) {
-            val i = junto.indexOfFirst { it.que == c.que && it.precio == c.precio }
-            if (i >= 0) junto[i] = Pedido.Cosa((junto[i].cuanto + c.cuanto).coerceAtMost(999), c.que, c.precio) else junto.add(c)
+            val i = junto.indexOfFirst { it.que == c.que && it.precio == c.precio && it.id == c.id }
+            if (i >= 0) junto[i] = Pedido.Cosa((junto[i].cuanto + c.cuanto).coerceAtMost(999), c.que, c.precio, c.id) else junto.add(c)
         }
         val p = Pedido(u, nombre, abierto?.hora ?: ahora, junto)
         if (abierto != null) cambia(abierto, p) else pedidos = pedidos + p
         return p
+    }
+
+    // ---------- Cierre de ventas ----------
+
+    fun clientes(): List<Cliente> = pedidos.groupBy { it.usuario }.map { (u, l) -> Cliente(u, l.last().nombre, l) }
+
+    /** Cuánto se pidió de cada cosa, para alistar. */
+    fun porAlistar(): List<Pair<String, Int>> = pedidos.filter { !it.entregado }.flatMap { it.cosas }.groupBy { it.que }.map { (q, l) -> q to l.sumOf { it.cuanto } }.sortedByDescending { it.second }
+
+    /** La lista entera, para mandársela a uno mismo o a quien reparte. Los asteriscos son las negritas de WhatsApp. */
+    fun cierre(): String {
+        val l = clientes()
+        val r = ArrayList<String>()
+        val debe = l.sumOf { it.debe }
+        r.add("*Cierre de ventas*\n${l.size} ${if (l.size == 1) "cliente" else "clientes"}, S/ ${Producto.monto(l.sumOf { it.total })} en total" + if (debe > 0) "\nPor cobrar: S/ ${Producto.monto(debe)}" else "")
+        for (c in l) r.add("*${Filtro.nombreEscrito(c.nombre, c.usuario)}* (@${c.usuario})\n" + c.pedidos.joinToString("\n") { it.escrito() } + (if (c.total > 0) "\nTotal: S/ ${Producto.monto(c.total)}" else "") + if (c.pagado) ", pagado" else if (c.debe in 1 until c.total) ", debe S/ ${Producto.monto(c.debe)}" else "")
+        porAlistar().let { x -> if (x.isNotEmpty()) r.add("*Para alistar*\n" + x.joinToString("\n") { "${it.second} × ${it.first}" }) }
+        return r.joinToString("\n\n")
+    }
+
+    /** Lo que se le manda a un cliente. */
+    fun cuentaDe(c: Cliente, datos: List<String>): String {
+        val t = "Hola, ${Filtro.nombreEscrito(c.nombre, c.usuario)}. Este es tu pedido del live:\n\n" + c.pedidos.joinToString("\n") { it.escrito() } + if (c.total > 0) "\n\n*Total: S/ ${Producto.monto(c.total)}*" else ""
+        return t + (if (c.pagado) "\nYa está pagado. ¡Gracias!" else datos.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("") { "\n" + it.trimEnd('.') + "." })
     }
 
     /** Se guardan: si el celular cierra la app, no se pierde ninguna. */
@@ -177,7 +234,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
     fun sinEspera() { dicho.clear(); ultimo = "" }
 
     /** Empieza un live. [mismo]: es el de antes, que se cortó. */
-    fun olvida(mismo: Boolean = false) { if (!mismo) guarda("dudas", ""); dicho.clear(); falta.clear(); ofertaHasta = 0; vuelta = 0 }
+    fun olvida(mismo: Boolean = false) { if (!mismo) { guarda("dudas", ""); esconde() }; dicho.clear(); falta.clear(); ofertaHasta = 0; vuelta = 0 }
 
     // ---------- Entender ----------
 
@@ -218,7 +275,8 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
             val x = nombrados.firstOrNull { it.opciones.isNotEmpty() && opcion(it) != null } ?: nombrados.firstOrNull { it.hay } ?: nombrados[0]
             return Hallado(x, opcion(x), true, if (nombrados.size > 1 && opcion(x) == null) nombrados else emptyList())
         }
-        for (x in l.sortedByDescending { it.hay }) opcion(x)?.let { return Hallado(x, it, false) }
+        val primero = lee("en_pantalla").toIntOrNull()
+        for (x in l.sortedByDescending { (if (it.id == primero) 2 else 0) + if (it.hay) 1 else 0 }) opcion(x)?.let { return Hallado(x, it, false) }
         return null
     }
 
@@ -243,9 +301,13 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
             }
         }
         // «Quiero dos», «me puede separar una blusa» y también, sin más, «2 de mango».
-        val pide = !pregunta && NO_PIDE.none { " $it " in conT } && (PIDE.any { " $it " in conT } || (EMPIEZA_CON.find(t)?.takeIf { CUENTA.none { " $it " in conT } }?.let { m -> CANTIDADES[m.groupValues[1]] ?: m.groupValues[1].toIntOrNull() } ?: 0) in 1..200)
+        val m = enPantalla
+        if (QUEDAN.containsMatchIn(conT)) (halla(t, l)?.producto ?: m ?: l.singleOrNull { it.hay })?.let { p ->
+            if (p.hay && p.stock > 0) return contesta("quedan:${p.id}:${p.stock}", nombre, "${mayus(quedan(p))}.", ahora)
+        }
+        val pide = !pregunta && NO_PIDE.none { " $it " in conT } && ((m != null && MIO.containsMatchIn(t) && t.count { it == ' ' } < 6) || PIDE.any { " $it " in conT } || (EMPIEZA_CON.find(t)?.takeIf { CUENTA.none { " $it " in conT } }?.let { m -> CANTIDADES[m.groupValues[1]] ?: m.groupValues[1].toIntOrNull() } ?: 0) in 1..200)
         if (pide) {
-            pedido(u, nombre, t, l, ahora)?.let { return it }
+            pedido(u, nombre, t, l, m, ahora)?.let { return it }
             val hay = l.filter { it.hay }
             // «Yo quiero uno», sin decir qué.
             if (hay.isNotEmpty() && t.split(' ').all { it in GENERICAS || it in QUIERE }) return contesta("elige", nombre, "¿Qué te gustaría? ${todo(l, 5)}", ahora)
@@ -259,14 +321,17 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         val precio = PRECIO.any { " $it " in conT }
         val lista = LISTA.any { " $it " in conT }
         val hay = HAY.any { " $it " in conT }
-        val x = halla(t, l)
+        val soloPrecio = precio && (pregunta || SOLO_PRECIO.any { " $it " in conT }) && t.split(' ').all { it in GENERICAS }
+        val nombrado = halla(t, l)
+        // Sin decir qué, preguntan por lo que se está enseñando.
+        val x = nombrado ?: if (m != null && (soloPrecio || (lista && m.opciones.isNotEmpty() && POR_OPCION.containsMatchIn(conT)))) Hallado(m, null, false) else null
         if (x == null) {
             // «¿Hay de fresa?», cuando fresa no está en el catálogo.
             if (hay) Regex(" (?:de|sabor|talla|color|en|tamano) ([a-z0-9]{1,14}) ").find(conT)?.groupValues?.get(1)?.let { w ->
-                val con = l.filter { it.disponibles.isNotEmpty() }
+                val con = if (m != null && m.disponibles.isNotEmpty()) listOf(m) else l.filter { it.disponibles.isNotEmpty() }
                 if (w !in SIN_SENTIDO && con.size == 1) return contesta("no:$w", nombre, "De eso no tenemos por ahora. Hay ${conOpciones(con[0])}.", ahora)
             }
-            if (lista || (precio && (pregunta || SOLO_PRECIO.any { " $it " in conT }) && t.split(' ').all { it in GENERICAS })) return contesta("lista", nombre, todo(l, 5), ahora)
+            if (lista || soloPrecio) return contesta("lista", nombre, todo(l, 5), ahora)
             return null
         }
         if (!(precio || lista || hay || pregunta)) return null
@@ -277,8 +342,8 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
             val otras = if (o != null && !p.agotado && p.disponibles.isNotEmpty()) " Todavía hay ${unir(p.disponibles.map { decirOpcion(it) })}." else l.filter { it.hay && it.id != p.id }.let { if (it.isEmpty()) "" else " Tenemos ${unir(it.take(3).map { q -> minus(q.nombre) })}." }
             return contesta(clave, nombre, "Ya no hay ${entero(p, o)} por ahora.$otras", ahora)
         }
-        if (o != null) return contesta(clave, nombre, "Sí, hay ${entero(p, o)}${aCuanto(p, o)}.", ahora)
-        return contesta(clave, nombre, "Sí, hay ${conOpciones(p)}.", ahora)
+        if (o != null) return contesta(clave, nombre, "Sí, hay ${entero(p, o)}${aCuanto(p, o)}.${pocos(p)}", ahora)
+        return contesta(clave, nombre, (if (nombrado == null) "Ahora mostramos " else "Sí, hay ") + "${conOpciones(p)}.${pocos(p)}", ahora)
     }
 
     private fun contesta(clave: String, nombre: String, texto: String, ahora: Long): Resultado {
@@ -288,7 +353,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         return Resultado("Hola, $nombre. $texto", clave)
     }
 
-    private fun pedido(u: String, nombre: String, t: String, l: List<Producto>, ahora: Long): Resultado? {
+    private fun pedido(u: String, nombre: String, t: String, l: List<Producto>, m: Producto?, ahora: Long): Resultado? {
         if (ultimo == "$u|$t" && ahora - ultimoMs < 20_000) return Resultado("", "repetido", true)
         val cosas = ArrayList<Pedido.Cosa>()
         val sinOpcion = ArrayList<Pair<Producto, Int>>()
@@ -297,7 +362,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         for (parte in t.split(Regex(" y | mas | tambien ")).filter { it.isNotBlank() }) {
             val previo = deAntes
             // «Dos de mango y uno de papaya»: lo segundo es del mismo producto.
-            val x = (if (previo != null) halla(parte, l).let { h -> if (h == null || h.porNombre) h else halla(parte, listOf(previo)) ?: h } else halla(parte, l)) ?: continue
+            val x = (if (previo != null) halla(parte, l).let { h -> if (h == null || h.porNombre) h else halla(parte, listOf(previo)) ?: h } else halla(parte, l)) ?: (if (m != null && previo == null && porEste(parte)) Hallado(m, null, false) else continue)
             deAntes = x.producto
             val n = cuantos(parte, x)
             when {
@@ -318,13 +383,23 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         return Resultado(r.dice + cual + if (agotado.isNotEmpty()) " Pero ya no hay $agotado por ahora." else "", r.clave, true)
     }
 
-    private fun confirma(u: String, nombre: String, cosas: List<Pedido.Cosa>, ahora: Long): Resultado {
+    /** «Quiero uno», «mío», «me llevo dos»: no dice qué, así que es lo que se está enseñando. */
+    private fun porEste(t: String): Boolean = (MIO.containsMatchIn(t) || DOS_PORFA.matches(t) || PIDE.any { " $it " in " $t " }) && t.split(' ').all { it in GENERICAS || it in QUIERE || it in ESTE || it in CANTIDADES || it.toIntOrNull() != null }
+
+    private fun confirma(u: String, nombre: String, todas: List<Pedido.Cosa>, ahora: Long): Resultado {
+        // Lo que no alcanza no se anota: se dice cuántos quedan para que la persona decida.
+        val corto = todas.filter { it.id > 0 }.groupBy { it.id }.mapNotNull { (id, c) -> producto(id)?.takeIf { it.stock in 0 until c.sumOf { x -> x.cuanto } } }
+        val cosas = todas.filter { c -> corto.none { it.id == c.id } }
+        val faltan = corto.joinToString("") { if (it.stock == 0) " Ya no hay ${minus(it.nombre)} por ahora." else " Solo ${quedan(it)}." }
+        if (cosas.isEmpty()) return Resultado("Lo siento, $nombre.$faltan", "pocos", true)
         val p = anota(u, nombre, cosas, ahora)
+        mueveStock(cosas, -1)
+        val quedo = cosas.map { it.id }.distinct().mapNotNull { producto(it) }.joinToString("") { if (it.stock == 0) " ¡Se agotó! Ya no hay ${minus(it.nombre)}." else pocos(it, 3) } + faltan
         val total = if (p.cosas.all { it.precio > 0 }) (if (p.cosas.size > cosas.size) " En total, " else " Son ") + Producto.soles(p.total) + "." else ""
-        return Resultado("Anotado, $nombre: ${unir(cosas.map { hablado(it) })}.$total", "pedido", true)
+        return Resultado("Anotado, $nombre: ${unir(cosas.map { hablado(it) })}.$total$quedo", "pedido", true)
     }
 
-    private fun cosa(p: Producto, o: Producto.Opcion?, n: Int) = Pedido.Cosa(n, nombreCon(p, o) + if (o != null) " ${nexo(o)}${o.nombre}" else "", precio(p, o))
+    private fun cosa(p: Producto, o: Producto.Opcion?, n: Int) = Pedido.Cosa(n, nombreCon(p, o) + if (o != null) " ${nexo(o)}${o.nombre}" else "", precio(p, o), p.id)
 
     private fun hablado(c: Pedido.Cosa): String {
         val q = decirTallas(minus(c.que))
@@ -385,7 +460,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         val a = mayus(trato.trim().ifEmpty { rubro().trato })
         val t = ArrayList<String>()
         if (hay.size > 1) t.add("¡$a, aprovechen! ${todo(hay, 4)}")
-        for (p in hay) t.add(if (t.size % 2 == 0) "¡$a, aprovechen que tenemos ${conOpciones(p, 5)}! ${comoPedir(p)}" else "¡Atención, ${minus(a)}! Hay ${conOpciones(p, 5)}. ${comoPedir(p)}")
+        for (p in hay) t.add(if (t.size % 2 == 0) "¡$a, aprovechen que tenemos ${conOpciones(p, 5)}!${pocos(p)} ${comoPedir(p)}" else "¡Atención, ${minus(a)}! Hay ${conOpciones(p, 5)}.${pocos(p)} ${comoPedir(p)}")
         for (l in anuncio.split('\n').map { it.trim() }.filter { it.isNotEmpty() }) t.add(l)
         if (hay.isNotEmpty() || t.isNotEmpty()) for (r in recuerdos.filter { it.isNotBlank() && !Regex("^(por ahora )?(no|todavia no|aun no) ").containsMatchIn(enLlano(it) + " ") }) t.add("$a, un dato: ${minus(r.trim())}".let { if (it.last().isLetterOrDigit()) "$it." else it })
         if (t.isEmpty()) return null
@@ -407,6 +482,12 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         /** «Te queda lindo ese vestido» es un piropo, no pregunta si quedan. */
         private val PIROPO = Regex(" (?:te|le) quedan? (?:muy |super |re |tan |bien |lind|bonit|hermos|genial|perfect|precios|espectacular|chevere|mejor |guap|divin)")
         private val CANCELA = listOf("cancela mi pedido", "cancelar mi pedido", "ya no quiero", "cancelame", "cancele mi pedido", "anula mi pedido")
+        /** «Mío», «es mía», «mío en talla M»: solo vale al empezar, no en «hijo mío». */
+        private val MIO = Regex("^(?:yo |ese es |eso es |esa es |es |hola |uno |una )?(?:mio|mia|mios|mias)\\b|^(?:me l[oa]s? llevo|yo l[oa] quiero|l[oa]s? quiero|l[oa]s? compro)\\b")
+        private val ESTE = setOf("mio", "mia", "mios", "mias", "lo", "llevo", "para", "mi", "compro", "si", "ya", "tambien", "gracias", "pues", "unidad", "unidades", "deme", "separa", "separas", "apartas", "aparta", "vende", "guarda", "anota", "guardame", "anoteme", "apartamelo", "aparteme", "separeme", "reservame", "enviame", "mandame", "pido")
+        private val DOS_PORFA = Regex("(?:[a-z]+|\\d{1,3}) (?:porfa|porfavor|por favor|para mi|pues|unidad|unidades)(?: .*)?")
+        private val QUEDAN = Regex(" cuant[oa]s? (?:[a-z]+ )?(?:te |les |le )?quedan? ")
+        private val POR_OPCION = Regex(" (?:sabor|sabores|talla|tallas|color|colores|tono|tonos|modelos|opciones) ")
         private val PRECIO = listOf("cuanto", "cuantos soles", "precio", "precios", "a como", "costo", "cuesta", "cuestan", "vale", "valen", "sale", "salen")
         private val SOLO_PRECIO = listOf("cuanto", "cuantos", "precio", "precios", "a como", "costo")
         private val LISTA = listOf("que sabores", "que sabor", "cuales son los sabores", "que tienes", "que tiene", "que tienen", "que vendes", "que venden", "que vende", "que productos", "que hay", "que modelos", "que tallas", "que colores", "que tonos", "que opciones", "catalogo",

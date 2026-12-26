@@ -97,7 +97,8 @@ object Motor {
             comercial = { comercial() },
             oferta = { ahora -> tienda.producto(ajustes.ofertaId)?.takeIf { it.hay && ajustes.ofertaPrecio > 0 }?.let { tienda.ofrece(it, ajustes.ofertaPrecio, ajustes.ofertaMin, ahora) } },
             alApartar = { u, n, p -> tienda.anota(u, n, listOf(Pedido.Cosa(1, "Producto $p", 0)), System.currentTimeMillis()) },
-            vendiendoAhora = { ahora -> if (tienda.ofertaHasta > ahora) "Oferta: ${tienda.producto(tienda.ofertaId)?.nombre.orEmpty()} a S/ ${Producto.monto(tienda.ofertaPrecio)}, quedan ${Animador.reloj(tienda.ofertaHasta - ahora)}" else "" })
+            vendiendoAhora = { ahora -> listOfNotNull(tienda.enPantalla?.takeIf { ajustes.tipoLive == TipoLive.VENTA }?.let { p -> "Mostrando: ${p.nombre}" + if (p.stock >= 0) ", quedan ${p.stock}" else "" },
+                if (tienda.ofertaHasta > ahora) "Oferta: ${tienda.producto(tienda.ofertaId)?.nombre.orEmpty()} a S/ ${Producto.monto(tienda.ofertaPrecio)}, quedan ${Animador.reloj(tienda.ofertaHasta - ahora)}" else null).joinToString("\n") })
         juegos = Juegos({ n, u -> llama(n, u) }, { dice(it, "juego${frases++}") }, { sacaPregunta() })
     }
 
@@ -276,8 +277,9 @@ object Motor {
 
     // ---------- Ensayo: la tienda contesta a quien vende, sin live y sin anotar pedidos de verdad ----------
 
-    private var pedidosDeEnsayo = ""
-    private val ensayo by lazy { Tienda({ if (it == "pedidos") pedidosDeEnsayo else if (it == "dudas") "" else ajustes.texto(it) }, { k, v -> if (k == "pedidos") pedidosDeEnsayo = v }) { Tienda.Rubro.de(ajustes.rubro) } }
+    /** Lo que cambia el ensayo, sin tocar la tienda de verdad. */
+    private val deEnsayo = HashMap<String, String>()
+    private val ensayo by lazy { Tienda({ deEnsayo[it] ?: if (it == "pedidos" || it == "dudas") "" else ajustes.texto(it) }, { k, v -> deEnsayo[k] = v }) { Tienda.Rubro.de(ajustes.rubro) } }
 
     /** Lo que diría la app si un cliente escribe esto, o null si no sabría contestar. En vivo no suena, para que no lo oiga el público. */
     fun ensaya(mensaje: String): String? {
@@ -287,7 +289,7 @@ object Motor {
         if (!encendido) { callaEfectos(); if (t != null) lector.pruebaMomento(t, emptyList(), Emocion.ALEGRE) }
         return t
     }
-    fun empiezaEnsayo() { pedidosDeEnsayo = ""; ensayo.olvida() }
+    fun empiezaEnsayo() { ensayo.olvida(); deEnsayo.clear() }
 
     /** Suena para probarlo antes del live. Falso: todavía no hay nada que anunciar. */
     fun pruebaComercial(): Boolean { val d = comercial() ?: return false; callaEfectos(); val (t, partes) = monta(d, true); lector.pruebaMomento(t, partes, Emocion.de(d)); return true }
@@ -353,6 +355,12 @@ object Motor {
     }
 
     fun lanza(a: Accion): String? = if (a == Accion.MARCADOR) diceComoVamos() else noSePuede() ?: animador.lanza(a, System.currentTimeMillis(), datos).also { avisa() }
+
+    /** Enseña un producto en el live, o deja de enseñarlo si ya era ese. */
+    fun muestra(p: Producto): String? = noSePuede() ?: run {
+        if (tienda.enPantalla?.id == p.id) tienda.esconde() else dice(tienda.muestra(p), "muestra")
+        avisa(); null
+    }
 
     /** Cambia todo de una vez: cronómetros, botones, audios y retos. */
     fun ponTipo(t: TipoLive) {

@@ -24,7 +24,7 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
 
 enum class Accion(val nombre: String) {
     SALUD("Brindis"), PEDIDO("Pedido musical"), COMPARTE("Premiar compartidos"), APLAUSO("Taps"), TEMA("Tema"), TURNO("Turno"),
-    PRODUCTO("Mío"), ANUNCIO("Comercial"), OFERTA("Oferta"), ELIGE("El público elige"), RULETA("Ruleta"), SORTEO("Sorteo"), MARCADOR("Cómo vamos")
+    PRODUCTO("Mostrar"), ANUNCIO("Comercial"), OFERTA("Oferta"), ELIGE("El público elige"), RULETA("Ruleta"), SORTEO("Sorteo"), MARCADOR("Cómo vamos")
 }
 
 /** Algo que la app hace sola cada cierto tiempo. [defecto] son los minutos en cada tipo de live; si no figura, viene apagado. */

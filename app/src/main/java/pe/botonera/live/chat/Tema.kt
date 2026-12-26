@@ -64,7 +64,7 @@ val TipoLive.color: Int get() = Color.parseColor(when (this) { TipoLive.CLASICO 
 val TipoLive.fondo: Int get() = Color.parseColor(when (this) { TipoLive.CLASICO -> "#10322C"; TipoLive.BATALLA -> "#3A1022"; TipoLive.PODIO -> "#0F2744"; TipoLive.CHUPI -> "#3B2C08"; TipoLive.VENTA -> "#26163F"; TipoLive.CALLE -> "#3D1E0A" })
 val TipoLive.dibujo: Int get() = when (this) { TipoLive.CLASICO -> R.drawable.live_clasico; TipoLive.BATALLA -> R.drawable.live_batalla; TipoLive.PODIO -> R.drawable.live_podio; TipoLive.CHUPI -> R.drawable.live_chupi; TipoLive.VENTA -> R.drawable.live_venta; TipoLive.CALLE -> R.drawable.live_calle }
 val Accion.dibujo: Int get() = when (this) { Accion.SALUD -> R.drawable.ic_brindis; Accion.PEDIDO -> R.drawable.ic_pedido; Accion.COMPARTE -> R.drawable.ic_compartir; Accion.APLAUSO -> R.drawable.ic_aplauso; Accion.TEMA -> R.drawable.ic_tema
-    Accion.TURNO -> R.drawable.ic_turno; Accion.PRODUCTO -> R.drawable.ic_mano; Accion.ANUNCIO -> R.drawable.ic_anuncio; Accion.OFERTA -> R.drawable.ic_oferta; Accion.ELIGE -> R.drawable.ic_elige; Accion.RULETA -> R.drawable.ic_ruleta; Accion.SORTEO -> R.drawable.ic_sorteo; Accion.MARCADOR -> R.drawable.ic_batalla }
+    Accion.TURNO -> R.drawable.ic_turno; Accion.PRODUCTO -> R.drawable.ic_mostrar; Accion.ANUNCIO -> R.drawable.ic_anuncio; Accion.OFERTA -> R.drawable.ic_oferta; Accion.ELIGE -> R.drawable.ic_elige; Accion.RULETA -> R.drawable.ic_ruleta; Accion.SORTEO -> R.drawable.ic_sorteo; Accion.MARCADOR -> R.drawable.ic_batalla }
 
 val Sonidos.Companion.Momento.dibujo: Int get() = when (id) {
     Narrador.INICIO -> R.drawable.ic_batalla; Narrador.DOS -> R.drawable.ic_turno; Narrador.MINUTO -> R.drawable.ic_reloj; Narrador.RECTA -> R.drawable.ic_fuego; Narrador.ULTIMOS -> R.drawable.ic_tiempo
@@ -249,6 +249,17 @@ fun Context.ficha(dibujo: Int, nombre: String, color: Int, lado: Int = 60, alToc
     contentDescription = nombre
     marco.isClickable = false
     background = toque(null, dp(16)); setPadding(dp(2), dp(6), dp(2), dp(6))
+    setOnClickListener { alTocar() }
+}
+
+/** Un producto para elegirlo de un toque: nombre, precio y cuántos quedan. */
+fun Context.fichaProducto(p: Producto, elegido: Boolean, alTocar: () -> Unit) = columna().apply {
+    setGravity(Gravity.CENTER); minimumHeight = dp(60); setPadding(dp(6), dp(6), dp(6), dp(6)); isSelected = elegido
+    background = toque(forma(Tema.PIEZA_ALTA, dp(14), if (elegido) Tema.MENTA else Tema.PIEZA_ALTA, dp(2)), dp(14))
+    pon(letra(p.nombre, 15f, if (p.hay) Tema.TEXTO else Tema.SUAVE, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+    val x = listOfNotNull(if (p.precio > 0) "S/ ${Producto.monto(p.precio)}" else null, if (!p.hay) "agotado" else if (p.stock > 0) "quedan ${p.stock}" else null).joinToString(" · ")
+    if (x.isNotEmpty()) pon(letra(x, 13f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 1)
+    contentDescription = p.nombre + (if (x.isEmpty()) "" else ", $x") + if (elegido) ", mostrando" else ""
     setOnClickListener { alTocar() }
 }
 
