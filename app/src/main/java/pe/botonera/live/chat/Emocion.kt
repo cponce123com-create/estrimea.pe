@@ -96,7 +96,8 @@ object Habla {
      * En Latinoamérica suena a ese, así que se escribe con ese. También los números, porque «cinco» y «diez» las llevan.
      */
     /** «Live» se dice como en inglés, con cualquier voz. */
-    fun enIngles(texto: String): String = LIVE.replace(texto) { if (it.value.last() in "sS") "laivs" else "laiv" }
+    fun enIngles(texto: String): String = USER.replace(LIVE.replace(texto) { if (it.value.last() in "sS") "laivs" else "laiv" }, "iúser")
+    private val USER = Regex("(?<![\\p{L}\\d.@_])user(?![\\p{L}\\d_])", RegexOption.IGNORE_CASE)
     private val LIVE = Regex("(?<![\\p{L}\\d.@_])lives?(?![\\p{L}\\d_])", RegexOption.IGNORE_CASE)
 
     fun latina(texto: String): String = PALABRA.replace(numeros(texto)) { ese(it.value) }

@@ -33,7 +33,7 @@ class Filtro {
                 if (t.isEmpty() && e.respondeA.isEmpty()) return null
                 if (repetido(e.usuario + "|" + e.respondeA.joinToString() + "|" + t.lowercase(), ahora)) return null
                 if (e.respondeA.isNotEmpty()) {
-                    val otros = e.respondeA.take(3).map { nombreHablado(it, it, r.groserias) }
+                    val otros = e.respondeA.take(3).map { nombreHablado(it, it, r.groserias).let { n -> if (n == SIN_NOMBRE) n.lowercase() else n } }
                     val a = "$nombre le responde a " + if (otros.size == 1) otros[0] else otros.dropLast(1).joinToString(", ") + " y " + otros.last()
                     return if (t.isNotEmpty()) "$a: $t" else if (habiaAlgo) "$a con emojis" else a
                 }
@@ -77,11 +77,35 @@ class Filtro {
             return t
         }
 
-        fun nombreHablado(nombre: String, usuario: String, groserias: Set<String>): String {
-            val base = limpia(nombre.replace('_', ' ').replace('.', ' '), 24).ifEmpty { limpia(usuario.replace('_', ' ').replace('.', ' '), 24) }
-                .let { if (it.length > 3 && it.none { c -> c.isLowerCase() }) it.lowercase().replaceFirstChar { c -> c.uppercase() } else it }
-            return if (base.none { it.isLetterOrDigit() } || tieneGroseria(base, groserias)) "Alguien" else base
+        /** Así se llama a las cuentas que no se pusieron nombre: «user8273645510». */
+        const val SIN_NOMBRE = "Un user"
+        private const val CIFRAS = 4
+        private val LARGAS = Regex("\\d{2,}")
+        private val AUTOMATICO = Regex("(user|usuario) ?(?=[a-z0-9 ]*\\d)[a-z0-9 ]*", RegexOption.IGNORE_CASE)
+        private val SEPARA = Regex("(\\p{L})(\\d{2,})$")
+
+        /** «Pisanucas 3000» se lee entero, pero de «maria98273645» solo queda «maria». Vacío: no quedó nada que leer. */
+        private fun sinCifras(t: String): String {
+            val n = t.count { it.isDigit() }
+            if (AUTOMATICO.matches(t) && n > 2) return SIN_NOMBRE
+            if (n <= CIFRAS) return SEPARA.replace(t, "$1 $2")
+            val r = ESPACIOS.replace(t.map { if (it.isDigit()) ' ' else it }.joinToString(""), " ").trim { !it.isLetter() }
+            // Letras sueltas entre los números, sin nada que pronunciar: «x7k29d83h».
+            val palabras = r.split(' ').filter { p -> p.count { it.isLetter() } > 1 && (p.any { it.lowercaseChar() in "aeiouyáéíóúü" } || p.any { it > 'ÿ' }) }
+            return if (palabras.isEmpty()) "" else r
         }
+
+        fun nombreHablado(nombre: String, usuario: String, groserias: Set<String>): String {
+            fun arma(t: String) = limpia(sinCifras(limpia(t.replace('_', ' ').replace('.', ' ').replace('@', ' '), 200)), 24)
+            val base = arma(nombre).ifEmpty { arma(usuario) }
+                .let { if (it.length > 3 && it.none { c -> c.isLowerCase() }) it.lowercase().replaceFirstChar { c -> c.uppercase() } else it }
+            if (base.isEmpty() && (nombre + usuario).any { it.isLetterOrDigit() }) return SIN_NOMBRE
+            // También se revisa el nombre original: al quitarle los números podría dejar de reconocerse un insulto disfrazado.
+            return if (base.none { it.isLetterOrDigit() } || tieneGroseria(base, groserias) || tieneGroseria(limpia(nombre, 200).replace(LARGAS, " "), groserias)) "Alguien" else base
+        }
+
+        /** Para la pantalla: varias personas pueden llamarse «Un user», así que ahí se muestra su cuenta. */
+        fun nombreEscrito(hablado: String, usuario: String) = if (hablado == SIN_NOMBRE || hablado == "Alguien") "@$usuario" else hablado
 
         private val CORTAS = mapOf(
             "q" to "que", "k" to "que", "xq" to "porque", "pq" to "porque", "porq" to "porque", "tb" to "también", "tmb" to "también",

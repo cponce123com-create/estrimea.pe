@@ -243,7 +243,7 @@ class Animador(
         if (anotados.isEmpty()) { ganador = "Nadie participó"; di(Dicho("Se cerró el sorteo y nadie participó.")); return }
         val x = anotados.entries.toList()[azar(anotados.size)]
         val n = decir(x.value, x.key)
-        ganador = "Ganó $n, entre ${Numeros.cifra(anotados.size.toLong())}"
+        ganador = "Ganó ${Filtro.nombreEscrito(n, x.key)}, entre ${Numeros.cifra(anotados.size.toLong())}"
         di(Dicho("Se cerró el sorteo con ${Numeros.cosa(anotados.size.toLong(), "participante", "participantes", false)}. Y la suerte dice que ganó: ¡$n! ¡Felicidades!", SORTEO))
         anotados.clear()
     }
@@ -254,7 +254,7 @@ class Animador(
         if (turnoFin > ahora) r.add("Turno: quedan ${reloj(turnoFin - ahora)}")
         if (sorteoFin > ahora) r.add("Sorteo con «$palabra»: ${anotados.size} ${if (anotados.size == 1) "anotado" else "anotados"}, cierra en ${reloj(sorteoFin - ahora)}") else if (ganador.isNotEmpty()) r.add("Sorteo: $ganador")
         if (ventaHasta > 0) r.add("Producto $producto abierto: esperando «mío»")
-        if (tipo() == TipoLive.VENTA) apartados.lastOrNull { !it.espera }?.let { a -> r.add("Producto ${a.producto}: ${a.quien}" + apartados.count { it.producto == a.producto && it.espera }.let { if (it > 0) " y $it en espera" else "" }) }
+        if (tipo() == TipoLive.VENTA) apartados.lastOrNull { !it.espera }?.let { a -> r.add("Producto ${a.producto}: ${Filtro.nombreEscrito(a.quien, a.usuario)}" + apartados.count { it.producto == a.producto && it.espera }.let { if (it > 0) " y $it en espera" else "" }) }
         elige?.let { if (it.second > ahora) r.add("Esperando la canción de @${it.first}") }
         pedidos.firstOrNull()?.let { r.add("Pedido de ${it.quien}: ${it.que}") }
         val vienen = Reloj.TODOS.filter { minutos(it) > 0 }.mapNotNull { x -> proximos[x.clave]?.let { x.nombre to it } }.sortedBy { it.second }.take(2)

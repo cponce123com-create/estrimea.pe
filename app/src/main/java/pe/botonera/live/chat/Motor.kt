@@ -156,7 +156,7 @@ object Motor {
     private fun nuevoResumidor() = Resumidor({ ajustes.informeSin }, { ajustes.vozMonedas }) { Filtro.nombreHablado(it.nombre, it.usuario, ajustes.reglas().groserias) }
 
     /** Cómo le habla la app a quien transmite. */
-    fun apodo(): String = ajustes.apodo.trim().ifEmpty { Filtro.nombreHablado(cuenta.ifEmpty { ajustes.usuario }, "amigo", emptySet()) }
+    fun apodo(): String = ajustes.apodo.trim().ifEmpty { Filtro.nombreHablado(cuenta.ifEmpty { ajustes.usuario }, "amigo", emptySet()).let { if (it == Filtro.SIN_NOMBRE) "amigo" else it } }
 
     private fun revisa() {
         val d = datos ?: return
@@ -324,7 +324,7 @@ object Motor {
             val l = d.primeros(m, 3)
             if (l.isNotEmpty()) r.add("\n$t\n" + l.withIndex().joinToString("\n") { (i, x) -> "${i + 1}. ${x.nombre}: ${n(x.cuanto)}" })
         }
-        if (animador.apartados.isNotEmpty()) r.add("\nApartados\n" + animador.apartados.takeLast(30).joinToString("\n") { "Producto ${it.producto}: ${it.quien} (@${it.usuario})" + if (it.espera) ", en espera" else "" })
+        if (animador.apartados.isNotEmpty()) r.add("\nApartados\n" + animador.apartados.takeLast(30).joinToString("\n") { "Producto ${it.producto}: ${Filtro.nombreEscrito(it.quien, it.usuario)} (@${it.usuario})" + if (it.espera) ", en espera" else "" })
         if (d.llegoTarde) r.add("\nLos rankings y las monedas cuentan desde que se conectó la app.")
         return r.joinToString("\n")
     }
