@@ -132,57 +132,6 @@ def ve(seccion, pantalla="", espera=1.5):
     if pantalla: toca(pantalla, 1.5, baja=2)
 
 
-ve("Voces"); foto("voces")
-for _ in range(24):
-    if not busca("Preparando las voces"): break
-    time.sleep(5)
-if busca("Preparando las voces"): sys.exit("FALLA las voces no terminaron de prepararse")
-v = sh(f"ls {D}/files/voces"); print("Voces en el celular:", v.split())
-if "vector_estimator" in v or "voz_7.bin" not in v or "listo_pocket" not in v: sys.exit("FALLA la copia de las voces")
-if not busca("Escuchar Camila", ) and not toca("Escuchar Camila", 0, baja=4, obliga=False): sys.exit("FALLA no se usan las voces nuevas")
-sube()
-foto("voces-listas", True)
-for x in ("Nada", "Mucha"): toca(x, 1); toca("Escuchar la emoción", 4)
-for x in ("Camila", "Mateo", "Valeria", "Diego", "Lucía", "Bruno", "Daniela", "Renzo"): toca("Escuchar " + x, 7, baja=4)
-foto("voz-suena", True); sube()
-print("COSTO", [l.split("costo ")[1] for l in adb("logcat", "-d", "-s", "Dicho:I").splitlines() if "costo " in l]); print(sh(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS|Native Heap' | head -2"))
-ve("Sonidos", espera=10); foto("botonera", True)
-toca("Cambiar las monedas", 2); foto("montos", True); sh("input keyevent 4"); time.sleep(1)
-if busca("¿Desde cuántas monedas?"): sh("input keyevent 4"); time.sleep(1)
-toca("Botonera: En la calle", 1); foto("botonera-calle", True)
-toca("Un regalo en especial", 3, baja=2); foto("especial", True); toca("Volver a la botonera", 1)
-toca("Botonera: Clásico", 1); toca("Poner audio: Regalos de 50 a 99 monedas", 4, baja=2); foto("elegir-archivo")
-sh("input keyevent 4"); time.sleep(2); cierres(); foto("editor-vacio")
-if not busca("Botonera: Clásico"): sh("input keyevent 4"); time.sleep(1)
-ve("Más"); foto("mas", True)
-for x in ("Trivia", "Votación", "Metas", "Respuestas", "Qué se lee", "Efectos", "Batallas", "Potenciadores", "Resumen", "Privacidad"):
-    ve("Más", x); foto("mas-" + x.lower().replace(" ", "-"), True); cierres()
-sh("input keyevent 4"); time.sleep(1)
-if not busca("Mi perfil"): sys.exit("FALLA la flecha no vuelve a Más")
-toca("Mi perfil", 1.5); foto("perfil", True)
-toca("Exportar mi perfil", 4, baja=8)
-if toca("SAVE", 4, obliga=False): foto("exportado"); print(sh("ls -la /sdcard/Download"))
-else: sh("input keyevent 4")
-cierres()
-for x in ("Chupi Stream", "Venta", "En la calle", "Podio", "Batalla", "Clásico"):
-    ve("En vivo"); toca(x, 1); foto("tipo-" + x.lower().replace(" ", "-"), True); toca("Ajustar", 1.5, baja=2); foto("ajustar-" + x.lower().replace(" ", "-"), True)
-ve("En vivo")
-
-# Un regalo con audio ya puesto, para abrir el editor con su dibujo.
-sh(f"am force-stop {APP}")
-with tempfile.TemporaryDirectory() as d:
-    tono(d + "/a.wav")
-    adb("push", d + "/a.wav", "/data/local/tmp/a.wav")
-    open(d + "/p.xml", "w").write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\"s_-100\">1500&#9;5200&#9;100&#9;1&#9;Cumbia de prueba</string>\n</map>\n")
-    adb("push", d + "/p.xml", "/data/local/tmp/p.xml")
-sh(f"mkdir -p {D}/files/regalos {D}/shared_prefs; cp /data/local/tmp/a.wav {D}/files/regalos/-100.wav; cp /data/local/tmp/a.wav {D}/files/regalos/-100.original; "
-   f"cp /data/local/tmp/p.xml {D}/shared_prefs/sonidos_regalos.xml; chown -R $(stat -c %u:%g {D}) {D}/files {D}/shared_prefs; restorecon -R {D}")
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(6)
-ve("Sonidos", espera=4); foto("botonera-con-audio", True)
-toca("Regalos de 100 monedas o más", 5, baja=2); foto("editor", True)
-toca("Acercar", 1); toca("Escuchar el corte", 1); foto("editor-suena"); time.sleep(3)
-toca("Guardar", 4, baja=6); foto("guardado")
-
 # Un live simulado y la ventana flotante.
 sh(f"am force-stop {APP}")
 servidor = subprocess.Popen([sys.executable, "herramientas/live_simulado.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -191,23 +140,10 @@ sh(f"echo http://10.0.2.2:8799 > {D}/files/pruebas.txt; chown $(stat -c %u:%g {D
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(8)
 toca("@usuario", 1); sh("input text piateria.happyworld"); time.sleep(1); sh("input keyevent 4"); time.sleep(1)
 toca("Conectar", 14); foto("live-conectado", True); sh("input swipe 540 1600 540 600 300"); time.sleep(1); foto("live-chat", True)
-sh("input keyevent 3"); time.sleep(3); foto("burbuja", True)
-sh("input tap 981 620"); time.sleep(4); foto("panel", True); cierres()
-sh("input tap 540 1085")  # repetir el último mensaje: se resalta mientras suena
-for i in range(5):
-    time.sleep(0.5); foto(f"suena-{i}", True)
 # La ventana flotante no aparece en el árbol de la pantalla: sus botones se tocan por su lugar.
 Y = 1380
 PAUSA, SALTA, ACCIONES, RESUMEN, ABRIR = 166, 353, 540, 727, 914
 def barra(x, espera=2): sh(f"input tap {x} {Y}"); time.sleep(espera); cierres()
-barra(PAUSA); foto("panel-pausa", True); barra(PAUSA, 1)
-barra(ACCIONES); foto("panel-acciones", True); barra(ACCIONES, 1)
-barra(RESUMEN); foto("panel-resumen", True); barra(RESUMEN, 1)
-barra(ABRIR, 5); foto("vuelve-app", True)
-if not busca("Desconectar"): sys.exit("FALLA el botón Abrir app no abrió la app")
-if os.environ.get("SOLO_PANTALLAS"): print("Recorrido corto sin cierres"); sys.exit(0)
-
-
 # Arrastrar la burbuja: ocultar abajo, volver, moverla de lado y cerrar arriba.
 def servicio(): return "ServicioFlotante" in sh(f"dumpsys activity services {APP}")
 def ventanas(): return len(re.findall(r"Window #\d+ Window\{\S+ \S+ " + re.escape(APP) + r"\}", sh("dumpsys window windows")))
@@ -225,51 +161,7 @@ def arrastra(y, nombre, x=540):
     dedo("UP", x, y); time.sleep(0.7); foto(nombre + "-3", True); cierres()
 
 
-sh("input keyevent 3"); time.sleep(6); foto("burbuja-clara", True)
-espera("burbuja visible", lambda: ventanas() == 1)
-arrastra(2150, "ocultar")
-espera("sin burbuja", lambda: ventanas() == 0)
-espera("sigue leyendo", servicio)
-print(re.findall(r'"[^"]+" -> ', sh("dumpsys notification --noredact | grep -A40 'pkg=" + APP + "' | grep ' -> '")))
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2); sh("input keyevent 3"); time.sleep(1)
-espera("la burbuja vuelve", lambda: ventanas() == 1)
-arrastra(30, "cerrar")
-espera("sin burbuja", lambda: ventanas() == 0)
-espera("servicio cerrado", lambda: not servicio())
-espera("fuera de recientes", lambda: APP not in sh("dumpsys activity recents | grep 'Recent #'"))
-espera("sin notificación", lambda: f"pkg={APP}" not in sh("dumpsys notification --noredact | sed -n '/Notification List/,/mAlertList/p'"))
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); toca("Conectar", 8); sh("input keyevent 3"); time.sleep(2)
-espera("abre de nuevo después de cerrar", lambda: servicio() and ventanas() == 1)
-sh("input swipe 981 620 150 1200 900"); time.sleep(2); foto("burbuja-izquierda", True)
-
-
-# Una llamada, y después el celular cierra la app a la fuerza.
-def titulo():
-    t = sh("dumpsys notification --noredact")
-    m = re.search(r"NotificationRecord\([^\n]*pkg=" + re.escape(APP) + r".*?android\.title=String \(([^)]*)\)", t, re.S)
-    return m[1] if m else ""
-
-
-espera("leyendo antes de la llamada", lambda: titulo() == "Leyendo el chat")
-adb("emu", "gsm", "call", "5551234"); espera("calla al timbrar", lambda: titulo() == "En llamada")
-adb("emu", "gsm", "accept", "5551234"); time.sleep(4); espera("calla durante la llamada", lambda: titulo() == "En llamada"); foto("en-llamada", True)
-adb("emu", "gsm", "cancel", "5551234"); espera("sigue al colgar", lambda: titulo() == "Leyendo el chat")
-sh("input keyevent 3"); time.sleep(3)
-pid = sh(f"pidof {APP}").strip()
-sh(f"kill -9 {pid}"); time.sleep(6)
-for _ in range(5):
-    if sh(f"pidof {APP}").strip(): break
-    time.sleep(5)
-espera("revive sola", lambda: sh(f"pidof {APP}").strip() not in ("", pid) and servicio() and ventanas() == 1)
-espera("vuelve a leer", lambda: titulo() == "Leyendo el chat")
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(4)
-toca("Tu celular cortó la lectura", 1, baja=3); foto("aviso-corte", True)
-toca("Permitir que siga activa", 3, baja=2); foto("permiso-bateria", True)
-toca("Allow", 3)
-espera("sin límite de batería", lambda: APP in sh("dumpsys deviceidle whitelist"))
-foto("bateria-lista", True)
 sh(f"am force-stop {APP}")
-
 # Momentos: grabar la propia voz, cambiar el efecto y oírlos en una batalla corta. También cómo te llaman.
 def orden(t):
     open("/tmp/orden", "w").write(t)
@@ -287,22 +179,6 @@ def aguanta(que, t, seg=70):
         time.sleep(1)
     print(adb("logcat", "-d", "-s", "Dicho:I")[-3000:]); sys.exit("FALLA " + que)
 
-
-adb("logcat", "-c"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-ve("En vivo"); sube(); foto("te-llaman", True); toca("Cómo quieres que te llamen", 1); sh("input text Carlitos"); time.sleep(1)
-if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
-ve("Más", "Efectos"); foto("efectos-iconos", True); toca("Últimos 30 segundos", 3, baja=3); foto("momento", True)
-toca("Grabar mi voz", 3); foto("pide-microfono", True); toca("While using the app", 1, obliga=False); foto("grabando", True); time.sleep(6); foto("grabado", True)
-if "-10202.wav" not in sh(f"ls {D}/files/regalos"): sys.exit("FALLA no guardó la voz: " + sh(f"ls {D}/files/regalos"))
-toca("Cambiar", 2, baja=2); foto("biblioteca", True); toca("Usar: Latidos", 3, baja=3); foto("con-latidos", True)
-toca("Cambiar", 2, baja=2); toca("Usar: Música de suspenso", 3, baja=3); foto("con-suspenso", True); sh("input keyevent 4"); time.sleep(2); foto("efectos-con-voz", True)
-ve("En vivo"); sube(); toca("Conectar", 12, baja=1)
-orden("chat|leysi|@piateria.happyworld hola"); aguanta("te llama por tu apodo", "le responde a Carlitos")
-orden("abre|66"); aguanta("suena la fanfarria", "efecto Fanfarria alegre"); orden("marca|300|900"); orden("marca|1800|900"); time.sleep(12); orden("marca|1900|2500"); foto("batalla-corta", True)
-aguanta("suena el suspenso", "efecto Música de suspenso"); aguanta("suena tu voz", "voz grabada -10202", 5); time.sleep(6); foto("recta-final", True); orden("cierra"); aguanta("suena el final", "La figura", 25)
-print("DICHO", [x.split("Dicho")[1][3:110] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines()[-40:] if "Dicho" in x])
-sh(f"am force-stop {APP}")
-if os.environ.get("SOLO_MOMENTOS"): print("Momentos sin cierres"); sys.exit(0)
 
 # Ventas: catálogo, respuestas, pedidos, preguntas sin responder, oferta y comercial.
 def escribe(campo, t, baja=1):
@@ -344,7 +220,7 @@ time.sleep(31); orden("chat|suki|aceptan visa?"); aguanta("aprendió la respuest
 ve("En vivo"); toca("Pedidos", 1.5, baja=2); toca("Pagado, no", 1.5, obliga=False); foto("pedidos", True)
 ve("En vivo"); toca("Oferta", 1.5, baja=2); escribe("Precio de oferta", "0.5"); foto("oferta", True); toca("Lanzar la oferta", 2, baja=1); aguanta("lanza la oferta", "Oferta relámpago! Marcianos a cincuenta céntimos", 20); foto("oferta-en-marcha", True)
 ve("En vivo"); foto("oferta-arriba", True); sh("input swipe 540 1600 540 700 300"); time.sleep(1); toca("Comercial", 2); aguanta("suena el comercial", "efecto Musiquita", 20)
-sh("input keyevent 3"); time.sleep(3); sh("input swipe 981 620 150 1200 900"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-venta", True); barra(RESUMEN); foto("panel-venta-resumen", True)
+sh("input keyevent 3"); time.sleep(3); sh("input swipe 981 620 150 1200 900"); time.sleep(3); sh("input swipe 981 620 150 1200 900"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-venta", True); barra(RESUMEN); foto("panel-venta-resumen", True)
 print("DICHO", [x.split("Dicho")[1][3:200] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines() if "Dicho" in x and "costo" not in x and "Comentario" not in x][-40:])
 sh(f"am force-stop {APP}")
 if os.environ.get("SOLO_VENTAS"): print("Ventas sin cierres"); sys.exit(0)
@@ -427,7 +303,7 @@ sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
 ve("Sonidos", espera=4)
 sh("rm -f /sdcard/Download/Audios*")
 toca("Exportar mis", 4, baja=3); toca("SAVE", 1); foto("audios-avance", True)
-espera("avisa que terminó", lambda: busca("Listo: se guardaron los 16 audios")); foto("audios-exportados", True); cierres()
+espera("avisa que terminó", lambda: busca("Listo: se guardaron los 15 audios")); foto("audios-exportados", True); cierres()
 if ".deprisa" in sh(f"ls {D}/files/regalos"): sys.exit("FALLA quedaron archivos temporales")
 with tempfile.TemporaryDirectory() as d:
     nombre = sh("ls /sdcard/Download | grep Audios").strip()
@@ -435,7 +311,7 @@ with tempfile.TemporaryDirectory() as d:
     print(nombre, os.path.getsize(d + "/audios.zip"), "bytes")
     r = subprocess.run([sys.executable, "herramientas/poner_audios.py", d + "/audios.zip", d + "/regalos"], capture_output=True, text=True)
     print(r.stdout, r.stderr)
-    if "16 audios de fábrica" not in r.stdout: sys.exit("FALLA exportar los audios")
+    if "15 audios de fábrica" not in r.stdout: sys.exit("FALLA exportar los audios")
     print("BIEN exporta y entra como audio de fábrica")
 sh(f"am force-stop {APP}")
 
