@@ -1,0 +1,14 @@
+name: Muestras de voces
+on:
+  push:
+    branches: [prueba-voces]
+permissions:
+  contents: read
+jobs:
+  muestras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q sherpa-onnx==2.0.4 huggingface_hub numpy soundfile scipy || pip install -q sherpa-onnx huggingface_hub numpy soundfile scipy
+      - run: python3 herramientas/muestras_voces.py
