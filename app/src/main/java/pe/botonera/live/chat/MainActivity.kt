@@ -119,8 +119,8 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual); b.putString("dentro", dentro) }
 
     private lateinit var venta: PantallaVenta
-    private fun vuelve() { if (dentro == "producto") venta.guardaAlSalir(); ve(cual, if (dentro == "producto" || dentro == "varios") "catalogo" else "") }
-    private fun ve(seccion: Int, pantalla: String = "") { cual = seccion; dentro = pantalla; editando = false; escondeTeclado(); arma() }
+    private fun vuelve() { ve(cual, if (dentro == "producto" || dentro == "varios") "catalogo" else "") }
+    private fun ve(seccion: Int, pantalla: String = "") { if (dentro == "producto" || dentro == "varios") venta.guardaAlSalir(); cual = seccion; dentro = pantalla; editando = false; escondeTeclado(); arma() }
 
     @Deprecated("Android antiguo")
     override fun onBackPressed() {
