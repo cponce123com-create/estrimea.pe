@@ -21,7 +21,7 @@ class Sonido(val id: Long, val titulo: String, val desdeMs: Int, val hastaMs: In
 }
 
 /** Guarda los audios de los regalos y cómo se dice cada uno. Se llama desde el hilo principal, salvo los archivos. */
-class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true }) {
+class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.MONTOS }, private val usaFabrica: () -> Boolean = { true }) {
     private val p = contexto.applicationContext.getSharedPreferences("sonidos_regalos", Context.MODE_PRIVATE)
     private val carpeta = File(contexto.filesDir, "regalos").also { it.mkdirs() }
 
@@ -96,13 +96,18 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
      */
     fun para(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive = TipoLive.CLASICO): Sonido? = delTipo(r, valor, catalogo, t) ?: de(r.id) ?: con().firstOrNull { id ->
         (catalogo.busca(id) ?: fabrica[id]?.regalo)?.let { it.monedas == r.monedas && it.nombre.equals(r.nombre, true) } == true
-    }?.let { de(it) } ?: RANGOS.firstOrNull { valor in it.desde..it.hasta }?.let { de(it.id) }
+    }?.let { de(it) } ?: porMonedas(valor) { de(it) }
+
+    /** El sonido del nivel que alcanza. Si ese nivel está vacío, vale el de más abajo. */
+    private fun porMonedas(valor: Int, de: (Long) -> Sonido?): Sonido? { for (n in niveles().asReversed()) if (valor >= n.desde) de(n.id)?.let { return it }; return null }
+
+    fun niveles(): List<Nivel> = Nivel.de(montos())
 
     private fun delTipo(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive): Sonido? {
         if (t == TipoLive.CLASICO) return null
         solo(r.id, t)?.let { return it }
         for (id in con(t)) if (id > 0) catalogo.busca(id)?.let { if (it.monedas == r.monedas && it.nombre.equals(r.nombre, true)) return solo(id, t) }
-        RANGOS.firstOrNull { valor in it.desde..it.hasta }?.let { solo(it.id, t) }?.let { return it }
+        porMonedas(valor) { solo(it, t) }?.let { return it }
         // En Chupi Stream, lo que no tiene audio de ese live suena a botella, con los dos que trae la app.
         return if (t == TipoLive.CHUPI && valor in 0..99) de(if (valor < 10) DESTAPE else BOTELLA) else null
     }
@@ -123,8 +128,6 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
         return n
     }
 
-    /** Un audio para todos los regalos de cierto precio. Se guardan como si fueran regalos, con número negativo. */
-    class Rango(val desde: Int, val hasta: Int, val id: Long, val nombre: String)
 
     companion object {
         const val DESTAPE = 5655L
@@ -160,9 +163,6 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
             Momento(Metas.CUMPLIDA, "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!"),
             Momento(Juegos.ACIERTO, "Respuesta correcta", "¡María acertó!"))
 
-        val RANGOS = listOf(
-            Rango(100, Int.MAX_VALUE, -100, "De 100 monedas para arriba"),
-            Rango(50, 99, -50, "De 50 a 99 monedas"))
     }
 
     fun guarda(s: Sonido) {
@@ -361,5 +361,30 @@ object Audios {
         inicio.position(44)
         b.asShortBuffer().get(r)
         return VozNatural.Audio(r, hz)
+    }
+}
+
+/** Un botón de la botonera: suena con todos los regalos desde cierta cantidad de monedas. El [id] no cambia aunque cambie el monto. */
+class Nivel(val id: Long, val desde: Int, val hasta: Int) {
+    val corto: String get() = if (hasta == Int.MAX_VALUE) "$desde+" else "$desde"
+    val nombre: String get() = when {
+        hasta == Int.MAX_VALUE -> "Regalos de $desde monedas o más"
+        hasta == desde -> if (desde == 1) "Regalos de 1 moneda" else "Regalos de $desde monedas"
+        else -> "Regalos de $desde a $hasta monedas"
+    }
+
+    companion object {
+        /** Los números con que se guarda cada nivel. -50 y -100 ya existían: así nadie pierde sus audios. */
+        private val IDS = longArrayOf(-1, -5, -10, -20, -30, -50, -100)
+        val MONTOS = listOf(1, 5, 10, 20, 30, 50, 100)
+
+        fun esNivel(id: Long): Boolean = id in IDS
+
+        /** Acepta siete montos en orden; si no lo están, usa los de siempre. */
+        fun de(montos: List<Int>): List<Nivel> {
+            val m = if (sirven(montos)) montos else MONTOS
+            return m.indices.map { Nivel(IDS[it], m[it], if (it == m.size - 1) Int.MAX_VALUE else m[it + 1] - 1) }
+        }
+        fun sirven(m: List<Int>): Boolean = m.size == IDS.size && m[0] >= 1 && m.zipWithNext().all { (a, b) -> a < b }
     }
 }

@@ -7,12 +7,11 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 - Lee el chat de cualquier persona que esté en vivo, solo con su nombre de usuario y sin contraseña.
 - Usa 24 voces naturales que se generan en el celular, sin internet ni límite, con pronunciación latina. Cada persona conserva la suya.
 - Reconoce el ánimo de cada comentario y lo expresa: alegre, emocionada, triste, cariñosa, seria, molesta o con risa.
-- Si quieres, usa voces de Perú, México, Colombia y otros países por internet, con tu propia llave gratuita de Azure Speech.
 - En las respuestas con arroba dice quién le responde a quién.
-- Dice los regalos en español y permite ponerles un audio recortado en la app, uno por uno o por precio.
-- Tiene seis tipos de live que se cambian con un botón: Clásico, Batallas, Podio, Chupi Stream, Venta y En la calle. Cada uno trae sus cronómetros, juegos y audios.
+- Dice los regalos en español y los convierte en una botonera: siete botones por precio (1, 5, 10, 20, 30, 50 y 100 monedas, que se pueden cambiar) y, si quieres, un audio para un regalo en especial.
+- Tiene seis tipos de live que se cambian con un botón: Clásico, Batallas, Podio, Chupi Stream, Venta y En la calle. Cada uno trae sus cronómetros, sus botones en la ventana flotante y su propia botonera.
 - Contesta en voz alta las preguntas de siempre (de dónde eres, cuánto cuesta, si haces envíos) con lo que tú escribas.
-- Hace sorteos, ruleta, retos por regalo, turnos, pedidos musicales y anota quién apartó cada producto.
+- Hace sorteos, ruleta, turnos, pedidos musicales y anota quién apartó cada producto.
 - Muestra el resumen del live con las monedas solo en tu pantalla. En voz alta no las dice, salvo que lo actives.
 - Narra las batallas: marcador, tiempo, quién más aporta, retos, tarjetas y resultado. Los potenciadores llevan el nombre que tú elijas. El público puede predecir quién gana y votar un castigo.
 - Hace trivia y votaciones que se responden en el chat, y celebra metas de público, seguidores y taps.
@@ -45,14 +44,18 @@ Con cada versión nueva, sube de uno en uno `versionCode` en `app/build.gradle.k
 
 La app puede traer audios para los regalos. Cada persona puede cambiarlos, quitarlos o apagarlos todos.
 
-1. En la app, pon los audios en la pestaña **Regalos** y toca **Exportar mis audios**.
+1. En la app, pon los audios en **Sonidos** y toca **Exportar mis audios**.
 2. Ejecuta `python3 herramientas/poner_audios.py "Audios Estrimea AAAA-MM-DD.zip"`. Los deja en `app/src/main/assets/regalos/`.
 3. Ejecuta `python3 herramientas/poner_audios.py --parejo` para que todos suenen igual de fuerte.
 4. Sube la versión y compila.
 
 ## Audios por tipo de live
 
-En la pestaña **Regalos** se elige para qué tipo de live es cada audio. Se guardan con el número del regalo más un salto (`Sonidos.clave`), así viajan en el perfil y también pueden venir de fábrica.
+En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el número del regalo más un salto (`Sonidos.clave`), así viajan en el perfil y también pueden venir de fábrica. Los botones de la botonera usan los números de `Nivel.IDS`; cambiar sus monedas no toca los audios. Un botón vacío usa el de más abajo.
+
+## Dibujos
+
+`herramientas/dibujos.py` crea las ilustraciones de los tipos de live y los iconos de `res/drawable`.
 
 ## Trivia
 
@@ -83,7 +86,7 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `TikTokLive.kt` | Busca el live, se conecta y recibe lo que pasa |
 | `Socket.kt`, `Proto.kt` | Conexión y formato de los mensajes |
 | `Filtro.kt`, `Respuestas.kt` | Qué se lee, cómo se limpia y quién le responde a quién |
-| `Regalos.kt`, `Imagenes.kt`, `PanelRegalos.kt` | Lista de regalos |
+| `Regalos.kt`, `Imagenes.kt`, `PanelRegalos.kt` | Botonera y lista de regalos |
 | `Sonidos.kt`, `SonidoActivity.kt`, `OndaView.kt` | Audios de los regalos y su editor |
 | `Batalla.kt`, `Registro.kt` | Narrador de batallas y registro de lo que envía TikTok durante cada una |
 | `Juegos.kt`, `PantallaJuegos.kt` | Trivia, votación y metas |
@@ -91,7 +94,6 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Contesta.kt` | Respuestas automáticas |
 | `Estadisticas.kt`, `Resumidor.kt` | Datos del live e informes |
 | `Emocion.kt` | Ánimo de cada comentario, pronunciación latina y números en palabras |
-| `VozNube.kt` | Voces latinas de Azure Speech |
 | `Potenciadores.kt` | Nombres de los potenciadores de las batallas |
 | `Lector.kt`, `VozNatural.kt`, `VozSistema.kt`, `Parlante.kt` | Cola de lectura, voces y reproducción |
 | `Perfil.kt` | Exportar y recuperar |
@@ -104,13 +106,9 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 
 `com/k2fsa/sherpa/onnx/Tts.kt` pertenece al motor de voz. No cambies su nombre ni sus campos: el motor los busca así.
 
-## Voces por internet
-
-Cada persona pone su propia llave de Azure Speech en la pestaña **Voces**. El plan Free F0 da 500 000 letras al mes y 20 frases por minuto. La llave se guarda solo en ese celular, no va en el perfil exportado y nunca debe subirse a este repositorio. Si Azure falla o se acaba el cupo, leen las voces del celular.
-
 ## Nombres de los potenciadores
 
-Se cambian en la app (**Juegos > Potenciadores**) o, para todos, en el panel del servidor. El nombre que alguien pone en su celular vale más que el del panel.
+Se cambian en la app (**Más > Potenciadores**) o, para todos, en el panel del servidor. El nombre que alguien pone en su celular vale más que el del panel.
 
 ## Conexión con TikTok
 
@@ -120,3 +118,4 @@ No es oficial y puede dejar de funcionar si TikTok cambia algo. La firma que exi
 
 - Voces: Supertonic 3, de Supertone Inc., con licencia OpenRAIL-M. `voces.bin` incluye las 10 voces del modelo y 14 mezclas hechas con `herramientas/mezclar_voces.py`. Quien reciba la app debe respetar las restricciones de uso de esa licencia: https://huggingface.co/Supertone/supertonic-3
 - Motor: sherpa-onnx (Apache 2.0) y ONNX Runtime (MIT), compilados para Android por el paquete `@siteed/sherpa-onnx.rn` (MIT).
+- Iconos: Material Icons, de Google (Apache 2.0).

@@ -79,7 +79,7 @@ object Motor {
             interrumpida = ajustes.leyendoA
             ajustes.leyendoA = ""
         }
-        sonidos = Sonidos(c.applicationContext) { ajustes.deFabrica }
+        sonidos = Sonidos(c.applicationContext, { ajustes.montos }) { ajustes.deFabrica }
         catalogo = Catalogo(c.applicationContext, ajustes) { avisa() }
         lector = Lector(c.applicationContext, ajustes) { avisa() }
         historial = Historial({ ajustes.batallas }) { ajustes.batallas = it }
@@ -264,7 +264,7 @@ object Motor {
         if (juegos.trivia(System.currentTimeMillis(), cuantas)) { avisa(); null } else "No hay preguntas"
     }
 
-    fun lanza(a: Accion): String? = noSePuede() ?: animador.lanza(a, System.currentTimeMillis(), datos).also { avisa() }
+    fun lanza(a: Accion): String? = if (a == Accion.MARCADOR) diceComoVamos() else noSePuede() ?: animador.lanza(a, System.currentTimeMillis(), datos).also { avisa() }
 
     /** Cambia todo de una vez: cronómetros, botones, audios y retos. */
     fun ponTipo(t: TipoLive) {
@@ -386,8 +386,7 @@ object Motor {
         version++
         if (e.tipo == Tipo.REGALO) {
             val s = sonidoDe(e)
-            val reto = if (lector.callado) "" else animador.regalo(e, regalo(e).let { (if (it.monedas > 0) it.monedas else e.monedas).toLong() * maxOf(1, e.cantidad) }, ajustes.conRetos(), System.currentTimeMillis())
-            lector.regalo(((if (s == null || s.gracias) frase.orEmpty() else "") + " " + reto).trim(), e.usuario, s?.let { audio(it) }, e)
+            lector.regalo(if (s == null || s.gracias) frase.orEmpty() else "", e.usuario, s?.let { audio(it) }, e)
         } else if (frase != null) {
             lector.di(frase, e.usuario, false, e)
             if (e.tipo == Tipo.CHAT && ajustes.responde && e.respondeA.isEmpty() && !e.usuario.equals(cuenta, true))
@@ -429,7 +428,7 @@ object Motor {
         val propio = sonidos.solo(r.id, t) ?: sonidos.de(r.id)
         val s = propio ?: Sonidos.PRESTADOS[r.id]?.let { sonidos.de(it) }
         val juego = Sonidos.DE_JUEGOS.firstOrNull { it.id == r.id }
-        val t = if (propio != null && !propio.gracias) "" else if (juego != null) juego.ejemplo else if (s == null || s.gracias) "María regaló " + (if (r.id < 0) "un regalo de ${-r.id} monedas" else Decir.regalo(comoSeDice(r), 1)) + ". ¡Muchas gracias!" else ""
+        val t = if (propio != null && !propio.gracias) "" else if (juego != null) juego.ejemplo else if (s == null || s.gracias) "María regaló " + (if (r.id < 0) (sonidos.niveles().firstOrNull { it.id == r.id }?.let { n -> if (n.desde == 1) "un regalo de una moneda" else "un regalo de ${n.desde} monedas" } ?: "un regalo") else Decir.regalo(comoSeDice(r), 1)) + ". ¡Muchas gracias!" else ""
         lector.pruebaRegalo(t, s?.let { audio(it) })
     }
 

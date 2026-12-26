@@ -31,20 +31,27 @@ class MainActivity : Activity() {
     private lateinit var juegos: PantallaJuegos
     private lateinit var puerta: Puerta
     @Volatile private var bloqueada = false
-    private val pestanas = ArrayList<TextView>()
-    private var cual = 0
+    private val pestanas = ArrayList<LinearLayout>()
+    /** La sección de abajo que se ve: VIVO, SONIDOS, VOCES o MAS. */
+    private var cual = VIVO
+    /** Una pantalla abierta desde un botón, con flecha para volver. Vacío: ninguna. */
+    private var dentro = ""
+    private lateinit var cabeza: LinearLayout
+    private var pideCuenta: View? = null
+    private var ficha: View? = null
+    private var pasa: TextView? = null
+    private var editando = false
 
     // Piezas de la pestaña Live que cambian solas.
     private var estado: TextView? = null
     private var detalle: TextView? = null
-    private var punto: View? = null
     private var foto: Foto? = null
     private var campo: EditText? = null
     private var sinAbrir: View? = null
     private var bateria: LinearLayout? = null
     private var comoBateria = ""
     private var eraLibre = false
-    private var acciones: LinearLayout? = null
+    private var acciones: View? = null
     private var permiso: View? = null
     private var sinVoz: View? = null
     private var aviso: View? = null
@@ -66,23 +73,11 @@ class MainActivity : Activity() {
         val antes = puerta.descarga
         if (b == null) Puerta.aparte({ if (puerta.saluda()) bloqueada = true }) {
             Motor.nombresDelPanel = puerta.potenciadores
-            if (!isDestroyed) if (bloqueada) { Motor.para(); startActivity(Intent(this, PuertaActivity::class.java)); finish() } else if (cual == 0 && puerta.descarga != antes) arma()
+            if (!isDestroyed) if (bloqueada) { Motor.para(); startActivity(Intent(this, PuertaActivity::class.java)); finish() } else if (cual == VIVO && dentro.isEmpty() && puerta.descarga != antes) arma()
         }
         volumeControlStream = AudioManager.STREAM_MUSIC
         val todo = columna().apply { setBackgroundColor(Tema.FONDO); fitsSystemWindows = true }
-        val cabeza = fila().apply { setPadding(dp(20), dp(16), dp(20), dp(8)) }
-        val textos = columna()
-        textos.pon(letra(getString(R.string.app_name), 24f, Tema.TEXTO, true))
-        textos.pon(letra("Lee en voz alta los comentarios de un live", 14f, Tema.SUAVE), arriba = 2)
-        cabeza.pon(textos, 0, -2, 1f)
-        todo.pon(cabeza)
-        val barra = fila().apply { setPadding(dp(12), dp(8), dp(12), dp(8)) }
-        for ((i, n) in listOf("Live", "Voces", "Regalos", "Juegos", "Informes", "Ajustes").withIndex()) {
-            // En dp y no en sp: con la letra del celular agrandada, seis nombres no caben.
-            val t = letra(n, 13f, Tema.TEXTO, true).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f); gravity = Gravity.CENTER; maxLines = 1; setOnClickListener { cual = i; arma() } }
-            pestanas.add(barra.pon(t, 0, 48, 1f, izquierda = if (i > 0) 2 else 0))
-        }
-        todo.pon(barra)
+        cabeza = todo.pon(fila().apply { setPadding(dp(16), dp(12), dp(16), dp(6)); minimumHeight = dp(60) })
         cuerpo = columna().apply { setPadding(dp(16), dp(8), dp(16), dp(32)) }
         rollo = todo.pon(ScrollView(this).apply { addView(cuerpo); isFillViewport = true }, -1, 0, 1f)
         regalos = PanelRegalos(this, { edita(it, true, regalos.tipo) }, { edita(it, false, regalos.tipo) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
@@ -91,8 +86,18 @@ class MainActivity : Activity() {
             val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
             pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Estrimea $hoy.txt"), EXPORTA_BATALLAS)
         }
+        val barra = todo.pon(fila().apply { background = forma(Tema.PIEZA, 0); setPadding(dp(8), dp(6), dp(8), dp(6)) })
+        for ((k, x) in listOf(R.drawable.ic_vivo to "En vivo", R.drawable.ic_sonidos to "Sonidos", R.drawable.ic_voces to "Voces", R.drawable.ic_apps to "Más").withIndex())
+            pestanas.add(barra.pon(columna().apply {
+                setGravity(Gravity.CENTER)
+                pon(android.widget.ImageView(context).apply { setImageResource(x.first) }, 26, 26)
+                pon(letra(x.second, 12f, Tema.SUAVE, true).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f); maxLines = 1 }, -2, arriba = 2)
+                contentDescription = x.second
+                setOnClickListener { ve(k) }
+            }, 0, 58, 1f, izquierda = if (k > 0) 4 else 0))
         setContentView(todo)
-        cual = b?.getInt("cual") ?: 0
+        cual = b?.getInt("cual") ?: VIVO
+        dentro = b?.getString("dentro").orEmpty()
         if (b != null || !va(intent)) arma()
     }
 
@@ -101,14 +106,7 @@ class MainActivity : Activity() {
     /** Abre la parte que se pidió desde la ventana flotante. */
     private fun va(i: Intent?): Boolean {
         when (i?.getStringExtra(IR)) {
-            CUENTA -> {
-                cual = 0; arma()
-                campo?.apply {
-                    requestFocus(); selectAll()
-                    postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(this, 0) }, 250)
-                }
-            }
-            AJUSTES -> { cual = 5; escondeTeclado(); arma() }
+            CUENTA -> ve(VIVO)
             else -> return false
         }
         return true
@@ -116,7 +114,15 @@ class MainActivity : Activity() {
 
     override fun onPause() { alFrente = false; super.onPause() }
 
-    override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual) }
+    override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual); b.putString("dentro", dentro) }
+
+    private fun ve(seccion: Int, pantalla: String = "") { cual = seccion; dentro = pantalla; editando = false; escondeTeclado(); arma() }
+
+    @Deprecated("Android antiguo")
+    override fun onBackPressed() {
+        if (cual == SONIDOS && regalos.atras()) return
+        if (dentro.isNotEmpty()) ve(cual) else if (cual != VIVO) ve(VIVO) else @Suppress("DEPRECATION") super.onBackPressed()
+    }
 
     override fun onDestroy() { if (this::regalos.isInitialized) regalos.cierra(); super.onDestroy() }
 
@@ -133,13 +139,13 @@ class MainActivity : Activity() {
         alFrente = true
         // Al volver de Ajustes, puede haber cambiado el permiso, la batería o las voces instaladas.
         val libre = Cuidado.libre(this)
-        if (cual == 5 && libre != eraLibre) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
+        if (dentro == "lectura" && libre != eraLibre) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
         eraLibre = libre
         if (faltaVoz()) Motor.lector.sistema.arranca()
         if (Motor.encendido) ServicioFlotante.enciende(this)
         regalos.olvida()
         // Al volver del editor de audio, se muestra el título nuevo.
-        if (cual == 3) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
+        if (dentro == "efectos") { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
         pinta()
     }
 
@@ -147,19 +153,55 @@ class MainActivity : Activity() {
         for ((i, t) in pestanas.withIndex()) {
             val activa = i == cual
             t.isSelected = activa
-            t.setTextColor(if (activa) Tema.TEXTO else Tema.SUAVE)
-            t.background = toque(forma(if (activa) Tema.PIEZA_ALTA else Tema.FONDO, dp(14)), dp(14))
+            val color = if (activa) Tema.SOBRE_MENTA else Tema.SUAVE
+            (t.getChildAt(0) as? android.widget.ImageView)?.imageTintList = ColorStateList.valueOf(color)
+            (t.getChildAt(1) as? TextView)?.setTextColor(color)
+            t.background = toque(if (activa) forma(Tema.MENTA, dp(18)) else null, dp(18))
         }
+        titulo()
         cuerpo.removeAllViews()
-        estado = null; detalle = null; punto = null; foto = null; campo = null; sinAbrir = null; bateria = null; comoBateria = ""; acciones = null; permiso = null; sinVoz = null; aviso = null; chat = null; informe = null
+        estado = null; detalle = null; foto = null; campo = null; sinAbrir = null; bateria = null; comoBateria = ""; acciones = null; permiso = null; sinVoz = null; aviso = null; chat = null; informe = null
+        pideCuenta = null; ficha = null; pasa = null
         pintada = -1; botones = ""; tablero = null; visto = ""
         estadoVoz = comoVoz()
-        rollo.muestra(cual != 2)
-        regalos.vista.muestra(cual == 2)
-        when (cual) { 0 -> live(); 1 -> voces(); 2 -> { escondeTeclado(); Motor.catalogo.actualiza() }; 3 -> { escondeTeclado(); juegos.arma(cuerpo) }; 4 -> informes(); else -> { filtros(); perfil(); privacidad() } }
+        val lista = cual == SONIDOS && dentro.isEmpty()
+        rollo.muestra(!lista)
+        regalos.vista.muestra(lista)
+        when {
+            dentro == "resumen" -> informes()
+            dentro == "lectura" -> filtros()
+            dentro == "perfil" -> perfil()
+            dentro == "privacidad" -> privacidad()
+            dentro.isNotEmpty() -> juegos.arma(cuerpo, dentro)
+            cual == VIVO -> live()
+            cual == SONIDOS -> Motor.catalogo.actualiza()
+            cual == VOCES -> voces()
+            else -> mas()
+        }
         rollo.scrollTo(0, 0)
         pinta()
     }
+
+    private fun titulo() {
+        cabeza.removeAllViews()
+        if (dentro.isNotEmpty()) {
+            cabeza.pon(icono(R.drawable.ic_volver, "Volver") { ve(cual) }, 44, 44)
+            val n = if (dentro == "tipo") Motor.ajustes.tipoLive.nombre else MENU.firstOrNull { it.clave == dentro }?.nombre.orEmpty()
+            cabeza.pon(letra(n, 22f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 6)
+        } else cabeza.pon(letra(listOf(getString(R.string.app_name), "Botonera", "Voces", "Más")[cual], 26f, Tema.TEXTO, true), 0, -2, 1f)
+    }
+
+    // ---------- Más ----------
+
+    private fun mas() {
+        for ((grupo, cosas) in MENU.groupBy { it.grupo }) {
+            cuerpo.pon(letra(grupo, 14f, Tema.SUAVE, true), arriba = if (cuerpo.childCount == 0) 0 else 18)
+            cuerpo.rejilla(cosas.map { x -> ficha(x.dibujo, x.nombre, x.color, 68) { ve(MAS, x.clave) } }, 3, 8, 6)
+        }
+        cuerpo.pon(letra("Estrimea ${Informe.VERSION}", 13f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 24)
+    }
+
+    private class Cosa(val grupo: String, val clave: String, val nombre: String, val dibujo: Int, val color: Int)
 
     // ---------- Live ----------
 
@@ -173,20 +215,26 @@ class MainActivity : Activity() {
             pon(boton("Descargar", true) { abreEnlace(nueva) }, arriba = 12)
         }, arriba = if (informe != null) 12 else 0)
         val t = cuerpo.pon(tarjeta(), arriba = if (informe != null || nueva.isNotEmpty()) 12 else 0)
+        // Conectado: la foto, cómo va y un botón para parar. Sin conectar: solo el usuario y un botón.
         val f = t.pon(fila())
-        punto = f.pon(View(this), 10, 10)
-        foto = f.pon(Foto(this), 52, 52)
-        estado = f.pon(letra("", 18f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 10)
-        detalle = t.pon(letra("", 14f, Tema.SUAVE), arriba = 6)
-        aviso = t.pon(letra("Preparando las voces naturales. La primera vez puede tardar un poco.", 14f, Tema.AMBAR), arriba = 6)
-        t.pon(letra("Usuario de TikTok", 14f, Tema.SUAVE), arriba = 16)
-        val campo = t.pon(campoTexto(a.usuario, "@usuario") { a.usuario = TikTokLive.limpiaUsuario(it); pinta() }, arriba = 6)
+        ficha = f
+        foto = f.pon(Foto(this), 54, 54)
+        val textos = f.pon(columna(), 0, -2, 1f, izquierda = 12)
+        estado = textos.pon(letra("", 17f, Tema.TEXTO, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        detalle = textos.pon(letra("", 14f, Tema.SUAVE).apply { maxLines = 3 }, arriba = 2)
+        f.pon(icono(R.drawable.ic_editar, "Cambiar de cuenta", Tema.SUAVE) { editando = !editando; pinta() }, 44, 48)
+        f.pon(icono(R.drawable.ic_parar, "Desconectar", Tema.ROJO) { Motor.para() }.apply { background = toque(forma(Tema.PIEZA_ALTA, dp(24)), dp(24)) }, 48, 48, izquierda = 2)
+        // El sorteo, el turno o lo próximo del cronómetro: arriba, para verlo sin bajar.
+        pasa = t.pon(letra("", 15f, a.tipoLive.color, true).apply { muestra(false) }, arriba = 10)
+        val pide = t.pon(columna())
+        pideCuenta = pide
+        val campo = pide.pon(campoTexto(a.usuario, "@usuario de TikTok") { a.usuario = TikTokLive.limpiaUsuario(it); pinta() }, arriba = 2)
         campo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_VARIATION_URI
         campo.imeOptions = EditorInfo.IME_ACTION_GO
         campo.setOnEditorActionListener { _, _, _ -> if (otroLive()) conecta() else escondeTeclado(); true }
         this.campo = campo
-        t.pon(letra("El tuyo o el de cualquier persona que esté en vivo ahora. También puedes pegar el enlace. No hace falta contraseña.", 13f, Tema.SUAVE), arriba = 6)
-        acciones = t.pon(columna(), arriba = 16)
+        acciones = pide.pon(boton("Conectar", true) { conecta() }, arriba = 10)
+        aviso = t.pon(letra("Preparando las voces. La primera vez tarda un poco.", 14f, Tema.AMBAR), arriba = 8)
 
         tipoDeLive()
 
@@ -200,7 +248,7 @@ class MainActivity : Activity() {
 
         sinAbrir = cuerpo.pon(tarjeta().apply {
             pon(letra("Vuelve aquí desde la ventana flotante", 17f, Tema.TEXTO, true))
-            pon(letra("Tu celular bloqueó los botones Cuenta y Ajustes. En los permisos de la app, activa «Abrir ventanas nuevas mientras se ejecuta en segundo plano». El nombre puede variar un poco.", 14f, Tema.SUAVE), arriba = 6)
+            pon(letra("Tu celular bloqueó el botón Abrir app. En los permisos de la app, activa «Abrir ventanas nuevas mientras se ejecuta en segundo plano». El nombre puede variar un poco.", 14f, Tema.SUAVE), arriba = 6)
             pon(boton("Abrir permisos") {
                 abre(Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", packageName),
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -212,32 +260,17 @@ class MainActivity : Activity() {
 
         sinVoz = cuerpo.pon(avisoVoces(), arriba = 12)
 
-        cuerpo.pon(letra("Chat", 17f, Tema.TEXTO, true), arriba = 20)
         chat = cuerpo.pon(columna(), arriba = 4)
     }
 
-    /** Un toque y cambian los cronómetros, los botones de la ventana flotante, los retos y los audios. */
+    /** Un toque y cambian los cronómetros, los botones de la ventana flotante y los sonidos. */
     private fun tipoDeLive() {
-        val a = Motor.ajustes
-        val t = cuerpo.pon(tarjeta(), arriba = 12)
-        t.pon(letra("Tipo de live", 17f, Tema.TEXTO, true))
-        val para = letra("", 14f, Tema.SUAVE)
-        val todos = ArrayList<TextView>()
-        fun marca() {
-            for (o in todos) { val si = o.tag == a.tipoLive; o.isSelected = si; o.setTextColor(if (si) Tema.SOBRE_MENTA else Tema.TEXTO); o.background = toque(forma(if (si) Tema.MENTA else Tema.PIEZA_ALTA, dp(14)), dp(14)) }
-            para.text = a.tipoLive.para
-        }
-        for (par in TipoLive.values().toList().chunked(3)) {
-            val f = t.pon(fila(), arriba = 8)
-            for ((i, x) in par.withIndex()) todos.add(f.pon(letra(x.nombre, 14f, Tema.TEXTO, true).apply {
-                gravity = Gravity.CENTER; tag = x; maxLines = 2; setOnClickListener { Motor.ponTipo(x); marca() }
-            }, 0, 52, 1f, izquierda = if (i > 0) 6 else 0))
-        }
-        marca()
-        t.pon(para, arriba = 10)
-        val f = t.pon(fila(), arriba = 10)
-        f.pon(boton("Configurarlo") { cual = 3; arma() }, 0, -2, 1f)
-        f.pon(boton("Sus audios") { regalos.muestra(a.tipoLive); cual = 2; arma() }, 0, -2, 1f, izquierda = 8)
+        val t = Motor.ajustes.tipoLive
+        cuerpo.rejilla(TipoLive.values().map { x -> tarjetaTipo(x, x == t, 92, 15f) { if (x != t) { Motor.ponTipo(x); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } } } }, 2, 10, 14)
+        val c = cuerpo.pon(tarjeta(), arriba = 14)
+        val cosas = t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color) { Motor.lanza(x).let { e -> if (e != null) aviso(e) } } } +
+            ficha(R.drawable.ic_ajustes, "Ajustar", Tema.SUAVE) { ve(VIVO, "tipo") }
+        c.rejilla(cosas, if (cosas.size > 4) 5 else 4, 4, 0)
     }
 
     /** Aparece la primera vez que se lee un live, y de nuevo si el celular llegó a cortar una lectura. */
@@ -286,6 +319,7 @@ class MainActivity : Activity() {
         escondeTeclado()
         if (Motor.ajustes.usuario.isEmpty()) { aviso("Escribe un usuario de TikTok"); return }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(AVISOS) != 0) requestPermissions(arrayOf(AVISOS), 1)
+        editando = false
         Motor.conecta()
         ServicioFlotante.enciende(this)
     }
@@ -301,42 +335,32 @@ class MainActivity : Activity() {
 
     private fun pinta() {
         val l = Motor.lector
-        if (cual == 1) { if (estadoVoz != comoVoz()) arma(); return }
-        if (cual == 2) { regalos.refresca(); return }
-        if (cual == 3) { juegos.pinta(); return }
-        if (cual == 4) { pintaTablero(); return }
-        if (cual != 0) return
+        if (dentro == "resumen") { pintaTablero(); return }
+        if (dentro.isNotEmpty()) { juegos.pinta(); return }
+        if (cual == VOCES) { if (estadoVoz != comoVoz()) arma(); return }
+        if (cual == SONIDOS) { regalos.refresca(); return }
+        if (cual != VIVO) return
         val color = Motor.color()
-        punto?.background = forma(color, dp(5))
-        punto?.muestra(!Motor.encendido)
-        foto?.apply { muestra(Motor.encendido); pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
+        foto?.apply { pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
         sinAbrir?.muestra(Motor.ajustes.noAbre)
         pintaBateria()
-        estado?.text = Motor.comoVa()
-        detalle?.text = when {
-            !Motor.encendido -> "Escribe el usuario de alguien que esté en vivo para escuchar su chat."
-            else -> Motor.detalle
-        }
+        ficha?.muestra(Motor.encendido)
+        estado?.text = "@${Motor.cuenta}"
+        val gente = Motor.viendo()
+        detalle?.text = if (Motor.fase == Fase.EN_VIVO && gente >= 0) "${Numeros.cifra(gente)} viendo · ${Motor.comoVa().removeSuffix(" el chat")}" else if (Motor.fase == Fase.EN_VIVO) Motor.comoVa() else Motor.detalle
+        detalle?.setTextColor(color)
         permiso?.muestra(!Settings.canDrawOverlays(this))
         sinVoz?.muestra(faltaVoz())
         aviso?.muestra(Motor.ajustes.vozNatural && l.natural.estado == VozNatural.Estado.PREPARANDO)
-        // Si cambias el usuario mientras escuchas otro live, vuelve a aparecer el botón para conectarte.
-        val otro = otroLive()
-        val cuales = "${Motor.encendido} $otro"
-        if (botones != cuales) {
-            botones = cuales
-            acciones?.apply {
-                removeAllViews()
-                if (otro) pon(boton("Leer este chat", true) { conecta() })
-                if (Motor.encendido) pon(boton("Desconectar") { Motor.para() }, arriba = if (otro) 8 else 0)
-            }
-        }
+        // Si escribes otro usuario mientras escuchas un live, vuelve a aparecer el botón para conectarte.
+        pideCuenta?.muestra(!Motor.encendido || editando)
+        acciones?.muestra(otroLive())
+        pasa?.apply { val x = if (Motor.encendido) Motor.animador.estado(System.currentTimeMillis()) else ""; text = x; muestra(x.isNotEmpty()) }
         val c = chat ?: return
         if (pintada != Motor.version) {
             pintada = Motor.version
             c.removeAllViews()
-            if (Motor.lineas.isEmpty()) c.pon(letra("Los comentarios aparecerán aquí.", 14f, Tema.SUAVE), arriba = 4)
-            else c.pon(letra("Toca un mensaje para repetirlo. Mantén presionado para silenciar a esa persona.", 13f, Tema.SUAVE), arriba = 4)
+            if (Motor.lineas.isNotEmpty()) c.pon(letra("Toca un mensaje para repetirlo. Mantenlo presionado para silenciar a esa persona.", 13f, Tema.SUAVE), arriba = 10)
             for (m in Motor.lineas.toList().asReversed().take(30)) c.pon(FilaChat(this, m, 15f), arriba = 2)
         }
     }
@@ -347,95 +371,52 @@ class MainActivity : Activity() {
         val a = Motor.ajustes
         val l = Motor.lector
         val t = cuerpo.pon(tarjeta())
-        t.pon(interruptor("Voces naturales", "Se generan en tu celular, sin internet y sin límite.", a.vozNatural) { a.vozNatural = it; l.enciende(); arma() })
-        if (a.vozNatural && l.natural.estado == VozNatural.Estado.PREPARANDO)
-            t.pon(letra("Preparándolas. La primera vez puede tardar un poco.", 14f, Tema.AMBAR), arriba = 6)
+        if (a.vozNatural && l.natural.estado == VozNatural.Estado.PREPARANDO) t.pon(letra("Preparando las voces. La primera vez tarda un poco.", 14f, Tema.AMBAR))
         if (a.vozNatural && l.natural.estado == VozNatural.Estado.FALLO) {
-            t.pon(letra("${l.natural.motivo} Mientras tanto se usan las voces de tu celular.", 14f, Tema.AMBAR), arriba = 6)
+            t.pon(letra("${l.natural.motivo} Mientras tanto se usan las de tu celular.", 14f, Tema.AMBAR))
             t.pon(boton("Volver a intentar") { l.enciende(); arma() }, arriba = 10)
         }
-        t.pon(interruptor("Una voz distinta por persona", "Cada cuenta conserva la suya. Si lo apagas, se usa solo la primera voz encendida.", a.vozPorPersona) { a.vozPorPersona = it }, arriba = 8)
-        t.pon(deslizador("Velocidad", 70, 160, a.velocidad, { "%.2f".format(it / 100f) + "×" }) { a.velocidad = it }, arriba = 14)
-        t.pon(deslizador("Volumen de la voz", 10, 100, a.volumen, { "$it %" }) { a.volumen = it }, arriba = 14)
-        t.pon(letra("Emoción al hablar", 16f), arriba = 14)
-        t.pon(letra("Según el comentario, la voz suena alegre, emocionada, triste, cariñosa, molesta o con risa.", 14f, Tema.SUAVE), arriba = 2)
-        val grados = t.pon(fila(), arriba = 8)
-        val botones = ArrayList<TextView>()
-        fun marca() { for (b in botones) { val si = b.tag == a.expresion; b.isSelected = si; b.setTextColor(if (si) Tema.SOBRE_MENTA else Tema.TEXTO)
-            b.background = toque(forma(if (si) Tema.MENTA else Tema.PIEZA_ALTA, dp(14)), dp(14)) } }
-        for ((i, n) in listOf("Nada", "Normal", "Mucha").withIndex()) botones.add(grados.pon(letra(n, 15f, Tema.TEXTO, true).apply {
-            gravity = Gravity.CENTER; tag = i; setOnClickListener { a.expresion = i; marca() }
-        }, 0, 48, 1f, izquierda = if (i > 0) 6 else 0))
-        marca()
-        t.pon(letra("Escucha la diferencia", 14f, Tema.SUAVE), arriba = 12)
-        for (par in EJEMPLOS.chunked(3)) {
-            val f = t.pon(fila(), arriba = 6)
-            for ((i, x) in par.withIndex()) f.pon(letra(x.first.nombre, 14f, Tema.TEXTO, true).apply {
-                gravity = Gravity.CENTER; background = toque(forma(Tema.PIEZA_ALTA, dp(14)), dp(14)); setOnClickListener { l.pruebaEmocion(x.first, x.second) }
-            }, 0, 44, 1f, izquierda = if (i > 0) 6 else 0)
-        }
-        internet()
-        if (l.nube.usable) { porInternet(); return }
+        val f = t.pon(fila())
+        f.pon(letra("Emoción", 16f), 0, -2, 1f)
+        f.pon(icono(R.drawable.ic_leer, "Escuchar la emoción", Tema.MENTA) { val x = EJEMPLOS[ejemplo++ % EJEMPLOS.size]; l.pruebaEmocion(x.first, x.second) }, 48, 48)
+        t.pon(elige(listOf(0 to "Nada", 1 to "Normal", 2 to "Mucha"), { a.expresion }) { a.expresion = it }, arriba = 2)
+        t.pon(deslizador("Velocidad", 70, 160, a.velocidad, { "%.2f".format(it / 100f) + "×" }) { a.velocidad = it }, arriba = 16)
+        t.pon(deslizador("Volumen", 10, 100, a.volumen, { "$it %" }) { a.volumen = it }, arriba = 8)
+        t.pon(interruptor("Una voz distinta por persona", null, a.vozPorPersona) { a.vozPorPersona = it })
         if (a.vozNatural && l.natural.estado != VozNatural.Estado.FALLO) {
-            if (l.usaNatural()) { naturales("Mujeres", VozNatural.MUJERES); naturales("Hombres", VozNatural.HOMBRES) }
-        } else delCelular()
-    }
-
-    /** Voces latinas de Microsoft, con la llave de cada persona. */
-    private fun internet() {
-        val a = Motor.ajustes
-        val n = Motor.lector.nube
-        val t = cuerpo.pon(tarjeta(), arriba = 12)
-        if (!n.lista) t.pon(letra("Voces latinas por internet", 17f, Tema.TEXTO, true))
-        else t.pon(interruptor("Voces latinas por internet", "Si fallan, leen las de tu celular.", a.vozNube) { a.vozNube = it; arma() })
-        if (n.lista) {
-            t.pon(letra("Este mes llevas ${Numeros.cifra(a.nubeLetras.toLong())} letras. El plan gratis de Microsoft da 500\u00a0000.", 14f, Tema.SUAVE), arriba = 6)
-            if (n.motivo.isNotEmpty()) t.pon(letra(n.motivo, 14f, Tema.AMBAR), arriba = 6)
-            t.pon(boton("Quitar mi llave") { n.olvida(); arma() }, arriba = 10)
-            return
-        }
-        t.pon(letra("Son las más naturales: voces de Perú, México, Colombia y casi toda Latinoamérica, algunas con emociones propias. Usan una llave gratuita de Microsoft Azure, que es personal: no se la des a nadie.", 14f, Tema.SUAVE), arriba = 4)
-        val todo = columna().apply { muestra(false) }
-        var abrir: View? = null
-        abrir = t.pon(boton("Configurar") { todo.muestra(true); abrir?.quita() }, arriba = 10)
-        t.pon(todo)
-        val pasos = letra("1. Entra a portal.azure.com y crea una cuenta. Te pedirá una tarjeta para verificar que eres tú.\n2. Toca «Crear un recurso», busca «Speech» (Voz) y elige el de Microsoft.\n3. En «Plan de tarifa» elige Free F0, el gratuito. En región, East US.\n" +
-            "4. Al terminar, abre el recurso y entra a «Claves y punto de conexión».\n5. Copia la CLAVE 1 y la región, y pégalas aquí.", 14f)
-        todo.pon(pasos, arriba = 14)
-        todo.pon(boton("Abrir Azure") { abreEnlace("https://portal.azure.com") }, arriba = 8)
-        val llave = campoTexto("", "Clave 1") {}.apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; contentDescription = "Llave de Azure" }
-        val region = campoTexto(a.nubeRegion, "Región, por ejemplo eastus") {}
-        todo.pon(llave, arriba = 12)
-        todo.pon(region, arriba = 8)
-        val dice = todo.pon(letra("", 14f, Tema.AMBAR).apply { muestra(false) }, arriba = 8)
-        todo.pon(boton("Comprobar y guardar", true) {
-            escondeTeclado()
-            dice.text = "Comprobando"; dice.muestra(true)
-            n.comprueba(llave.text.toString(), region.text.toString()) { e ->
-                if (!isDestroyed) if (e == null) { aviso("Listo: ${n.voces.size} voces latinas"); if (cual == 1) arma() } else dice.text = e
+            if (l.usaNatural()) {
+                cuerpo.pon(letra("Toca una voz para usarla o quitarla.", 14f, Tema.SUAVE), arriba = 16)
+                cuerpo.rejilla((VozNatural.MUJERES + VozNatural.HOMBRES).map { voz(it) }, 2, 8, 8)
             }
-        }, arriba = 10)
+        } else delCelular()
+        cuerpo.pon(interruptor("Usar las voces propias del celular", "Suenan más robóticas, pero gastan menos.", !a.vozNatural) { a.vozNatural = !it; l.enciende(); arma() }, arriba = 16)
     }
 
-    private fun porInternet() {
-        val n = Motor.lector.nube
-        for ((pais, nombre) in VozNube.PAISES) {
-            val v = n.voces.filter { it.pais == pais }
-            if (v.isEmpty()) continue
-            cuerpo.pon(letra(nombre, 17f, Tema.TEXTO, true), arriba = 20)
-            val t = cuerpo.pon(tarjeta(), arriba = 8)
-            for (x in v) filaVoz(t, x.nombre + (if (x.alta) " HD" else ""), n.encendida(x), { Motor.lector.pruebaNube(x) }) { si -> n.enciende(x, si) }
-        }
-        cuerpo.pon(letra("Las HD eligen la emoción por su cuenta y tardan un poco más.", 13f, Tema.SUAVE), arriba = 10)
-    }
+    private var ejemplo = 0
 
-    private fun naturales(titulo: String, cuales: List<Int>) {
+    /** Una voz: tocarla la usa o la quita, y el triángulo la deja oír. */
+    private fun voz(i: Int): View {
         val a = Motor.ajustes
-        cuerpo.pon(letra(titulo, 17f, Tema.TEXTO, true), arriba = 20)
-        val v = cuerpo.pon(tarjeta(), arriba = 8)
-        for (i in cuales) filaVoz(v, VozNatural.NOMBRES[i], i.toString() !in a.naturalesApagadas, { Motor.lector.pruebaNatural(i) }) { si ->
-            a.naturalesApagadas = if (si) a.naturalesApagadas - i.toString() else a.naturalesApagadas + i.toString()
+        val f = fila()
+        val color = Tema.persona(VozNatural.NOMBRES[i])
+        val nombre = letra(VozNatural.NOMBRES[i], 16f, Tema.TEXTO, true)
+        fun marca() {
+            val si = i.toString() !in a.naturalesApagadas
+            f.background = toque(forma(if (si) Tema.PIEZA_ALTA else Tema.FONDO, dp(18), if (si) color else Tema.PIEZA_ALTA, dp(2)), dp(18))
+            nombre.setTextColor(if (si) Tema.TEXTO else Tema.SUAVE)
+            f.contentDescription = VozNatural.NOMBRES[i] + if (si) ", en uso" else ", apagada"
         }
+        f.setPadding(dp(4), dp(4), dp(10), dp(4))
+        f.pon(icono(R.drawable.ic_leer, "Escuchar ${VozNatural.NOMBRES[i]}", color) { Motor.lector.pruebaNatural(i) }, 48, 48)
+        f.pon(nombre, 0, -2, 1f, izquierda = 2)
+        f.setOnClickListener {
+            val k = i.toString()
+            val quedan = VozNatural.NOMBRES.indices.count { it.toString() !in a.naturalesApagadas }
+            if (k in a.naturalesApagadas) a.naturalesApagadas = a.naturalesApagadas - k else if (quedan > 1) a.naturalesApagadas = a.naturalesApagadas + k else aviso("Deja al menos una voz")
+            marca()
+        }
+        marca()
+        return f
     }
 
     private fun delCelular() {
@@ -466,7 +447,8 @@ class MainActivity : Activity() {
 
     private fun informes() {
         val a = Motor.ajustes
-        val t = cuerpo.pon(tarjeta())
+        tablero = cuerpo.pon(columna())
+        val t = cuerpo.pon(tarjeta(), arriba = 14)
         t.pon(interruptor("Decir informes sola", "Tu público también los oye. Si lo apagas, mira el resumen con el botón Resumen de la ventana flotante.", a.informes) { a.informes = it })
         t.pon(interruptor("Decir regalos y monedas en voz alta", "Apagado, solo los ves tú en la pantalla.", a.vozMonedas) { a.vozMonedas = it })
         t.pon(letra("Cada cuántos minutos", 16f), arriba = 12)
@@ -501,8 +483,6 @@ class MainActivity : Activity() {
             Triple("regalos", "Regalos", "Solo si activaste decir regalos y monedas")))
             q.pon(interruptor(nombre, nota, clave !in a.informeSin) { si -> a.informeSin = if (si) a.informeSin - clave else a.informeSin + clave }, arriba = 6)
 
-        cuerpo.pon(letra("Datos del live", 17f, Tema.TEXTO, true), arriba = 20)
-        tablero = cuerpo.pon(columna(), arriba = 8)
     }
 
     private fun pintaTablero() {
@@ -542,15 +522,12 @@ class MainActivity : Activity() {
 
     private fun privacidad() {
         val t = cuerpo.pon(tarjeta(), arriba = 12)
-        t.pon(letra("Privacidad", 17f, Tema.TEXTO, true))
         t.pon(letra("Los comentarios se leen en tu celular y no se guardan.", 14f, Tema.SUAVE), arriba = 4)
         t.pon(boton("Ver qué pasa con los datos") { Privacidad.muestra(this) }, arriba = 12)
-        cuerpo.pon(letra("Estrimea ${Informe.VERSION}", 13f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 20)
     }
 
     private fun perfil() {
         val t = cuerpo.pon(tarjeta(), arriba = 12)
-        t.pon(letra("Mi perfil", 17f, Tema.TEXTO, true))
         t.pon(letra("Al actualizar la app no pierdes nada. Exporta tu perfil si vas a cambiar de celular o a desinstalarla: guarda tus ajustes y los audios de los regalos.", 14f, Tema.SUAVE), arriba = 4)
         t.pon(boton("Exportar mi perfil") { creaZip("Perfil Estrimea", EXPORTA) }, arriba = 12)
         t.pon(boton("Recuperar un perfil") {
@@ -558,7 +535,7 @@ class MainActivity : Activity() {
                 .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")), IMPORTA)
         }, arriba = 8)
         if (puerta.equipo.isNotEmpty()) cuerpo.pon(boton("Unirme al equipo en TikTok") { abreEnlace(puerta.equipo) }, arriba = 12)
-        cuerpo.pon(letra("Versión ${Informe.VERSION}. Voces del celular: Supertonic 3, de Supertone Inc., con licencia OpenRAIL-M, que prohíbe usarlas para engañar o dañar a otros. Voces por internet: Azure Speech, de Microsoft.", 13f, Tema.SUAVE), arriba = 16)
+        cuerpo.pon(letra("Versión ${Informe.VERSION}. Voces: Supertonic 3, de Supertone Inc., con licencia OpenRAIL-M, que prohíbe usarlas para engañar o dañar a otros.", 13f, Tema.SUAVE), arriba = 16)
         cuerpo.pon(letra("Ver la licencia de las voces", 13f, Tema.MENTA).apply {
             minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { abreEnlace("https://huggingface.co/Supertone/supertonic-3") } })
     }
@@ -607,7 +584,6 @@ class MainActivity : Activity() {
     private fun filtros() {
         val a = Motor.ajustes
         val t = cuerpo.pon(tarjeta())
-        t.pon(letra("Qué se lee", 17f, Tema.TEXTO, true))
         t.pon(interruptor("Decir el nombre", "“Rosa dice: hola a todos”. Las respuestas con arroba siempre dicen quién le responde a quién.", a.decirNombre) { a.decirNombre = it }, arriba = 6)
         t.pon(interruptor("Agradecer regalos", "“Rosa regaló una Flor. ¡Muchas gracias!”", a.regalos) { a.regalos = it })
         t.pon(interruptor("Seguidores y compartidos", null, a.seguidores) { a.seguidores = it })
@@ -662,6 +638,17 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val VIVO = 0
+        private const val SONIDOS = 1
+        private const val VOCES = 2
+        private const val MAS = 3
+        private fun c(t: String) = android.graphics.Color.parseColor(t)
+        private val MENU = listOf(
+            Cosa("Juega con tu público", "trivia", "Trivia", R.drawable.ic_trivia, c("#B07CFF")), Cosa("Juega con tu público", "votacion", "Votación", R.drawable.ic_votacion, c("#5AA9FF")), Cosa("Juega con tu público", "metas", "Metas", R.drawable.ic_metas, c("#3DE0B0")),
+            Cosa("Durante el live", "respuestas", "Respuestas", R.drawable.ic_respuestas, c("#FFC83D")), Cosa("Durante el live", "lectura", "Qué se lee", R.drawable.ic_filtros, c("#4FC3E8")), Cosa("Durante el live", "efectos", "Efectos", R.drawable.ic_efectos, c("#FF8A3D")),
+            Cosa("En las batallas", "batallas", "Batallas", R.drawable.ic_batalla, c("#FF4D7E")), Cosa("En las batallas", "potenciadores", "Potenciadores", R.drawable.ic_potenciador, c("#FFC83D")),
+            Cosa("Tu cuenta", "resumen", "Resumen", R.drawable.ic_resumen, c("#3DE0B0")), Cosa("Tu cuenta", "perfil", "Mi perfil", R.drawable.ic_perfil, c("#B07CFF")), Cosa("Tu cuenta", "privacidad", "Privacidad", R.drawable.ic_candado, c("#A7AEC7")))
+
         private val EJEMPLOS = listOf(
             Emocion.NEUTRA to "Hoy vamos a conversar un rato con ustedes", Emocion.ALEGRE to "Qué bonito está tu live, muchas felicidades", Emocion.EUFORICA to "Vamos, ganamos la batalla, son los mejores",
             Emocion.TRISTE to "Hoy fue un día difícil, la extraño mucho", Emocion.TIERNA to "Te quiero mucho, un abrazo para tu mamá", Emocion.RISA to "Jajaja, no puedo más, qué risa contigo",
@@ -674,7 +661,6 @@ class MainActivity : Activity() {
         private const val EXPORTA_BATALLAS = 24
         const val IR = "ir"
         const val CUENTA = "cuenta"
-        const val AJUSTES = "ajustes"
         /** La app está en pantalla. */
         var alFrente = false; private set
     }

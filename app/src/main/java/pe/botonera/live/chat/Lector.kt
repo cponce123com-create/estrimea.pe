@@ -10,7 +10,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     private class Turno(texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
                         val antes: Parlante.Parte? = null, val informe: Boolean = false, val evento: Evento? = null, val clave: String = "",
-                        val emocion: Emocion = Emocion.NEUTRA, val nube: VozNube.Voz? = null) {
+                        val emocion: Emocion = Emocion.NEUTRA) {
         val texto = Habla.enIngles(texto)
     }
     private class Listo(val partes: List<Parlante.Parte>, val evento: Evento?)
@@ -21,8 +21,6 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     private val reparto = Reparto()
 
     val natural: VozNatural = VozNatural(contexto, ajustes) { cambioNatural() }
-    val nube: VozNube = VozNube(contexto, ajustes) { hilo.post { alCambiar(); sigue() } }
-    private val repartoNube = Reparto()
     val sistema: VozSistema = VozSistema(contexto, ajustes) { acaboSistema() }
 
     /** Cambia cada vez que se vacía la cola, para descartar lo que se estaba generando. */
@@ -69,7 +67,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     /** La propia app hablándole a quien transmite, siempre con la misma voz. */
     fun informa(texto: String) {
         if (callado || cola.any { it.informe }) return
-        encola(Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), informe = true, emocion = Emocion.SERIA, nube = nube.deLaApp()))
+        encola(Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), informe = true, emocion = Emocion.SERIA))
     }
 
     /**
@@ -80,7 +78,8 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
         if (callado) return
         if (audio == null) cola.removeAll { it.clave == clave && it.antes == null }
         val t = Turno(texto, "informe", true, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), antes = audio, clave = clave,
-            emocion = emocion, nube = nube.deLaApp())
+            emocion = emocion)
+        Puntos.oye?.invoke(t.texto)
         cola.add(cola.indexOfLast { it.clave.isNotEmpty() } + 1, t)
         sigue()
     }
@@ -104,10 +103,11 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     /** La app contesta una pregunta del chat, con su propia voz y en el orden de los comentarios. */
     fun contesta(texto: String) {
         if (callado) return
-        encola(Turno(texto, "informe", false, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), emocion = Emocion.ALEGRE, nube = nube.deLaApp()))
+        encola(Turno(texto, "informe", false, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), emocion = Emocion.ALEGRE))
     }
 
     private fun encola(t: Turno) {
+        Puntos.oye?.invoke(t.texto)
         // Los regalos pasan delante de los comentarios, en el orden en que llegaron.
         if (t.importante) cola.add(cola.indexOfLast { it.importante } + 1, t) else cola.addLast(t)
         // Si el chat va más rápido que la voz, se saltan los comentarios más viejos y se conservan los regalos.
@@ -119,8 +119,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     }
 
     /** Para oír cómo cambia una voz con cada ánimo. Usa la de la app, o la primera encendida. */
-    fun pruebaEmocion(e: Emocion, texto: String) = prueba(Turno(texto, "", true, natural = naturalesEnUso().let { if (ajustes.vozInforme in it) ajustes.vozInforme else it[0] }, emocion = e, nube = if (nube.usable) nube.deLaApp() else null))
-    fun pruebaNube(v: VozNube.Voz) = prueba(Turno("Hola, soy ${v.nombre}, y así voy a leer tu chat", "", true, emocion = Emocion.ALEGRE, nube = v))
+    fun pruebaEmocion(e: Emocion, texto: String) = prueba(Turno(texto, "", true, natural = naturalesEnUso().let { if (ajustes.vozInforme in it) ajustes.vozInforme else it[0] }, emocion = e))
     fun pruebaNatural(voz: Int) = prueba(Turno("Hola, soy ${VozNatural.NOMBRES[voz]}, y así voy a leer tu chat", "", true, natural = voz))
     fun pruebaSistema(voz: Voice?) = prueba(Turno("Hola, así voy a leer los comentarios", "", true, sistema = voz))
 
@@ -130,7 +129,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     fun salta() { if (sonando) parlante.corta(); sistema.salta() }
 
-    fun limpia() { corta(); reparto.olvida(); repartoNube.olvida() }
+    fun limpia() { corta(); reparto.olvida() }
 
     private fun corta() {
         ronda++
@@ -145,9 +144,7 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
 
     private fun sigue() {
         if (callado && !probando) return
-        // Una voz del celular elegida a mano para probarla no pasa por internet.
-        val porNube = nube.usable && cola.firstOrNull().let { it == null || it.nube != null || (it.natural == null && it.sistema == null) }
-        if (!esperaNatural() && !porNube) {
+        if (!esperaNatural()) {
             if (sonando || sistema.ocupado || sistema.estado != VozSistema.Estado.LISTO) return
             val t = cola.removeFirstOrNull() ?: run { probando = false; return }
             val mia = ronda
@@ -161,27 +158,12 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
             }
             return
         }
-        if (!usaNatural() && !porNube) { if (listo != null) suena(); return }
+        if (!usaNatural()) return
         suena()
         // Mientras suena uno, se va generando el siguiente.
         if (fabricando || listo != null) return
         val t = cola.removeFirstOrNull() ?: run { if (!sonando) probando = false; return }
         if (t.texto.isEmpty()) { listo = Listo(listOfNotNull(t.antes), t.evento); sigue(); return }
-        if (porNube) {
-            val usa = nube.enUso()
-            val v = t.nube ?: usa[if (ajustes.vozPorPersona) repartoNube.voz(t.usuario, usa.indices.toList()) else 0]
-            val mia = ronda
-            fabricando = true
-            nube.prepara(t.texto, v, t.emocion, ajustes.gradoEmocion, ajustes.velocidad / 100f) { a ->
-                if (mia == ronda) {
-                    fabricando = false
-                    // Si internet falló, el mismo mensaje se lee con las voces del celular.
-                    if (a == null) cola.addFirst(t) else listo = Listo(listOfNotNull(t.antes, Parlante.Parte(ajustes.volumen / 100f) { a }), t.evento)
-                    sigue()
-                }
-            }
-            return
-        }
         val usa = naturalesEnUso()
         val voz = t.natural ?: if (ajustes.vozPorPersona) reparto.voz(t.usuario, usa) else usa[0]
         val mia = ronda

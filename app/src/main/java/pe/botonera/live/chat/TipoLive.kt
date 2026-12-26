@@ -7,12 +7,12 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
     PODIO(2, "Podio", "Subes invitados a conversar: turnos con cronómetro y temas de charla."),
     CHUPI(3, "Chupi Stream", "Brindis con cronómetro, pedidos musicales y regalos que suenan a botella."),
     VENTA(4, "Venta", "Contesta las preguntas de siempre y anota quién apartó cada producto."),
-    CALLE(5, "En la calle", "Cada regalo es un reto: bailar, cantar o pasar roche.");
+    CALLE(5, "En la calle", "El público te hace pasar roche: cada regalo dispara un sonido.");
 
     /** Lo que se puede lanzar desde la ventana flotante en este tipo de live. */
     val acciones: List<Accion> get() = when (this) {
         CLASICO -> listOf(Accion.SORTEO, Accion.RULETA, Accion.PEDIDO, Accion.TEMA)
-        BATALLA -> listOf(Accion.APLAUSO, Accion.RULETA, Accion.SORTEO)
+        BATALLA -> listOf(Accion.MARCADOR, Accion.APLAUSO, Accion.RULETA, Accion.SORTEO)
         PODIO -> listOf(Accion.TURNO, Accion.TEMA, Accion.SORTEO)
         CHUPI -> listOf(Accion.SALUD, Accion.PEDIDO, Accion.RULETA, Accion.SORTEO)
         VENTA -> listOf(Accion.PRODUCTO, Accion.ANUNCIO, Accion.SORTEO)
@@ -23,8 +23,8 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
 }
 
 enum class Accion(val nombre: String) {
-    SALUD("Brindis"), PEDIDO("Pedido musical"), COMPARTE("Premiar a quien comparte"), APLAUSO("Reconocer taps"), TEMA("Sacar un tema"), TURNO("Empezar turno"),
-    PRODUCTO("Nuevo producto"), ANUNCIO("Decir el anuncio"), ELIGE("Que el público elija"), RULETA("Ruleta"), SORTEO("Sorteo")
+    SALUD("Brindis"), PEDIDO("Pedido musical"), COMPARTE("Premiar compartidos"), APLAUSO("Aplauso"), TEMA("Tema"), TURNO("Turno"),
+    PRODUCTO("Producto"), ANUNCIO("Anuncio"), ELIGE("El público elige"), RULETA("Ruleta"), SORTEO("Sorteo"), MARCADOR("Cómo vamos")
 }
 
 /** Algo que la app hace sola cada cierto tiempo. [defecto] son los minutos en cada tipo de live; si no figura, viene apagado. */
@@ -62,7 +62,6 @@ class Animador(
 ) {
     class Pedido(val quien: String, val que: String)
     class Apartado(val producto: Int, val quien: String, val usuario: String, val espera: Boolean)
-    class Pendiente(val quien: String, val que: String, val cuando: Long)
 
     private val proximos = HashMap<String, Long>()
     private val bases = HashMap<String, HashMap<String, Long>>()
@@ -71,7 +70,6 @@ class Animador(
 
     private var elige: Pair<String, Long>? = null
     val pedidos = ArrayList<Pedido>()
-    val retos = ArrayList<Pendiente>()
 
     private var turnoFin = 0L
     private var turnoAviso = false
@@ -94,7 +92,7 @@ class Animador(
 
     /** Empieza otro live: nada de lo anterior vale. */
     fun olvida() {
-        proximos.clear(); bases.clear(); pedidos.clear(); retos.clear(); apartados.clear(); usados.clear()
+        proximos.clear(); bases.clear(); pedidos.clear(); apartados.clear(); usados.clear()
         brindis = 0; producto = 0; elige = null; ganador = ""; dichoMs = 0
         corta()
     }
@@ -103,7 +101,7 @@ class Animador(
     fun reprograma(clave: String? = null) { if (clave == null) proximos.clear() else proximos.remove(clave) }
 
     /** Otro tipo de live: se corta lo que hubiera y se limpian los avisos. Los apartados quedan para el resumen. */
-    fun cambia() { reprograma(); corta(); retos.clear(); ganador = ""; elige = null }
+    fun cambia() { reprograma(); corta(); ganador = ""; elige = null }
 
     fun corta() { turnoFin = 0; sorteoFin = 0; anotados.clear(); ventaHasta = 0 }
 
@@ -119,7 +117,6 @@ class Animador(
         }
         if (ventaHasta in 1..ahora) { ventaHasta = 0; if (apartados.none { it.producto == producto }) di(Dicho("El producto ${Numeros.solo(producto.toLong())} sigue disponible.")) }
         elige?.let { if (ahora > it.second) elige = null }
-        retos.removeAll { ahora - it.cuando > 15 * 60_000 }
         for (r in Reloj.TODOS) {
             val m = minutos(r)
             if (m <= 0) { proximos.remove(r.clave); continue }
@@ -163,8 +160,9 @@ class Animador(
                 if (t.isEmpty()) return "Escribe tu anuncio en la pestaña Juegos"
                 di(Dicho(t))
             }
+            Accion.MARCADOR -> return "Todavía no hay batalla"
             Accion.ELIGE -> if (!vota(opciones().shuffled().take(3))) return "Escribe al menos dos opciones para la ruleta"
-            Accion.RULETA -> { val g = gira() ?: return "Escribe al menos dos opciones para la ruleta"; di(Dicho("Gira la ruleta, y toca: ¡$g!", RULETA)); apunta("La ruleta", g, ahora) }
+            Accion.RULETA -> { val g = gira() ?: return "Escribe al menos dos opciones para la ruleta"; di(Dicho("Gira la ruleta, y toca: ¡$g!", RULETA)) }
             Accion.SORTEO -> {
                 palabra = texto("sorteo_palabra").trim().ifEmpty { "yo" }
                 val s = numero("sorteo_seg").coerceIn(20, 300)
@@ -213,18 +211,6 @@ class Animador(
 
     private fun opciones(): List<String> = texto("ruleta").split('\n').map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }
     private fun gira(): String? = opciones().let { if (it.size < 2) null else it[azar(it.size)] }
-    private fun apunta(quien: String, que: String, ahora: Long) { retos.add(Pendiente(quien, que, ahora)); while (retos.size > 6) retos.removeAt(0) }
-    fun cumplido() { if (retos.isNotEmpty()) retos.removeAt(0) }
-
-    /** Lo que se gana quien regala, para decirlo después de agradecerle. [valor] son las monedas de todo el regalo. */
-    fun regalo(e: Evento, valor: Long, conRetos: Boolean, ahora: Long): String {
-        val n = decir(e.nombre, e.usuario)
-        if (conRetos) reto(texto("retos"), e.texto, valor)?.let { apunta(n, it, ahora); return "Toca cumplir: ¡$it!" }
-        val desde = numero("ruleta_desde")
-        if (desde in 1..valor) gira()?.let { apunta(n, it, ahora); return "Gira la ruleta, y toca: ¡$it!" }
-        return ""
-    }
-
     /** Verdadero si el mensaje era para un juego: esos no se leen en voz alta. */
     fun chat(usuario: String, nombre: String, mensaje: String, ahora: Long): Boolean {
         val u = usuario.lowercase()
@@ -271,7 +257,6 @@ class Animador(
         if (tipo() == TipoLive.VENTA) apartados.lastOrNull { !it.espera }?.let { a -> r.add("Producto ${a.producto}: ${a.quien}" + apartados.count { it.producto == a.producto && it.espera }.let { if (it > 0) " y $it en espera" else "" }) }
         elige?.let { if (it.second > ahora) r.add("Esperando la canción de @${it.first}") }
         pedidos.firstOrNull()?.let { r.add("Pedido de ${it.quien}: ${it.que}") }
-        for (x in retos.take(3)) r.add("Reto de ${x.quien}: ${x.que}")
         val vienen = Reloj.TODOS.filter { minutos(it) > 0 }.mapNotNull { x -> proximos[x.clave]?.let { x.nombre to it } }.sortedBy { it.second }.take(2)
         if (vienen.isNotEmpty()) r.add(vienen.joinToString(" · ") { "${it.first} en ${reloj(maxOf(0, it.second - ahora))}" })
         return r.joinToString("\n")
@@ -289,24 +274,5 @@ class Animador(
         private val MIO = listOf(" mio ", " mia ", " lo quiero ", " la quiero ", " me lo llevo ", " me la llevo ", " apartame ", " apartamelo ", " apartamela ", " separame ", " separamelo ", " separamela ", " lo compro ", " la compro ")
 
         fun reloj(ms: Long): String { val s = (ms + 999) / 1000; return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
-
-        /**
-         * El reto de un regalo. Cada línea dice «50 = baila una salsa» o «Rosa = grita como cabra».
-         * Primero vale el nombre del regalo; si no, el precio más alto que alcance.
-         */
-        fun reto(lista: String, regalo: String, valor: Long): String? {
-            var mejor: Pair<Long, String>? = null
-            val g = enLlano(regalo)
-            for (l in lista.split('\n')) {
-                val i = l.indexOf('=')
-                if (i < 1) continue
-                val k = l.substring(0, i).trim(); val v = l.substring(i + 1).trim().trimEnd('.')
-                if (v.isEmpty()) continue
-                val n = k.filter { it.isDigit() }.takeIf { it.isNotEmpty() && k.none { c -> c.isLetter() } }?.toLongOrNull()
-                if (n == null) { if (enLlano(k) == g && g.isNotEmpty()) return v }
-                else if (valor >= n && n > 0 && (mejor == null || n > mejor.first)) mejor = n to v
-            }
-            return mejor?.second
-        }
     }
 }

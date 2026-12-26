@@ -95,8 +95,8 @@ class SonidoActivity : Activity() {
         t.pon(letra(regalo.nombre, 20f, Tema.TEXTO, true))
         val esRango = regalo.id < 0
         val esJuego = Sonidos.DE_JUEGOS.any { it.id == regalo.id }
-        t.pon(letra(if (esJuego) "Batallas y juegos" else if (esRango) "Para los regalos sin audio propio" else if (regalo.monedas == 1) "1 moneda" else "${regalo.monedas} monedas", 14f, Tema.SUAVE), arriba = 2)
-        if (para != TipoLive.CLASICO) t.pon(letra("Solo en ${para.nombre}", 14f, Tema.MENTA, true), arriba = 2)
+        t.pon(letra(if (esJuego) "Efecto" else if (esRango) "Botonera" else if (regalo.monedas == 1) "1 moneda" else "${regalo.monedas} monedas", 14f, Tema.SUAVE), arriba = 2)
+        if (para != TipoLive.CLASICO) t.pon(letra("En ${para.nombre}", 14f, Tema.MENTA, true), arriba = 2)
         f.pon(t, 0, -2, 1f, izquierda = 12)
 
         val a = audio

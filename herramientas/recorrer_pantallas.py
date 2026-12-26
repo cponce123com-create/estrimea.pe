@@ -81,7 +81,7 @@ def toca(texto, espera=1.5, baja=0, obliga=True):
     print("No encontré:", texto)
     if obliga:
         foto("falta-" + re.sub(r"\W+", "-", texto))
-        sys.exit("Falta " + texto)
+        if not os.environ.get("SOLO_PANTALLAS"): sys.exit("Falta " + texto)  # el recorrido corto sigue, para ver todo de una vez
     return False
 
 
@@ -112,36 +112,52 @@ for _ in range(6):  # el escritorio del emulador puede haberse colgado antes de 
     if not busca("isn't responding"): break
     print("Se cierra un aviso del emulador"); toca("Wait", 8, obliga=False)
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2)
-foto("live"); cierres()
+foto("en-vivo", True); cierres()
 
-toca("Voces"); foto("voces")
+
+def sube():
+    for _ in range(6): sh("input swipe 540 600 540 2000 120")
+    time.sleep(1)
+
+
+def ve(seccion, pantalla="", espera=1.5):
+    """Va a una sección de abajo y, si se pide, abre una de sus pantallas."""
+    for _ in range(5):
+        p = busca("Volver")
+        if not p: break
+        sh(f"input tap {p[0]} {p[1]}"); time.sleep(1)
+    toca(seccion, espera); cierres()
+    if pantalla: toca(pantalla, 1.5, baja=2)
+
+
+ve("Voces"); foto("voces")
 for _ in range(24):
-    if not busca("Preparándolas"):
-        break
+    if not busca("Preparando las voces"): break
     time.sleep(5)
 foto("voces-listas", True)
-for x in ("Triste", "Emocionada", "Con risa"): toca(x, 5, baja=2)
-foto("emociones", True); toca("Configurar", 1, baja=3); foto("nube-pasos", True); sh("input swipe 540 1700 540 700 300"); time.sleep(1); foto("nube-llave", True)
-toca("Escuchar Camila", 8, baja=4); foto("voz-suena")
-sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); time.sleep(1)
-
-toca("Regalos", 15); foto("regalos")
-toca("Poner audio: De 50 a 99 monedas", 4); foto("elegir-archivo")
+for x in ("Nada", "Mucha"): toca(x, 1); toca("Escuchar la emoción", 4)
+toca("Escuchar Camila", 6, baja=4); foto("voz-suena", True); sube()
+ve("Sonidos", espera=10); foto("botonera", True)
+toca("Cambiar las monedas", 2); foto("montos", True); sh("input keyevent 4"); time.sleep(1)
+if busca("¿Desde cuántas monedas?"): sh("input keyevent 4"); time.sleep(1)
+toca("Botonera: En la calle", 1); foto("botonera-calle", True)
+toca("Un regalo en especial", 3, baja=2); foto("especial", True); toca("Volver a la botonera", 1)
+toca("Botonera: Clásico", 1); toca("Poner audio: Regalos de 50 a 99 monedas", 4, baja=2); foto("elegir-archivo")
 sh("input keyevent 4"); time.sleep(2); cierres(); foto("editor-vacio")
+if not busca("Botonera: Clásico"): sh("input keyevent 4"); time.sleep(1)
+ve("Más"); foto("mas", True)
+for x in ("Trivia", "Votación", "Metas", "Respuestas", "Qué se lee", "Efectos", "Batallas", "Potenciadores", "Resumen", "Privacidad"):
+    ve("Más", x); foto("mas-" + x.lower().replace(" ", "-"), True); cierres()
 sh("input keyevent 4"); time.sleep(1)
-
-toca("Informes"); foto("informes")
-sh("input swipe 540 1700 540 500 300"); time.sleep(1); foto("informes-2")
-sh("input swipe 540 500 540 1900 200"); sh("input swipe 540 500 540 1900 200"); time.sleep(1)
-toca("Voz: ", 2); foto("informes-voz"); sh("input keyevent 4"); time.sleep(1)
-toca("Ajustes"); foto("ajustes")
-toca("Exportar mi perfil", 4, baja=8); foto("exportar")
-if toca("SAVE", 4, obliga=False) or toca("GUARDAR", 4, obliga=False):
-    foto("exportado")
-    print(sh("ls -la /sdcard/Download /sdcard/Documents"))
-else:
-    sh("input keyevent 4")
+if not busca("Mi perfil"): sys.exit("FALLA la flecha no vuelve a Más")
+toca("Mi perfil", 1.5); foto("perfil", True)
+toca("Exportar mi perfil", 4, baja=8)
+if toca("SAVE", 4, obliga=False): foto("exportado"); print(sh("ls -la /sdcard/Download"))
+else: sh("input keyevent 4")
 cierres()
+for x in ("Chupi Stream", "Venta", "En la calle", "Podio", "Batalla", "Clásico"):
+    ve("En vivo"); toca(x, 1); foto("tipo-" + x.lower().replace(" ", "-"), True); toca("Ajustar", 1.5, baja=2); foto("ajustar-" + x.lower().replace(" ", "-"), True)
+ve("En vivo")
 
 # Un regalo con audio ya puesto, para abrir el editor con su dibujo.
 sh(f"am force-stop {APP}")
@@ -153,8 +169,8 @@ with tempfile.TemporaryDirectory() as d:
 sh(f"mkdir -p {D}/files/regalos {D}/shared_prefs; cp /data/local/tmp/a.wav {D}/files/regalos/-100.wav; cp /data/local/tmp/a.wav {D}/files/regalos/-100.original; "
    f"cp /data/local/tmp/p.xml {D}/shared_prefs/sonidos_regalos.xml; chown -R $(stat -c %u:%g {D}) {D}/files {D}/shared_prefs; restorecon -R {D}")
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(6)
-toca("Regalos", 4); foto("regalos-con-audio")
-toca("De 100 monedas para arriba", 5); foto("editor")
+ve("Sonidos", espera=4); foto("botonera-con-audio", True)
+toca("Regalos de 100 monedas o más", 5, baja=2); foto("editor", True)
 toca("Acercar", 1); toca("Escuchar el corte", 1); foto("editor-suena"); time.sleep(3)
 toca("Guardar", 4, baja=6); foto("guardado")
 
@@ -165,19 +181,22 @@ atexit.register(servidor.kill)
 sh(f"echo http://10.0.2.2:8799 > {D}/files/pruebas.txt; chown $(stat -c %u:%g {D}) {D}/files/pruebas.txt; restorecon {D}/files/pruebas.txt")
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(8)
 toca("@usuario", 1); sh("input text piateria.happyworld"); time.sleep(1); sh("input keyevent 4"); time.sleep(1)
-toca("Leer este chat", 14); foto("live-conectado", True)
+toca("Conectar", 14); foto("live-conectado", True); sh("input swipe 540 1600 540 600 300"); time.sleep(1); foto("live-chat", True)
 sh("input keyevent 3"); time.sleep(3); foto("burbuja", True)
 sh("input tap 981 620"); time.sleep(4); foto("panel", True); cierres()
 sh("input tap 540 1085")  # repetir el último mensaje: se resalta mientras suena
 for i in range(5):
     time.sleep(0.5); foto(f"suena-{i}", True)
+# La ventana flotante no aparece en el árbol de la pantalla: sus botones se tocan por su lugar.
 Y = 1380
-sh(f"input tap 150 {Y}"); time.sleep(2); foto("panel-pausa", True); sh(f"input tap 150 {Y}"); time.sleep(1)
-sh(f"input tap 773 {Y}"); time.sleep(5); foto("vuelve-cuenta", True); cierres()
-if not busca("Usuario de TikTok"): sys.exit("El botón Cuenta no abrió la app")
-sh("input keyevent 4"); sh("input keyevent 3"); time.sleep(2)
-sh("input tap 981 620"); time.sleep(3); sh(f"input tap 929 {Y}"); time.sleep(5); foto("vuelve-ajustes", True); cierres()
-if not busca("Qué se lee"): sys.exit("El botón Ajustes no abrió la app")
+PAUSA, SALTA, ACCIONES, RESUMEN, ABRIR = 166, 353, 540, 727, 914
+def barra(x, espera=2): sh(f"input tap {x} {Y}"); time.sleep(espera); cierres()
+barra(PAUSA); foto("panel-pausa", True); barra(PAUSA, 1)
+barra(ACCIONES); foto("panel-acciones", True); barra(ACCIONES, 1)
+barra(RESUMEN); foto("panel-resumen", True); barra(RESUMEN, 1)
+barra(ABRIR, 5); foto("vuelve-app", True)
+if not busca("Desconectar"): sys.exit("FALLA el botón Abrir app no abrió la app")
+if os.environ.get("SOLO_PANTALLAS"): print("Recorrido corto sin cierres"); sys.exit(0)
 
 
 # Arrastrar la burbuja: ocultar abajo, volver, moverla de lado y cerrar arriba.
@@ -210,7 +229,7 @@ espera("sin burbuja", lambda: ventanas() == 0)
 espera("servicio cerrado", lambda: not servicio())
 espera("fuera de recientes", lambda: APP not in sh("dumpsys activity recents | grep 'Recent #'"))
 espera("sin notificación", lambda: f"pkg={APP}" not in sh("dumpsys notification --noredact | sed -n '/Notification List/,/mAlertList/p'"))
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); toca("Leer este chat", 8); sh("input keyevent 3"); time.sleep(2)
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); toca("Conectar", 8); sh("input keyevent 3"); time.sleep(2)
 espera("abre de nuevo después de cerrar", lambda: servicio() and ventanas() == 1)
 sh("input swipe 981 620 150 1200 900"); time.sleep(2); foto("burbuja-izquierda", True)
 
@@ -240,9 +259,6 @@ toca("Permitir que siga activa", 3, baja=2); foto("permiso-bateria", True)
 toca("Allow", 3)
 espera("sin límite de batería", lambda: APP in sh("dumpsys deviceidle whitelist"))
 foto("bateria-lista", True)
-sh("input swipe 540 600 540 2000 200"); sh("input swipe 540 600 540 2000 200"); time.sleep(1)
-toca("Ajustes", 2); toca("Durante el live", 1, baja=5); foto("ajustes-live", True)
-toca("Ver qué pasa con los datos", 2, baja=14); foto("privacidad", True); cierres()
 sh(f"am force-stop {APP}")
 
 # Batalla, votación y trivia con el live simulado.
@@ -254,87 +270,49 @@ def orden(t):
     sys.exit("FALLA el live simulado no respondió")
 
 
-DICHO = "/tmp/dicho"
-def sube():
-    for _ in range(7): sh("input swipe 540 600 540 2000 120")
-    time.sleep(1)
-
-
-def abre_seccion(n):
-    """Abre una sección de la pestaña Juegos, si estaba cerrada, y la deja a la vista."""
-    sube()
-    for _ in range(14):
-        p = busca(f"{n}, cerrado")
-        if p or busca(f"{n}, abierto"): break
-        sh("input swipe 540 1600 540 900 300"); time.sleep(0.8)
-    if p: sh(f"input tap {p[0]} {p[1]}"); time.sleep(1)
-    p = busca(f"{n}, abierto")
-    if not p: sys.exit(f"FALLA no se abrió la sección {n}")
-    if p[1] > 700: sh(f"input swipe 540 {p[1]} 540 520 900"); time.sleep(1)
-    cierres()
 def sin_teclado():
     """«Atrás» cierra el teclado, pero si no está abierto cierra la app."""
     time.sleep(1)
     if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
-def dijo(t): return os.path.exists(DICHO) and t in open(DICHO).read()
+def dijo(t): return t in adb("logcat", "-d", "-s", "Dicho:I")
 
 
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-# Voces por internet, con un Azure de mentira: primero una llave mala y después la buena.
-toca("Voces", 2); toca("Configurar", 1, baja=4); toca("Llave de Azure", 1, baja=3); sh("input text " + "z" * 32); sin_teclado(); time.sleep(1)
-toca("Comprobar y guardar", 2, baja=3); espera("rechaza una llave mala", lambda: busca("Azure no reconoce")); foto("nube-mala", True)
-toca("Llave de Azure", 1); sh("input keyevent 123"); [sh("input keyevent " + " ".join(["67"] * 16)) for _ in range(3)]; sh("input text " + "k" * 32); sin_teclado(); time.sleep(1)
-toca("Comprobar y guardar", 4, baja=3); sh("input swipe 540 1700 540 900 400"); time.sleep(1); espera("acepta la llave buena", lambda: busca("Este mes llevas") or busca("Perú")); foto("nube-lista", True)
-toca("Escuchar Dalia", 4, baja=5); foto("nube-voces", True); espera("Dalia suena por internet", lambda: dijo("soy Dalia")); cierres()
-if "k" * 32 in sh(f"cat {D}/files/*.txt"): sys.exit("FALLA la llave quedó en un archivo")
-sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); time.sleep(1)
-toca("Live", 1); toca("Leer este chat", 12, baja=2)
-espera("lee el chat por internet", lambda: dijo("Comentario número") or dijo("saludos desde La Merced"))
-espera("pone la emoción", lambda: dijo('style="cheerful"') or dijo('style="excited"') or dijo('pitch="+'))
-sube(); toca("Juegos", 2); foto("juegos", True)
+toca("Conectar", 12, baja=1)
+espera("lee el chat", lambda: dijo("Comentario número") or dijo("saludos desde La Merced"))
 # Respuestas automáticas, tipos de live, brindis, sorteo y apartados.
-abre_seccion("Respuestas automáticas"); foto("respuestas", True)
-toca("Respuesta: ¿De dónde eres? ¿Dónde estás?", 1, baja=2); sh("input text Tarma"); sin_teclado()
+ve("Más", "Respuestas"); toca("Respuesta: ¿De dónde eres? ¿Dónde estás?", 1, baja=2); sh("input text Tarma"); sin_teclado()
 orden("chat|leysi|de donde eres"); espera("contesta de dónde es", lambda: dijo("Nos encontramos en Tarma"))
 orden("chat|suki|que buen live"); espera("dice live en inglés", lambda: dijo("que buen laiv"))
-sube(); toca("Live", 2); sube(); toca("Chupi Stream", 1, baja=3); foto("tipos", True); toca("Configurarlo", 2, baja=2); foto("chupi", True)
-toca("Brindis", 1); espera("brinda", lambda: dijo("Salud"))
+ve("En vivo"); sube(); toca("Chupi Stream", 1); toca("Brindis", 1, baja=1); espera("brinda", lambda: dijo("Salud"))
 toca("Sorteo", 2); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: busca("1 anotado")); foto("sorteo", True)
-sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); sh(f"input tap 462 {Y}"); time.sleep(2); foto("panel-chupi", True)
-sh(f"input tap 617 {Y}"); time.sleep(2); foto("panel-resumen", True); cierres()
-sh(f"input tap 773 {Y}"); time.sleep(4); sin_teclado()
-toca("Informes", 2); sh("input swipe 540 1800 540 300 200"); time.sleep(1); sh("input swipe 540 1800 540 300 200"); time.sleep(1); espera("el tablero de informes", lambda: busca("Viéndote ahora") or busca("Monedas")); foto("tablero", True)
-sube(); toca("Regalos", 3); toca("Audios: Chupi Stream", 2, obliga=False); foto("regalos-chupi", True)
-toca("Live", 2); sube(); toca("Venta", 1, baja=3); toca("Configurarlo", 2, baja=2); toca("Nuevo producto", 1); orden("chat|leysi|mio"); espera("aparta el producto", lambda: dijo("¡Apartado!")); foto("venta", True)
-toca("Live", 2); sube(); toca("En la calle", 1, baja=3); toca("Configurarlo", 2, baja=2); foto("calle", True); toca("Ruleta", 1); espera("gira la ruleta", lambda: dijo("Gira la ruleta"))
-toca("Live", 2); sube(); toca("Clásico", 1, baja=3); toca("Juegos", 2)
+sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-chupi", True)
+barra(RESUMEN); foto("panel-resumen-chupi", True); barra(ABRIR, 4)
+ve("Más", "Resumen"); espera("el tablero", lambda: busca("Viéndote ahora") or busca("Monedas")); foto("tablero", True)
+ve("En vivo"); sube(); toca("Venta", 1); toca("Producto", 1, baja=1); orden("chat|leysi|mio"); espera("aparta el producto", lambda: dijo("¡Apartado!")); foto("venta", True)
+ve("En vivo"); sube(); toca("En la calle", 1); toca("Ruleta", 1, baja=1); espera("gira la ruleta", lambda: dijo("Gira la ruleta"))
+sube(); toca("Clásico", 1)
 if dijo("monedas"): sys.exit("FALLA dijo las monedas en voz alta")
-abre_seccion("Batallas")
+ve("Más", "Batallas")
 orden("abre"); espera("empieza la batalla", lambda: busca("Empate 0 a 0")); time.sleep(2)
 orden("chat|leysi|1"); orden("chat|pedro.a|2"); orden("marca|1500|400")
-espera("marcador en la app", lambda: busca("Ganando 1")); foto("juegos-batalla", True)
+espera("marcador en la app", lambda: busca("Ganando 1")); foto("batalla", True)
 orden("usa|2|5|111|Rosa"); espera("dice los guantes", lambda: dijo("usó los guantes"))
-orden("usa|6|9|222|Zed"); time.sleep(3); toca("Juegos", 1)
-abre_seccion("Potenciadores"); toca("Nombre: Multiplica los puntos de los regalos", 1, baja=2); sh("input text los%sguantazos"); sin_teclado(); time.sleep(1); foto("potenciadores-nombre", True)
+orden("usa|6|9|222|Zed"); time.sleep(3)
+ve("Más", "Potenciadores"); toca("Nombre: Multiplica los puntos de los regalos", 1, baja=3); sh("input text los%sguantazos"); sin_teclado(); time.sleep(1); foto("potenciadores-nombre", True)
 orden("usa|2|5|222|Zed"); espera("dice el nombre nuevo", lambda: dijo("El otro lado usó los guantazos"))
-open("/tmp/sin-cupo", "w").close(); orden("chat|leysi|Se acabó el cupo"); time.sleep(6); cierres(); toca("Voces", 2); foto("nube-sin-cupo", True); toca("Juegos", 1); os.remove("/tmp/sin-cupo")
-for _ in range(5): sh("input swipe 540 500 540 2000 150")
-time.sleep(1)
-sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3)  # la burbuja quedó a la izquierda
-foto("panel-batalla", True)
-sh(f"input tap 462 {Y}"); time.sleep(2); foto("panel-jugar", True)
+sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); foto("panel-batalla", True)
 orden("cierra"); time.sleep(3); foto("panel-final", True)
-sh(f"input tap 773 {Y}"); time.sleep(4); toca("Juegos", 2); abre_seccion("Batallas"); foto("juegos-trivia", True)
-espera("guarda la batalla", lambda: busca("ganaste 1"))
-abre_seccion("Trivia"); toca("Una pregunta", 2, baja=2)
+barra(ABRIR, 4); ve("Más", "Batallas"); espera("guarda la batalla", lambda: busca("ganaste 1"))
+ve("Más", "Trivia"); toca("Una pregunta", 2, baja=2)
 banco = dict(x.split(" = ", 1) for x in open("app/src/main/assets/trivia.txt", encoding="utf8").read().splitlines() if " = " in x and x[0] != "#")
 hecha = [t for x in nodos() for t in banco if t in (x.get("text") or "")]
 if not hecha: sys.exit("FALLA la trivia no está en marcha")
 orden("chat|leysi|" + banco[hecha[0]].split(",")[0].strip())
-espera("la trivia tiene ganador", lambda: any("Leysi" in t and t.rstrip().endswith("2") for t in ((x.get("text") or "") for x in nodos())))  # uno por la predicción y otro por la respuesta; foto("trivia-ganada", True)
-abre_seccion("Votación"); toca("Empezar la votación", 2, baja=3); foto("juegos-votacion", True)
+espera("la trivia tiene ganador", lambda: any("Leysi" in t and t.rstrip().endswith("2") for t in ((x.get("text") or "") for x in nodos())))  # uno por la predicción y otro por la respuesta
+ve("Más", "Votación"); toca("Empezar la votación", 2, baja=3)
 orden("chat|leysi|1"); orden("chat|suki|bailar"); espera("cuenta los votos", lambda: busca("1. bailar: 2")); cierres()
-abre_seccion("Sonidos"); toca("Cuando ganamos", 3, baja=4); foto("sonido-batalla", True); sh("input keyevent 4")
+ve("Más", "Efectos"); toca("Cuando ganamos", 3, baja=4); foto("efecto", True); sh("input keyevent 4")
 if "batallas.txt" not in sh(f"ls {D}/files"): sys.exit("FALLA no guardó el registro de la batalla")
 print("BIEN registro de la batalla", sh(f"wc -l {D}/files/batallas.txt"))
 sh(f"am force-stop {APP}")
@@ -342,7 +320,7 @@ sh(f"am force-stop {APP}")
 # Audios de fábrica: suena el de la app, se quita, vuelve, se cambia por uno propio y se exporta.
 def lista_rosa():
     sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-    toca("Regalos", 4); toca("Buscar regalo", 1); sh("input text Rosa"); time.sleep(1); sh("input keyevent 4"); time.sleep(2)
+    ve("Sonidos", espera=4); toca("Un regalo en especial", 2, baja=2); toca("Buscar regalo", 1); sh("input text Rosa"); time.sleep(1); sh("input keyevent 4"); time.sleep(2)
 
 
 ROSA = "1 moneda · Fanfarria de prueba"
@@ -365,10 +343,9 @@ sh(f"for i in $(seq 1001 1014); do cp /data/local/tmp/b.wav {D}/files/regalos/$i
    f"chown -R $(stat -c %u:%g {D}) {D}/files {D}/shared_prefs; restorecon -R {D}")
 print(sh(f"grep -c s_1014 {D}/shared_prefs/sonidos_regalos.xml"))
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-toca("Regalos", 4); foto("audios-tuyos", True)
+ve("Sonidos", espera=4)
 sh("rm -f /sdcard/Download/Audios*")
-sh("input swipe 540 1600 540 900 400"); time.sleep(1)
-toca("Exportar mis audios", 4, baja=2); toca("SAVE", 1); foto("audios-avance", True)
+toca("Exportar mis", 4, baja=3); toca("SAVE", 1); foto("audios-avance", True)
 espera("avisa que terminó", lambda: busca("Listo: se guardaron los 16 audios")); foto("audios-exportados", True); cierres()
 if ".deprisa" in sh(f"ls {D}/files/regalos"): sys.exit("FALLA quedaron archivos temporales")
 with tempfile.TemporaryDirectory() as d:

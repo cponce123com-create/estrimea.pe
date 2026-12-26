@@ -9,7 +9,8 @@ import java.io.File
 class ParaPruebas : ContentProvider() {
     override fun onCreate(): Boolean {
         val f = File(context!!.filesDir, "pruebas.txt")
-        if (f.exists()) { val u = f.readText().trim(); Puntos.tiktok = u; Puntos.firma = u; Puntos.chat = u; VozNube.direccion = u }
+        if (f.exists()) { val u = f.readText().trim(); Puntos.tiktok = u; Puntos.firma = u; Puntos.chat = u }
+        Puntos.oye = { android.util.Log.i("Dicho", it) }
         return true
     }
     override fun query(u: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) = null

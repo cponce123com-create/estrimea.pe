@@ -44,6 +44,8 @@ object Puntos {
     var tiktok = "https://www.tiktok.com"
     var firma = "https://api.eulerstream.com"
     var chat = "https://webcast.tiktok.com"
+    /** Solo en la versión de pruebas: se entera de cada frase que la app va a decir. */
+    var oye: ((String) -> Unit)? = null
 }
 
 /** Error con un mensaje para mostrar. Si [definitivo], no se vuelve a intentar. */

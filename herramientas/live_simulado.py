@@ -64,13 +64,6 @@ def potenciador(tipo, campo, quien, nombre):
     return "WebcastLinkMicBattleItemCard", c(1, c(4, int(time.time() * 1000))) + c(2, 9001) + c(3, tipo) + c(campo, c(1, c(4, c(1, c(1, quien) + c(2, nombre))) + c(8, 5)) + c(2, quien))
 
 
-VOCES = [{"ShortName": i, "LocalName": n, "Gender": g, "Locale": i[:5], "StyleList": e, "Status": "GA"} for i, n, g, e in (
-    ("es-ES-AlvaroNeural", "Álvaro", "Male", []), ("es-MX-DaliaNeural", "Dalia", "Female", ["cheerful", "sad", "whispering"]), ("es-MX-JorgeNeural", "Jorge", "Male", ["cheerful", "excited", "sad"]),
-    ("es-PE-CamilaNeural", "Camila", "Female", []), ("es-PE-AlexNeural", "Alex", "Male", []), ("es-MX-Ximena:DragonHDLatestNeural", "Ximena", "Female", []))]
-LLAVE = "k" * 32  # la llave del Azure de mentira
-DICHO = "/tmp/dicho"  # cada pedido de voz queda aquí, para que la prueba lo revise
-
-
 def publico(n): return "WebcastRoomUserSeqMessage", c(3, n) + c(7, n * 9)
 
 
@@ -94,8 +87,6 @@ class M(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Upgrade", "").lower() == "websocket":
             return self.ws()
-        if self.path == "/cognitiveservices/voices/list":
-            return self.da(json.dumps(VOCES).encode()) if self.headers.get("Ocp-Apim-Subscription-Key") == LLAVE else self.send_error(401)
         if self.path.startswith("/api-live"):
             return self.da(json.dumps({"data": {"user": {"id": str(YO), "avatarMedium": foto(1027), "roomId": SALA}, "liveRoom": {"startTime": int(time.time()) - 900, "status": 2}}, "statusCode": 0}).encode())
         if self.path.startswith("/webcast/gift"):
@@ -103,13 +94,6 @@ class M(BaseHTTPRequestHandler):
         if "/connect" in self.path:
             return self.da(c(2, "c1") + c(5, "e1") + c(10, f"ws://10.0.2.2:{PUERTO}/ws"), "application/protobuf", x_set_tt_cookie="ttwid=abc; Path=/", x_room_id=SALA)
         self.send_error(404)
-
-    def do_POST(self):
-        cuerpo = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
-        if self.path != "/cognitiveservices/v1" or self.headers.get("Ocp-Apim-Subscription-Key") != LLAVE or os.path.exists("/tmp/sin-cupo"):
-            return self.send_error(429 if os.path.exists("/tmp/sin-cupo") else 401)
-        with open(DICHO, "a") as f: f.write(cuerpo.replace("\n", " ") + "\n")
-        self.da(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "voz_de_prueba.mp3"), "rb").read(), "audio/mpeg")
 
     def ws(self):
         k = base64.b64encode(hashlib.sha1((self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()

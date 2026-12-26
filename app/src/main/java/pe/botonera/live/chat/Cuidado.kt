@@ -77,12 +77,11 @@ object Privacidad {
     private val PARTES = listOf(
         "En tu celular" to "Los comentarios, los nombres y las fotos del chat se usan mientras lees el live y no se guardan ni se envían a nadie. " +
             "Tus ajustes, tus audios y la lista de personas en silencio se quedan aquí, igual que los resultados de tus batallas y un registro técnico de las últimas, que solo sale si tú lo exportas. Las voces naturales se generan sin internet; las del celular dependen de su propio motor de voz.",
-        "Si activas las voces por internet" to "Lo que se lee en voz alta, con el nombre de quien escribe, se envía a Microsoft Azure con tu propia llave para convertirlo en audio. Tu llave se guarda solo en este celular y no va en el perfil que exportas.",
         "Con quién se conecta" to "Con TikTok, para recibir el chat, los regalos y las fotos. Con Euler Stream, un servicio externo que firma la conexión: recibe el número de la sala del live y tu llave, si pusiste una. " +
             "Como en cualquier página web, ambos ven tu dirección de internet. No se pide tu contraseña de TikTok.",
         "Si entraste con PIN" to "Quien administra la app ve el usuario que escribiste, si tocaste «Seguir», el modelo de tu celular, la versión, y cuándo y cuántas veces la abriste. " +
             "Sirve para dar o pausar el acceso. Se guarda en un servidor alojado en Render y Neon. Puedes pedirle que borre tus datos; al hacerlo, pierdes el acceso.",
-        "Las voces" to "Las del celular son de Supertonic 3, de Supertone. Su licencia prohíbe ciertos usos, como engañar o dañar a otras personas.",
+        "Las voces" to "Son de Supertonic 3, de Supertone. Su licencia prohíbe ciertos usos, como engañar o dañar a otras personas.",
         "TikTok" to "Estrimea es independiente. No pertenece a TikTok ni está aprobada por ellos.")
 
     fun muestra(a: Activity) {
