@@ -172,11 +172,11 @@ sh("input tap 540 1085")  # repetir el último mensaje: se resalta mientras suen
 for i in range(5):
     time.sleep(0.5); foto(f"suena-{i}", True)
 Y = 1380
-sh(f"input tap 165 {Y}"); time.sleep(2); foto("panel-pausa", True); sh(f"input tap 165 {Y}"); time.sleep(1)
-sh(f"input tap 725 {Y}"); time.sleep(5); foto("vuelve-cuenta", True); cierres()
+sh(f"input tap 150 {Y}"); time.sleep(2); foto("panel-pausa", True); sh(f"input tap 150 {Y}"); time.sleep(1)
+sh(f"input tap 773 {Y}"); time.sleep(5); foto("vuelve-cuenta", True); cierres()
 if not busca("Usuario de TikTok"): sys.exit("El botón Cuenta no abrió la app")
 sh("input keyevent 4"); sh("input keyevent 3"); time.sleep(2)
-sh("input tap 981 620"); time.sleep(3); sh(f"input tap 912 {Y}"); time.sleep(5); foto("vuelve-ajustes", True); cierres()
+sh("input tap 981 620"); time.sleep(3); sh(f"input tap 929 {Y}"); time.sleep(5); foto("vuelve-ajustes", True); cierres()
 if not busca("Qué se lee"): sys.exit("El botón Ajustes no abrió la app")
 
 
@@ -255,6 +255,23 @@ def orden(t):
 
 
 DICHO = "/tmp/dicho"
+def sube():
+    for _ in range(7): sh("input swipe 540 600 540 2000 120")
+    time.sleep(1)
+
+
+def abre_seccion(n):
+    """Abre una sección de la pestaña Juegos, si estaba cerrada, y la deja a la vista."""
+    sube()
+    for _ in range(14):
+        p = busca(f"{n}, cerrado")
+        if p or busca(f"{n}, abierto"): break
+        sh("input swipe 540 1600 540 900 300"); time.sleep(0.8)
+    if p: sh(f"input tap {p[0]} {p[1]}"); time.sleep(1)
+    p = busca(f"{n}, abierto")
+    if not p: sys.exit(f"FALLA no se abrió la sección {n}")
+    if p[1] > 700: sh(f"input swipe 540 {p[1]} 540 520 900"); time.sleep(1)
+    cierres()
 def sin_teclado():
     """«Atrás» cierra el teclado, pero si no está abierto cierra la app."""
     time.sleep(1)
@@ -274,32 +291,50 @@ sh("input swipe 540 500 540 2000 150"); sh("input swipe 540 500 540 2000 150"); 
 toca("Live", 1); toca("Leer este chat", 12, baja=2)
 espera("lee el chat por internet", lambda: dijo("Comentario número") or dijo("saludos desde La Merced"))
 espera("pone la emoción", lambda: dijo('style="cheerful"') or dijo('style="excited"') or dijo('pitch="+'))
-sh("input swipe 540 600 540 2000 200"); toca("Juegos", 2); foto("juegos", True)
+sube(); toca("Juegos", 2); foto("juegos", True)
+# Respuestas automáticas, tipos de live, brindis, sorteo y apartados.
+abre_seccion("Respuestas automáticas"); foto("respuestas", True)
+toca("Respuesta: ¿De dónde eres? ¿Dónde estás?", 1, baja=2); sh("input text Tarma"); sin_teclado()
+orden("chat|leysi|de donde eres"); espera("contesta de dónde es", lambda: dijo("Nos encontramos en Tarma"))
+orden("chat|suki|que buen live"); espera("dice live en inglés", lambda: dijo("que buen laiv"))
+sube(); toca("Live", 2); sube(); toca("Chupi Stream", 1, baja=3); foto("tipos", True); toca("Configurarlo", 2, baja=2); foto("chupi", True)
+toca("Brindis", 1); espera("brinda", lambda: dijo("Salud"))
+toca("Sorteo", 2); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: busca("1 anotado")); foto("sorteo", True)
+sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); sh(f"input tap 462 {Y}"); time.sleep(2); foto("panel-chupi", True)
+sh(f"input tap 617 {Y}"); time.sleep(2); foto("panel-resumen", True); cierres()
+sh(f"input tap 773 {Y}"); time.sleep(4); sin_teclado()
+toca("Informes", 2); sh("input swipe 540 1800 540 300 200"); time.sleep(1); sh("input swipe 540 1800 540 300 200"); time.sleep(1); espera("el tablero de informes", lambda: busca("Viéndote ahora") or busca("Monedas")); foto("tablero", True)
+sube(); toca("Regalos", 3); toca("Audios: Chupi Stream", 2, obliga=False); foto("regalos-chupi", True)
+toca("Live", 2); sube(); toca("Venta", 1, baja=3); toca("Configurarlo", 2, baja=2); toca("Nuevo producto", 1); orden("chat|leysi|mio"); espera("aparta el producto", lambda: dijo("¡Apartado!")); foto("venta", True)
+toca("Live", 2); sube(); toca("En la calle", 1, baja=3); toca("Configurarlo", 2, baja=2); foto("calle", True); toca("Ruleta", 1); espera("gira la ruleta", lambda: dijo("Gira la ruleta"))
+toca("Live", 2); sube(); toca("Clásico", 1, baja=3); toca("Juegos", 2)
+if dijo("monedas"): sys.exit("FALLA dijo las monedas en voz alta")
+abre_seccion("Batallas")
 orden("abre"); espera("empieza la batalla", lambda: busca("Empate 0 a 0")); time.sleep(2)
 orden("chat|leysi|1"); orden("chat|pedro.a|2"); orden("marca|1500|400")
 espera("marcador en la app", lambda: busca("Ganando 1")); foto("juegos-batalla", True)
 orden("usa|2|5|111|Rosa"); espera("dice los guantes", lambda: dijo("usó los guantes"))
 orden("usa|6|9|222|Zed"); time.sleep(3); toca("Juegos", 1)
-toca("Nombre: Multiplica los puntos de los regalos", 1, baja=9); sh("input text los%sguantazos"); sin_teclado(); time.sleep(1); foto("potenciadores-nombre", True)
+abre_seccion("Potenciadores"); toca("Nombre: Multiplica los puntos de los regalos", 1, baja=2); sh("input text los%sguantazos"); sin_teclado(); time.sleep(1); foto("potenciadores-nombre", True)
 orden("usa|2|5|222|Zed"); espera("dice el nombre nuevo", lambda: dijo("El otro lado usó los guantazos"))
 open("/tmp/sin-cupo", "w").close(); orden("chat|leysi|Se acabó el cupo"); time.sleep(6); cierres(); toca("Voces", 2); foto("nube-sin-cupo", True); toca("Juegos", 1); os.remove("/tmp/sin-cupo")
 for _ in range(5): sh("input swipe 540 500 540 2000 150")
 time.sleep(1)
 sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3)  # la burbuja quedó a la izquierda
 foto("panel-batalla", True)
-sh(f"input tap 540 {Y}"); time.sleep(2); foto("panel-jugar", True)
+sh(f"input tap 462 {Y}"); time.sleep(2); foto("panel-jugar", True)
 orden("cierra"); time.sleep(3); foto("panel-final", True)
-sh("input tap 300 700"); time.sleep(3); foto("panel-trivia", True); cierres()
-sh(f"input tap 725 {Y}"); time.sleep(4); toca("Juegos", 2); foto("juegos-trivia", True)
+sh(f"input tap 773 {Y}"); time.sleep(4); toca("Juegos", 2); abre_seccion("Batallas"); foto("juegos-trivia", True)
 espera("guarda la batalla", lambda: busca("ganaste 1"))
+abre_seccion("Trivia"); toca("Una pregunta", 2, baja=2)
 banco = dict(x.split(" = ", 1) for x in open("app/src/main/assets/trivia.txt", encoding="utf8").read().splitlines() if " = " in x and x[0] != "#")
 hecha = [t for x in nodos() for t in banco if t in (x.get("text") or "")]
 if not hecha: sys.exit("FALLA la trivia no está en marcha")
 orden("chat|leysi|" + banco[hecha[0]].split(",")[0].strip())
 espera("la trivia tiene ganador", lambda: any("Leysi" in t and t.rstrip().endswith("2") for t in ((x.get("text") or "") for x in nodos())))  # uno por la predicción y otro por la respuesta; foto("trivia-ganada", True)
-toca("Empezar la votación", 2, baja=8); foto("juegos-votacion", True)
+abre_seccion("Votación"); toca("Empezar la votación", 2, baja=3); foto("juegos-votacion", True)
 orden("chat|leysi|1"); orden("chat|suki|bailar"); espera("cuenta los votos", lambda: busca("1. bailar: 2")); cierres()
-toca("Cuando ganamos", 3, baja=10); foto("sonido-batalla", True); sh("input keyevent 4")
+abre_seccion("Sonidos"); toca("Cuando ganamos", 3, baja=4); foto("sonido-batalla", True); sh("input keyevent 4")
 if "batallas.txt" not in sh(f"ls {D}/files"): sys.exit("FALLA no guardó el registro de la batalla")
 print("BIEN registro de la batalla", sh(f"wc -l {D}/files/batallas.txt"))
 sh(f"am force-stop {APP}")

@@ -10,6 +10,10 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 - Si quieres, usa voces de Perú, México, Colombia y otros países por internet, con tu propia llave gratuita de Azure Speech.
 - En las respuestas con arroba dice quién le responde a quién.
 - Dice los regalos en español y permite ponerles un audio recortado en la app, uno por uno o por precio.
+- Tiene seis tipos de live que se cambian con un botón: Clásico, Batallas, Podio, Chupi Stream, Venta y En la calle. Cada uno trae sus cronómetros, juegos y audios.
+- Contesta en voz alta las preguntas de siempre (de dónde eres, cuánto cuesta, si haces envíos) con lo que tú escribas.
+- Hace sorteos, ruleta, retos por regalo, turnos, pedidos musicales y anota quién apartó cada producto.
+- Muestra el resumen del live con las monedas solo en tu pantalla. En voz alta no las dice, salvo que lo actives.
 - Narra las batallas: marcador, tiempo, quién más aporta, retos, tarjetas y resultado. Los potenciadores llevan el nombre que tú elijas. El público puede predecir quién gana y votar un castigo.
 - Hace trivia y votaciones que se responden en el chat, y celebra metas de público, seguidores y taps.
 - Salta los comentarios con insultos, también si vienen con letras cambiadas o separadas.
@@ -46,6 +50,10 @@ La app puede traer audios para los regalos. Cada persona puede cambiarlos, quita
 3. Ejecuta `python3 herramientas/poner_audios.py --parejo` para que todos suenen igual de fuerte.
 4. Sube la versión y compila.
 
+## Audios por tipo de live
+
+En la pestaña **Regalos** se elige para qué tipo de live es cada audio. Se guardan con el número del regalo más un salto (`Sonidos.clave`), así viajan en el perfil y también pueden venir de fábrica.
+
 ## Trivia
 
 Las preguntas están en `app/src/main/assets/trivia.txt`, una por línea: la pregunta, un signo igual y las respuestas válidas separadas por comas.
@@ -79,6 +87,8 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Sonidos.kt`, `SonidoActivity.kt`, `OndaView.kt` | Audios de los regalos y su editor |
 | `Batalla.kt`, `Registro.kt` | Narrador de batallas y registro de lo que envía TikTok durante cada una |
 | `Juegos.kt`, `PantallaJuegos.kt` | Trivia, votación y metas |
+| `TipoLive.kt` | Tipos de live, cronómetros, brindis, sorteo, ruleta, turnos y apartados |
+| `Contesta.kt` | Respuestas automáticas |
 | `Estadisticas.kt`, `Resumidor.kt` | Datos del live e informes |
 | `Emocion.kt` | Ánimo de cada comentario, pronunciación latina y números en palabras |
 | `VozNube.kt` | Voces latinas de Azure Speech |

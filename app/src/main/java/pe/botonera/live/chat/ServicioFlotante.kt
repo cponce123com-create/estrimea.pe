@@ -56,6 +56,14 @@ class ServicioFlotante : Service() {
     private var pausa: Boton? = null
     private var marcador: TextView? = null
     private var jugar: Boton? = null
+    private var resumen: Boton? = null
+    private var resumiendo = false
+    private var cumplido: View? = null
+    private var cuentas: ScrollView? = null
+    private var textoCuentas: TextView? = null
+    private var acciones: LinearLayout? = null
+    private var accionesDe: TipoLive? = null
+    private var queTipo: TextView? = null
     private var juego: ScrollView? = null
     private var comoVa: TextView? = null
     private var corta: View? = null
@@ -294,7 +302,8 @@ class ServicioFlotante : Service() {
         marcador = c.pon(letra("", 15f, Tema.MENTA, true).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(8)); muestra(false) })
         c.pon(View(this).apply { setBackgroundColor(Tema.PIEZA_ALTA) }, -1, 1)
         juego = c.pon(ScrollView(this).apply { addView(vistaJuegos()); isVerticalScrollBarEnabled = false; muestra(false) }, -1, 0, 1f)
-        jugando = false
+        cuentas = c.pon(ScrollView(this).apply { addView(vistaResumen()); isVerticalScrollBarEnabled = false; muestra(false) }, -1, 0, 1f)
+        jugando = false; resumiendo = false
         vacio = c.pon(letra("Los comentarios aparecerán aquí.", 14f, Tema.SUAVE).apply { gravity = Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24)) }, -1, 0, 1f)
         lista = columna(6)
         rollo = c.pon(ScrollView(this).apply { addView(lista); isVerticalScrollBarEnabled = false }, -1, 0, 1f)
@@ -306,7 +315,8 @@ class ServicioFlotante : Service() {
         val barra = c.pon(fila().apply { setPadding(dp(4), dp(4), dp(4), dp(4)) })
         pausa = barra.pon(Boton(this, R.drawable.ic_pausa, "Pausar") { Motor.lector.pausado = !Motor.lector.pausado }, 0, 56, 1f)
         barra.pon(Boton(this, R.drawable.ic_saltar, "Saltar") { Motor.lector.salta() }, 0, 56, 1f)
-        jugar = barra.pon(Boton(this, R.drawable.ic_jugar, "Jugar") { jugando = !jugando; pintada = -1; pinta() }, 0, 56, 1f)
+        jugar = barra.pon(Boton(this, R.drawable.ic_jugar, "Jugar") { jugando = !jugando; resumiendo = false; pintada = -1; pinta() }, 0, 56, 1f)
+        resumen = barra.pon(Boton(this, R.drawable.ic_resumen, "Resumen") { resumiendo = !resumiendo; jugando = false; pintada = -1; pinta() }, 0, 56, 1f)
         barra.pon(Boton(this, R.drawable.ic_cuenta, "Cuenta") { abreApp(MainActivity.CUENTA) }, 0, 56, 1f)
         barra.pon(Boton(this, R.drawable.ic_ajustes, "Ajustes") { abreApp(MainActivity.AJUSTES) }, 0, 56, 1f)
         val p = lugar(anchoPanel(), altoPanel(), px, py)
@@ -320,7 +330,7 @@ class ServicioFlotante : Service() {
         burbuja?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         panel?.let { try { ventanas.removeView(it) } catch (_: Exception) {} }
         burbuja = null; panel = null
-        foto = null; titulo = null; estado = null; nota = null; pausa = null; filas.clear(); marcador = null; jugar = null; juego = null; comoVa = null; corta = null; lista = null; rollo = null; vacio = null
+        foto = null; titulo = null; estado = null; nota = null; pausa = null; filas.clear(); marcador = null; jugar = null; juego = null; comoVa = null; corta = null; resumen = null; cuentas = null; cumplido = null; textoCuentas = null; acciones = null; accionesDe = null; queTipo = null; lista = null; rollo = null; vacio = null
     }
 
     /** Los juegos, para lanzarlos sin salir de TikTok. */
@@ -329,6 +339,16 @@ class ServicioFlotante : Service() {
         comoVa = c.pon(letra("", 14f, Tema.MENTA).apply { setPadding(0, 0, 0, dp(10)); muestra(false) })
         corta = c.pon(boton("Terminar el juego") { Motor.terminaJuego(); pinta() })
         fun lanza(e: String?) { if (e != null) aviso(e) else pinta() }
+        cumplido = c.pon(boton("Reto cumplido") { Motor.animador.cumplido(); pinta() }, arriba = 8)
+        acciones = c.pon(columna())
+        // El tipo de live también se cambia desde aquí.
+        val tipos = columna().apply { muestra(false) }
+        queTipo = c.pon(boton("") { tipos.muestra(tipos.visibility != View.VISIBLE) }, arriba = 8) as? TextView
+        for (par in TipoLive.values().toList().chunked(2)) {
+            val g = tipos.pon(fila(), arriba = 6)
+            for ((i, x) in par.withIndex()) g.pon(boton(x.nombre) { Motor.ponTipo(x); tipos.muestra(false); pinta() }, 0, -2, 1f, izquierda = if (i > 0) 6 else 0)
+        }
+        c.pon(tipos)
         val f = c.pon(fila(), arriba = 8)
         f.pon(boton("Una pregunta", true) { lanza(Motor.lanzaTrivia(1)) }, 0, -2, 1f)
         f.pon(boton("Ronda de 5") { lanza(Motor.lanzaTrivia(5)) }, 0, -2, 1f, izquierda = 8)
@@ -337,10 +357,33 @@ class ServicioFlotante : Service() {
         return c
     }
 
+    /** Lo que propone este tipo de live: brindis, turnos, ruleta. */
+    private fun pintaAcciones() {
+        val t = Motor.ajustes.tipoLive
+        queTipo?.text = "Tipo de live: ${t.nombre}"
+        val c = acciones ?: return
+        if (accionesDe == t) return
+        accionesDe = t
+        c.removeAllViews()
+        for (par in t.acciones.chunked(2)) {
+            val f = c.pon(fila(), arriba = 8)
+            for ((i, x) in par.withIndex()) f.pon(boton(x.nombre) { Motor.lanza(x).let { e -> if (e != null) aviso(e) else pinta() } }, 0, -2, 1f, izquierda = if (i > 0) 8 else 0)
+        }
+    }
+
+    /** Las cuentas del live, solo para quien transmite: se ven en la pantalla y no se dicen. */
+    private fun vistaResumen(): View {
+        val c = columna(14)
+        textoCuentas = c.pon(letra("", 15f, Tema.TEXTO).apply { setLineSpacing(0f, 1.25f) })
+        c.pon(boton("Decirlo en voz alta") { if (!Motor.informaYa()) aviso("Primero conéctate a un live") }, arriba = 12)
+        c.pon(letra(if (Motor.ajustes.vozMonedas) "Tu público también lo oirá, con las monedas." else "Tu público también lo oirá, pero sin las monedas.", 12f, Tema.SUAVE), arriba = 6)
+        return c
+    }
+
     /** Un botón de la barra de abajo: dibujo y nombre. */
     private class Boton(c: Context, dibujo: Int, nombre: String, alTocar: () -> Unit) : LinearLayout(c) {
         private val icono = ImageView(c)
-        private val texto = c.letra(nombre, 12f)
+        private val texto = c.letra(nombre, 11f).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f) }
 
         init {
             orientation = VERTICAL
@@ -395,12 +438,17 @@ class ServicioFlotante : Service() {
             setTextColor(if (m.startsWith("Perdiendo")) Tema.ROJO else if (m.startsWith("Empate")) Tema.AMBAR else Tema.MENTA)
         }
         jugar?.cambia(if (jugando) R.drawable.ic_leer else R.drawable.ic_jugar, if (jugando) "Chat" else "Jugar")
-        juego?.muestra(jugando)
-        if (jugando) {
+        resumen?.cambia(if (resumiendo) R.drawable.ic_leer else R.drawable.ic_resumen, if (resumiendo) "Chat" else "Resumen")
+        juego?.muestra(jugando); cuentas?.muestra(resumiendo)
+        if (resumiendo) {
             vacio?.muestra(false); rollo?.muestra(false); if (!Motor.ajustes.noAbre) nota?.muestra(false)
-            val t = PantallaJuegos.estadoVotos(ahora).ifEmpty { PantallaJuegos.estadoTrivia().ifEmpty { Motor.juegos.ultimo } }
+            textoCuentas?.text = Motor.cuentas(ahora)
+        } else if (jugando) {
+            pintaAcciones()
+            vacio?.muestra(false); rollo?.muestra(false); if (!Motor.ajustes.noAbre) nota?.muestra(false)
+            val t = listOf(PantallaJuegos.estadoVotos(ahora).ifEmpty { PantallaJuegos.estadoTrivia().ifEmpty { Motor.juegos.ultimo } }, Motor.animador.estado(ahora)).filter { it.isNotEmpty() }.joinToString("\n")
             comoVa?.apply { text = t; muestra(t.isNotEmpty()) }
-            corta?.muestra(Motor.juegos.activo)
+            corta?.muestra(Motor.juegos.activo || Motor.animador.ocupado); cumplido?.muestra(Motor.animador.retos.isNotEmpty())
         } else if (lista != null) pintaChat()
         for ((l, v) in filas) v.suena(suena != null && l.evento === suena)
         if (avisoFase != texto) {

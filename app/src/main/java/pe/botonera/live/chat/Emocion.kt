@@ -80,7 +80,7 @@ enum class Emocion(val nombre: String, val ritmo: Double, val tono: Double, val 
         /** Lo que dice el narrador de batallas o un juego. */
         fun de(d: Dicho): Emocion = when {
             d.sonido == Narrador.DERROTA -> TRISTE
-            d.sonido == Juegos.ACIERTO -> ALEGRE
+            d.sonido == Juegos.ACIERTO || d.sonido == Animador.PEDIDO -> ALEGRE
             d.sonido != 0L -> EUFORICA
             d.texto.startsWith("¿") -> NEUTRA
             '¡' in d.texto -> EUFORICA
@@ -95,6 +95,10 @@ object Habla {
      * Las voces del celular aprendieron el español de España: dicen «corazón» y «gracias» con la zeta.
      * En Latinoamérica suena a ese, así que se escribe con ese. También los números, porque «cinco» y «diez» las llevan.
      */
+    /** «Live» se dice como en inglés, con cualquier voz. */
+    fun enIngles(texto: String): String = LIVE.replace(texto) { if (it.value.last() in "sS") "laivs" else "laiv" }
+    private val LIVE = Regex("(?<![\\p{L}\\d.@_])lives?(?![\\p{L}\\d_])", RegexOption.IGNORE_CASE)
+
     fun latina(texto: String): String = PALABRA.replace(numeros(texto)) { ese(it.value) }
 
     private val PALABRA = Regex("[\\p{L}]+")

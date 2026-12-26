@@ -1,0 +1,312 @@
+package pe.botonera.live.chat
+
+/** Qué clase de live es. Cada uno trae sus propios cronómetros, botones y audios. El número se guarda: no lo cambies. */
+enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
+    CLASICO(0, "Clásico", "Conversar con tu comunidad, con regalos y concursos."),
+    BATALLA(1, "Batallas", "Marcador narrado, predicciones y castigos. Entre batalla y batalla, reconoce a quien da más taps."),
+    PODIO(2, "Podio", "Subes invitados a conversar: turnos con cronómetro y temas de charla."),
+    CHUPI(3, "Chupi Stream", "Brindis con cronómetro, pedidos musicales y regalos que suenan a botella."),
+    VENTA(4, "Venta", "Contesta las preguntas de siempre y anota quién apartó cada producto."),
+    CALLE(5, "En la calle", "Cada regalo es un reto: bailar, cantar o pasar roche.");
+
+    /** Lo que se puede lanzar desde la ventana flotante en este tipo de live. */
+    val acciones: List<Accion> get() = when (this) {
+        CLASICO -> listOf(Accion.SORTEO, Accion.RULETA, Accion.PEDIDO, Accion.TEMA)
+        BATALLA -> listOf(Accion.APLAUSO, Accion.RULETA, Accion.SORTEO)
+        PODIO -> listOf(Accion.TURNO, Accion.TEMA, Accion.SORTEO)
+        CHUPI -> listOf(Accion.SALUD, Accion.PEDIDO, Accion.RULETA, Accion.SORTEO)
+        VENTA -> listOf(Accion.PRODUCTO, Accion.ANUNCIO, Accion.SORTEO)
+        CALLE -> listOf(Accion.RULETA, Accion.ELIGE, Accion.PEDIDO, Accion.SORTEO)
+    }
+
+    companion object { fun de(n: Int): TipoLive = values().firstOrNull { it.numero == n } ?: CLASICO }
+}
+
+enum class Accion(val nombre: String) {
+    SALUD("Brindis"), PEDIDO("Pedido musical"), COMPARTE("Premiar a quien comparte"), APLAUSO("Reconocer taps"), TEMA("Sacar un tema"), TURNO("Empezar turno"),
+    PRODUCTO("Nuevo producto"), ANUNCIO("Decir el anuncio"), ELIGE("Que el público elija"), RULETA("Ruleta"), SORTEO("Sorteo")
+}
+
+/** Algo que la app hace sola cada cierto tiempo. [defecto] son los minutos en cada tipo de live; si no figura, viene apagado. */
+class Reloj(val accion: Accion, val clave: String, val nombre: String, val nota: String, val minimo: Int, private val defecto: Map<TipoLive, Int>) {
+    fun defecto(t: TipoLive): Int = defecto[t] ?: 0
+
+    companion object {
+        val TODOS = listOf(
+            Reloj(Accion.SALUD, "salud", "Brindis", "Uno de cada tres es con agua.", 10, mapOf(TipoLive.CHUPI to 20)),
+            Reloj(Accion.PEDIDO, "pedido", "Pedido musical", "Elige la canción quien dio más taps desde el pedido anterior.", 3, mapOf(TipoLive.CHUPI to 15)),
+            Reloj(Accion.COMPARTE, "comparte", "Premio a quien más comparte", "También elige una canción.", 3, mapOf(TipoLive.CHUPI to 30)),
+            Reloj(Accion.APLAUSO, "aplauso", "Reconocer a quien da más taps", "Lo nombra y le da las gracias.", 3, mapOf(TipoLive.BATALLA to 10)),
+            Reloj(Accion.TEMA, "tema", "Tema de conversación", "Lanza una pregunta para que no se apague la charla.", 3, mapOf(TipoLive.PODIO to 10)),
+            Reloj(Accion.ELIGE, "elige", "El público elige qué haces", "Votación con las opciones de la ruleta.", 5, mapOf(TipoLive.CALLE to 15)),
+            Reloj(Accion.ANUNCIO, "anuncio", "Tu anuncio", "Lo que quieras recordar cada cierto tiempo.", 3, mapOf(TipoLive.VENTA to 10)))
+    }
+}
+
+/**
+ * Anima el live según su tipo: cronómetros, brindis, pedidos, turnos, retos, ruleta, sorteos y ventas.
+ * No depende de Android. Se usa desde el hilo principal.
+ */
+class Animador(
+    private val tipo: () -> TipoLive,
+    private val minutos: (Reloj) -> Int,
+    private val texto: (String) -> String,
+    private val numero: (String) -> Int,
+    private val temas: () -> List<String>,
+    private val decir: (nombre: String, usuario: String) -> String,
+    /** Deja listo para decir lo que escribió alguien, o null si no se debe repetir. */
+    private val limpia: (String) -> String?,
+    private val di: (Dicho) -> Unit,
+    private val vota: (opciones: List<String>) -> Boolean,
+    private val azar: (Int) -> Int = { kotlin.random.Random.nextInt(it) }
+) {
+    class Pedido(val quien: String, val que: String)
+    class Apartado(val producto: Int, val quien: String, val usuario: String, val espera: Boolean)
+    class Pendiente(val quien: String, val que: String, val cuando: Long)
+
+    private val proximos = HashMap<String, Long>()
+    private val bases = HashMap<String, HashMap<String, Long>>()
+    private var dichoMs = 0L
+    private var brindis = 0
+
+    private var elige: Pair<String, Long>? = null
+    val pedidos = ArrayList<Pedido>()
+    val retos = ArrayList<Pendiente>()
+
+    private var turnoFin = 0L
+    private var turnoAviso = false
+    private var usados = HashSet<String>()
+
+    private var palabra = ""
+    private var sorteoFin = 0L
+    private var sorteoApuro = false
+    private val anotados = LinkedHashMap<String, String>()
+    var ganador = ""; private set
+
+    private var producto = 0
+    private var ventaHasta = 0L
+    val apartados = ArrayList<Apartado>()
+
+    val sorteando: Boolean get() = sorteoFin > 0
+    val vendiendo: Boolean get() = ventaHasta > 0
+    val enTurno: Boolean get() = turnoFin > 0
+    val ocupado: Boolean get() = sorteando || vendiendo || enTurno
+
+    /** Empieza otro live: nada de lo anterior vale. */
+    fun olvida() {
+        proximos.clear(); bases.clear(); pedidos.clear(); retos.clear(); apartados.clear(); usados.clear()
+        brindis = 0; producto = 0; elige = null; ganador = ""; dichoMs = 0
+        corta()
+    }
+
+    /** Al cambiar de tipo de live o de minutos, los plazos empiezan de nuevo. */
+    fun reprograma(clave: String? = null) { if (clave == null) proximos.clear() else proximos.remove(clave) }
+
+    /** Otro tipo de live: se corta lo que hubiera y se limpian los avisos. Los apartados quedan para el resumen. */
+    fun cambia() { reprograma(); corta(); retos.clear(); ganador = ""; elige = null }
+
+    fun corta() { turnoFin = 0; sorteoFin = 0; anotados.clear(); ventaHasta = 0 }
+
+    /** Una vez por segundo. [libre]: no hay batalla, juego ni pausa que lo impida. */
+    fun tic(ahora: Long, d: Estadisticas?, libre: Boolean) {
+        if (turnoFin > 0) {
+            if (ahora >= turnoFin) { turnoFin = 0; di(Dicho("¡Se acabó el turno! Que pase el siguiente.", TURNO)) }
+            else if (!turnoAviso && turnoFin - ahora <= 60_000) { turnoAviso = true; di(Dicho("Queda un minuto de este turno.")) }
+        }
+        if (sorteoFin > 0) {
+            if (ahora >= sorteoFin) sortea()
+            else if (!sorteoApuro && sorteoFin - ahora <= 15_000) { sorteoApuro = true; di(Dicho("Quedan quince segundos para entrar al sorteo. Escriban $palabra.")) }
+        }
+        if (ventaHasta in 1..ahora) { ventaHasta = 0; if (apartados.none { it.producto == producto }) di(Dicho("El producto ${Numeros.solo(producto.toLong())} sigue disponible.")) }
+        elige?.let { if (ahora > it.second) elige = null }
+        retos.removeAll { ahora - it.cuando > 15 * 60_000 }
+        for (r in Reloj.TODOS) {
+            val m = minutos(r)
+            if (m <= 0) { proximos.remove(r.clave); continue }
+            val toca = proximos.getOrPut(r.clave) { ahora + m * 60_000L }
+            if (!libre || ocupado || ahora < toca || ahora - dichoMs < 30_000) continue
+            proximos[r.clave] = ahora + m * 60_000L
+            // Si no hay nada que decir, por ejemplo porque nadie dio taps, se deja para la próxima.
+            if (lanza(r.accion, ahora, d) == null) { dichoMs = ahora; return }
+        }
+    }
+
+    /** Hace algo ahora mismo. Devuelve por qué no se pudo, o null si salió bien. */
+    fun lanza(a: Accion, ahora: Long, d: Estadisticas?): String? {
+        when (a) {
+            Accion.SALUD -> salud()
+            Accion.PEDIDO -> return pide(d?.porTaps, "pedido", "dio más taps", "Todavía nadie ha dado taps", ahora)
+            Accion.COMPARTE -> return pide(d?.porCompartir, "comparte", "compartió más el live", "Todavía nadie ha compartido el live", ahora)
+            Accion.APLAUSO -> {
+                val x = mejor(d?.porTaps, "aplauso") ?: return "Todavía nadie ha dado taps"
+                di(Dicho("¡Un aplauso para ${decir(x.first.nombre, x.first.usuario)}! Es quien más taps dio en este rato, con ${Numeros.antes(x.second, false)}. ¡Muchas gracias!", APLAUSO))
+            }
+            Accion.TEMA -> {
+                val todos = temas()
+                if (todos.isEmpty()) return "No hay temas"
+                val libres = todos.filter { it !in usados }.ifEmpty { usados.clear(); todos }
+                val t = libres[azar(libres.size)]
+                usados.add(t)
+                di(Dicho("Tema para conversar. $t"))
+            }
+            Accion.TURNO -> {
+                val m = numero("turno_min").coerceIn(1, 30)
+                turnoFin = ahora + 3_000 + m * 60_000L; turnoAviso = m == 1
+                di(Dicho("Empieza el turno. Tienes ${Numeros.cosa(m.toLong(), "minuto", "minutos", false)}."))
+            }
+            Accion.PRODUCTO -> {
+                producto++; ventaHasta = ahora + 5 * 60_000L
+                di(Dicho("¡Producto número ${Numeros.solo(producto.toLong())}! El primero que escriba mío, se lo lleva."))
+            }
+            Accion.ANUNCIO -> {
+                val t = texto("anuncio").trim()
+                if (t.isEmpty()) return "Escribe tu anuncio en la pestaña Juegos"
+                di(Dicho(t))
+            }
+            Accion.ELIGE -> if (!vota(opciones().shuffled().take(3))) return "Escribe al menos dos opciones para la ruleta"
+            Accion.RULETA -> { val g = gira() ?: return "Escribe al menos dos opciones para la ruleta"; di(Dicho("Gira la ruleta, y toca: ¡$g!", RULETA)); apunta("La ruleta", g, ahora) }
+            Accion.SORTEO -> {
+                palabra = texto("sorteo_palabra").trim().ifEmpty { "yo" }
+                val s = numero("sorteo_seg").coerceIn(20, 300)
+                val premio = texto("sorteo_premio").trim().trimEnd('.')
+                val t = "¡Hay sorteo!" + (if (premio.isEmpty()) "" else " Se sortea: $premio.") + " Para participar, escriban la palabra $palabra. Tienen ${if (s % 60 == 0) Numeros.cosa(s / 60L, "minuto", "minutos", false) else Numeros.cosa(s.toLong(), "segundo", "segundos", false)}."
+                anotados.clear(); ganador = ""; sorteoApuro = s < 30
+                sorteoFin = ahora + 3_000 + t.length * 70 + s * 1000L
+                di(Dicho(t))
+            }
+        }
+        return null
+    }
+
+    private fun salud() {
+        brindis++
+        val tope = numero("brindis_tope").coerceIn(1, 12)
+        val que = texto("brindis").trim().trimEnd('.').ifEmpty { "un sorbo" }
+        val conTrago = brindis - brindis / 3
+        di(Dicho(when {
+            brindis % 3 == 0 -> "¡Salud, pero con agua! Hay que llegar enteros al final."
+            conTrago > tope -> "¡Salud con agua! Por hoy ya hubo bastantes brindis."
+            else -> listOf("¡Salud con toda la gente del chat! Toca $que.", "¡Arriba, abajo, al centro y adentro! Toca $que.", "¡Un brindis por ustedes que nos acompañan! Toca $que.")[(brindis / 2) % 3]
+        }, SALUD))
+    }
+
+    /** Quien más sumó desde la última vez, con cuánto. */
+    private fun mejor(m: Map<String, Estadisticas.Persona>?, clave: String): Pair<Estadisticas.Persona, Long>? {
+        if (m.isNullOrEmpty()) return null
+        val base = bases.getOrPut(clave) { HashMap() }
+        var quien: Estadisticas.Persona? = null
+        var cuanto = 0L
+        for (p in m.values) { val n = p.cuanto - (base[p.usuario] ?: 0); if (n > cuanto) { cuanto = n; quien = p } }
+        val x = quien ?: return null
+        base.clear()
+        for (p in m.values) base[p.usuario] = p.cuanto
+        return x to cuanto
+    }
+
+    private fun pide(m: Map<String, Estadisticas.Persona>?, clave: String, porque: String, falta: String, ahora: Long): String? {
+        val (p, _) = mejor(m, clave) ?: return falta
+        elige = p.usuario.lowercase() to ahora + 3 * 60_000L
+        val n = decir(p.nombre, p.usuario)
+        di(Dicho("¡Es momento del pedido musical! $n es quien $porque, así que elige la canción. $n, escríbela en el chat.", PEDIDO))
+        return null
+    }
+
+    private fun opciones(): List<String> = texto("ruleta").split('\n').map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }
+    private fun gira(): String? = opciones().let { if (it.size < 2) null else it[azar(it.size)] }
+    private fun apunta(quien: String, que: String, ahora: Long) { retos.add(Pendiente(quien, que, ahora)); while (retos.size > 6) retos.removeAt(0) }
+    fun cumplido() { if (retos.isNotEmpty()) retos.removeAt(0) }
+
+    /** Lo que se gana quien regala, para decirlo después de agradecerle. [valor] son las monedas de todo el regalo. */
+    fun regalo(e: Evento, valor: Long, conRetos: Boolean, ahora: Long): String {
+        val n = decir(e.nombre, e.usuario)
+        if (conRetos) reto(texto("retos"), e.texto, valor)?.let { apunta(n, it, ahora); return "Toca cumplir: ¡$it!" }
+        val desde = numero("ruleta_desde")
+        if (desde in 1..valor) gira()?.let { apunta(n, it, ahora); return "Gira la ruleta, y toca: ¡$it!" }
+        return ""
+    }
+
+    /** Verdadero si el mensaje era para un juego: esos no se leen en voz alta. */
+    fun chat(usuario: String, nombre: String, mensaje: String, ahora: Long): Boolean {
+        val u = usuario.lowercase()
+        val t = " ${enLlano(mensaje)} "
+        elige?.let { (quien, _) ->
+            if (quien == u && t.length > 4) {
+                val que = limpia(mensaje) ?: return false
+                elige = null
+                val n = decir(nombre, usuario)
+                pedidos.add(0, Pedido(n, que)); while (pedidos.size > 10) pedidos.removeAt(pedidos.size - 1)
+                di(Dicho("$n pide: $que"))
+                return true
+            }
+        }
+        if (sorteoFin > 0 && " ${enLlano(palabra)} " in t) { if (anotados.size < 20_000) anotados[u] = nombre; return true }
+        if (ventaHasta > 0 && MIO.any { it in t }) {
+            val de = apartados.filter { it.producto == producto }
+            if (de.any { it.usuario == u }) return true
+            val n = decir(nombre, usuario)
+            apartados.add(Apartado(producto, n, u, de.isNotEmpty())); if (apartados.size > 200) apartados.removeAt(0)
+            if (de.isEmpty()) { ventaHasta = minOf(ventaHasta, ahora + 60_000); di(Dicho("¡Apartado! El producto ${Numeros.solo(producto.toLong())} es para $n.", APARTADO)) }
+            else if (de.size == 1) di(Dicho("$n queda en lista de espera."))
+            return true
+        }
+        return false
+    }
+
+    private fun sortea() {
+        sorteoFin = 0
+        if (anotados.isEmpty()) { ganador = "Nadie participó"; di(Dicho("Se cerró el sorteo y nadie participó.")); return }
+        val x = anotados.entries.toList()[azar(anotados.size)]
+        val n = decir(x.value, x.key)
+        ganador = "Ganó $n, entre ${Numeros.cifra(anotados.size.toLong())}"
+        di(Dicho("Se cerró el sorteo con ${Numeros.cosa(anotados.size.toLong(), "participante", "participantes", false)}. Y la suerte dice que ganó: ¡$n! ¡Felicidades!", SORTEO))
+        anotados.clear()
+    }
+
+    /** Lo que está pasando y lo que viene, para la pantalla. */
+    fun estado(ahora: Long): String {
+        val r = ArrayList<String>()
+        if (turnoFin > ahora) r.add("Turno: quedan ${reloj(turnoFin - ahora)}")
+        if (sorteoFin > ahora) r.add("Sorteo con «$palabra»: ${anotados.size} ${if (anotados.size == 1) "anotado" else "anotados"}, cierra en ${reloj(sorteoFin - ahora)}") else if (ganador.isNotEmpty()) r.add("Sorteo: $ganador")
+        if (ventaHasta > 0) r.add("Producto $producto abierto: esperando «mío»")
+        if (tipo() == TipoLive.VENTA) apartados.lastOrNull { !it.espera }?.let { a -> r.add("Producto ${a.producto}: ${a.quien}" + apartados.count { it.producto == a.producto && it.espera }.let { if (it > 0) " y $it en espera" else "" }) }
+        elige?.let { if (it.second > ahora) r.add("Esperando la canción de @${it.first}") }
+        pedidos.firstOrNull()?.let { r.add("Pedido de ${it.quien}: ${it.que}") }
+        for (x in retos.take(3)) r.add("Reto de ${x.quien}: ${x.que}")
+        val vienen = Reloj.TODOS.filter { minutos(it) > 0 }.mapNotNull { x -> proximos[x.clave]?.let { x.nombre to it } }.sortedBy { it.second }.take(2)
+        if (vienen.isNotEmpty()) r.add(vienen.joinToString(" · ") { "${it.first} en ${reloj(maxOf(0, it.second - ahora))}" })
+        return r.joinToString("\n")
+    }
+
+    companion object {
+        const val SALUD = -210L
+        const val PEDIDO = -211L
+        const val APLAUSO = -212L
+        const val TURNO = -213L
+        const val RULETA = -214L
+        const val SORTEO = -215L
+        const val APARTADO = -216L
+
+        private val MIO = listOf(" mio ", " mia ", " lo quiero ", " la quiero ", " me lo llevo ", " me la llevo ", " apartame ", " apartamelo ", " apartamela ", " separame ", " separamelo ", " separamela ", " lo compro ", " la compro ")
+
+        fun reloj(ms: Long): String { val s = (ms + 999) / 1000; return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
+
+        /**
+         * El reto de un regalo. Cada línea dice «50 = baila una salsa» o «Rosa = grita como cabra».
+         * Primero vale el nombre del regalo; si no, el precio más alto que alcance.
+         */
+        fun reto(lista: String, regalo: String, valor: Long): String? {
+            var mejor: Pair<Long, String>? = null
+            val g = enLlano(regalo)
+            for (l in lista.split('\n')) {
+                val i = l.indexOf('=')
+                if (i < 1) continue
+                val k = l.substring(0, i).trim(); val v = l.substring(i + 1).trim().trimEnd('.')
+                if (v.isEmpty()) continue
+                val n = k.filter { it.isDigit() }.takeIf { it.isNotEmpty() && k.none { c -> c.isLetter() } }?.toLongOrNull()
+                if (n == null) { if (enLlano(k) == g && g.isNotEmpty()) return v }
+                else if (valor >= n && n > 0 && (mejor == null || n > mejor.first)) mejor = n to v
+            }
+            return mejor?.second
+        }
+    }
+}

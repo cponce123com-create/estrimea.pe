@@ -30,6 +30,9 @@ object Motor {
     var nombresDelPanel = ""
     var narrador = nuevoNarrador(); private set
     val metas = Metas()
+    lateinit var animador: Animador; private set
+    lateinit var contesta: Contesta; private set
+    private var temas: List<String> = emptyList()
     private var banco: List<Pregunta> = emptyList()
     private var proximaTrivia = 0L
     private var frases = 0
@@ -83,6 +86,12 @@ object Motor {
         registro = Registro(c.applicationContext.filesDir)
         banco = try { c.applicationContext.assets.open("trivia.txt").use { Pregunta.lista(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: java.io.IOException) { emptyList() }
         nombresDelPanel = Puerta(c.applicationContext).potenciadores
+        temas = try { c.applicationContext.assets.open("temas.txt").use { String(it.readBytes(), Charsets.UTF_8) }.split('\n').map { it.trim() }.filter { it.isNotEmpty() } } catch (_: java.io.IOException) { emptyList() }
+        contesta = Contesta({ ajustes.textoLive("resp_$it") }) { ajustes.textoLive("respuestas_mias") }
+        animador = Animador({ ajustes.tipoLive }, { ajustes.minutos(it) }, { ajustes.textoLive(it) }, { ajustes.numeroLive(it) },
+            { ajustes.textoLive("temas_mios").split('\n').map { it.trim() }.filter { it.isNotEmpty() } + temas }, { n, u -> llama(n, u) },
+            { t -> val r = ajustes.reglas(); if (Filtro.tieneGroseria(t, r.groserias)) null else Filtro.habla(Filtro.limpia(t, 80)).takeIf { it.any { c -> c.isLetterOrDigit() } } },
+            { dice(it, "live${frases++}") }, { juegos.vota("¿Qué hago ahora?", it, 45, System.currentTimeMillis()) })
         juegos = Juegos({ n, u -> llama(n, u) }, { dice(it, "juego${frases++}") }, { sacaPregunta() })
     }
 
@@ -135,6 +144,8 @@ object Motor {
         datos = Estadisticas(cuenta, sala, inicio, ahora)
         resumidor = nuevoResumidor()
         metas.olvida()
+        animador.olvida()
+        contesta.olvida()
         juegos.borraPuntos()
         proximaTrivia = ahora + ajustes.triviaCada * 60_000L
         proximoInforme = ahora + ajustes.cadaMin * 60_000L
@@ -142,7 +153,7 @@ object Motor {
 
     // ---------- Informes ----------
 
-    private fun nuevoResumidor() = Resumidor({ ajustes.informeSin }) { Filtro.nombreHablado(it.nombre, it.usuario, ajustes.reglas().groserias) }
+    private fun nuevoResumidor() = Resumidor({ ajustes.informeSin }, { ajustes.vozMonedas }) { Filtro.nombreHablado(it.nombre, it.usuario, ajustes.reglas().groserias) }
 
     /** Cómo le habla la app a quien transmite. */
     fun apodo(): String = ajustes.apodo.trim().ifEmpty { Filtro.nombreHablado(cuenta.ifEmpty { ajustes.usuario }, "amigo", emptySet()) }
@@ -170,8 +181,10 @@ object Motor {
     private fun nuevoNarrador(): Narrador = Narrador({ cuenta }, { fuente?.numero ?: 0 }, { n, u -> llama(n, u) }, potenciadores) { historial.contra(it) }
 
     private fun dice(d: Dicho, clave: String) {
-        val s = if (d.sonido != 0L) sonidos.de(d.sonido) else null
-        lector.urgente(if (s == null || s.gracias) d.texto else "", clave, s?.let { audio(it) }, Emocion.de(d))
+        // Un audio prestado solo acompaña: la frase se dice igual.
+        val propio = if (d.sonido != 0L) sonidos.de(d.sonido) else null
+        val s = propio ?: Sonidos.PRESTADOS[d.sonido]?.let { sonidos.de(it) }
+        lector.urgente(if (propio == null || propio.gracias) d.texto else "", clave, s?.let { audio(it) }, Emocion.de(d))
     }
 
     private fun narra(d: Dicho) {
@@ -202,11 +215,12 @@ object Motor {
         val ahora = System.currentTimeMillis()
         for (d in narrador.tic(ahora)) narra(d)
         juegos.tic(ahora)
-        if (ajustes.triviaCada > 0 && ahora >= proximaTrivia && fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa) {
+        animador.tic(ahora, datos, fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa)
+        if (ajustes.triviaCada > 0 && ahora >= proximaTrivia && fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa && !animador.ocupado) {
             proximaTrivia = ahora + ajustes.triviaCada * 60_000L
             juegos.trivia(ahora, 1)
         }
-        if (narrador.activa || juegos.activo) avisa()
+        if (narrador.activa || juegos.activo || animador.ocupado || ajustes.tipoLive != TipoLive.CLASICO) avisa()
     }
 
     fun reprogramaTrivia() { proximaTrivia = System.currentTimeMillis() + ajustes.triviaCada * 60_000L }
@@ -250,13 +264,24 @@ object Motor {
         if (juegos.trivia(System.currentTimeMillis(), cuantas)) { avisa(); null } else "No hay preguntas"
     }
 
+    fun lanza(a: Accion): String? = noSePuede() ?: animador.lanza(a, System.currentTimeMillis(), datos).also { avisa() }
+
+    /** Cambia todo de una vez: cronómetros, botones, audios y retos. */
+    fun ponTipo(t: TipoLive) {
+        if (t == ajustes.tipoLive) return
+        ajustes.tipoLive = t
+        animador.cambia()
+        version++
+        avisa()
+    }
+
     fun lanzaVotacion(): String? = noSePuede() ?: run {
         juegos.termina()
         if (juegos.vota(ajustes.votaPregunta.trim().ifEmpty { "¿Qué eligen?" }, ajustes.votaOpciones.split('\n'), ajustes.votaSeg, System.currentTimeMillis())) { avisa(); null }
         else "Escribe al menos dos opciones en la pestaña Juegos"
     }
 
-    fun terminaJuego() { if (juegos.votacion != null) juegos.cierraVotacion() else juegos.termina(); avisa() }
+    fun terminaJuego() { animador.corta(); if (juegos.votacion != null) juegos.cierraVotacion() else juegos.termina(); avisa() }
 
     fun diceComoVamos(): String? = noSePuede() ?: run {
         val t = if (narrador.activa) narrador.comoVa(System.currentTimeMillis()) else juegos.tabla()
@@ -274,7 +299,7 @@ object Motor {
     }
 
     private var perfil: Perfil? = null
-    fun perfil(): Perfil = perfil ?: Perfil(ajustes, sonidos) { catalogo.busca(it) }.also { perfil = it }
+    fun perfil(): Perfil = perfil ?: Perfil(ajustes, sonidos) { catalogo.busca(Sonidos.base(it)) }.also { perfil = it }
 
     /** Después de recuperar un perfil, para usar las voces y los audios nuevos. */
     /** Escucha cómo se anunciará un potenciador. */
@@ -285,6 +310,24 @@ object Motor {
     }
 
     fun cambioTodo() { version++; lector.enciende(); avisa() }
+
+    /** El resumen del live para leerlo en la pantalla, con las monedas. Nunca se dice en voz alta. */
+    fun cuentas(ahora: Long): String {
+        val d = datos ?: return "Aparecerá cuando te conectes a un live."
+        val n = { x: Long -> Numeros.cifra(x) }
+        val r = arrayListOf("Llevas ${Numeros.tiempo(d.dura(ahora))} en vivo")
+        if (d.hayPublico) r.add("Viéndote: ${n(d.viendo)} · máximo ${n(d.pico)}")
+        r.add("Monedas: ${n(d.monedas)} en ${n(d.regalos)} ${if (d.regalos == 1L) "regalo" else "regalos"}")
+        r.add("Seguidores nuevos: ${n(d.siguieron.size.toLong())}")
+        r.add("Taps: ${n(d.taps)} · Compartidos: ${n(d.compartidas)}")
+        for ((t, m) in listOf("Más monedas" to d.porRegalar, "Más taps" to d.porTaps, "Más compartidos" to d.porCompartir)) {
+            val l = d.primeros(m, 3)
+            if (l.isNotEmpty()) r.add("\n$t\n" + l.withIndex().joinToString("\n") { (i, x) -> "${i + 1}. ${x.nombre}: ${n(x.cuanto)}" })
+        }
+        if (animador.apartados.isNotEmpty()) r.add("\nApartados\n" + animador.apartados.takeLast(30).joinToString("\n") { "Producto ${it.producto}: ${it.quien} (@${it.usuario})" + if (it.espera) ", en espera" else "" })
+        if (d.llegoTarde) r.add("\nLos rankings y las monedas cuentan desde que se conectó la app.")
+        return r.joinToString("\n")
+    }
 
     /** Cuánta gente está viendo el live ahora, o -1 si no se sabe. */
     fun viendo(): Long = datos?.let { if (it.cuenta == cuenta && it.hayPublico) it.viendo else -1 } ?: -1
@@ -335,7 +378,7 @@ object Motor {
         if (e.tipo == Tipo.CHAT) {
             val ahora = System.currentTimeMillis()
             // Las respuestas y los votos se cuentan, pero no se leen uno por uno. Quien transmite no juega en su propio live.
-            val juega = !e.usuario.equals(cuenta, true) && juegos.llega(e.usuario, e.nombre, llegado.texto, ahora)
+            val juega = !e.usuario.equals(cuenta, true) && (juegos.llega(e.usuario, e.nombre, llegado.texto, ahora) || animador.chat(e.usuario, e.nombre, llegado.texto, ahora))
             if (juega || (ajustes.narra && ajustes.rectaFinal && narrador.recta(ahora))) frase = null
         }
         lineas.addLast(Linea(e, frase != null && !lector.callado))
@@ -343,8 +386,13 @@ object Motor {
         version++
         if (e.tipo == Tipo.REGALO) {
             val s = sonidoDe(e)
-            lector.regalo(if (s == null || s.gracias) frase.orEmpty() else "", e.usuario, s?.let { audio(it) }, e)
-        } else if (frase != null) lector.di(frase, e.usuario, false, e)
+            val reto = if (lector.callado) "" else animador.regalo(e, regalo(e).let { (if (it.monedas > 0) it.monedas else e.monedas).toLong() * maxOf(1, e.cantidad) }, ajustes.conRetos(), System.currentTimeMillis())
+            lector.regalo(((if (s == null || s.gracias) frase.orEmpty() else "") + " " + reto).trim(), e.usuario, s?.let { audio(it) }, e)
+        } else if (frase != null) {
+            lector.di(frase, e.usuario, false, e)
+            if (e.tipo == Tipo.CHAT && ajustes.responde && e.respondeA.isEmpty() && !e.usuario.equals(cuenta, true))
+                contesta.responde(e.texto, llama(e.nombre, e.usuario), System.currentTimeMillis())?.let { lector.contesta(it) }
+        }
         avisa()
     }
 
@@ -367,7 +415,7 @@ object Motor {
         val r = regalo(e)
         val precio = if (r.monedas > 0) r.monedas else e.monedas
         val valor = if (ajustes.sumaRachas) (precio.toLong() * e.cantidad).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else precio
-        return sonidos.para(r, valor, catalogo)
+        return sonidos.para(r, valor, catalogo, ajustes.tipoLive)
     }
 
     private fun regalo(e: Evento): Regalo = catalogo.busca(e.regalo) ?: Regalo(e.regalo, e.texto, e.monedas, "")
@@ -377,10 +425,11 @@ object Motor {
     private fun audio(s: Sonido) = Parlante.Parte(1f) { sonidos.lee(s) }
 
     /** Suena tal como sonará en el live. */
-    fun pruebaRegalo(r: Regalo) {
-        val s = sonidos.de(r.id)
+    fun pruebaRegalo(r: Regalo, t: TipoLive = TipoLive.CLASICO) {
+        val propio = sonidos.solo(r.id, t) ?: sonidos.de(r.id)
+        val s = propio ?: Sonidos.PRESTADOS[r.id]?.let { sonidos.de(it) }
         val juego = Sonidos.DE_JUEGOS.firstOrNull { it.id == r.id }
-        val t = if (s != null && !s.gracias) "" else if (juego != null) juego.ejemplo else if (s == null || s.gracias) "María regaló " + (if (r.id < 0) "un regalo de ${-r.id} monedas" else Decir.regalo(comoSeDice(r), 1)) + ". ¡Muchas gracias!" else ""
+        val t = if (propio != null && !propio.gracias) "" else if (juego != null) juego.ejemplo else if (s == null || s.gracias) "María regaló " + (if (r.id < 0) "un regalo de ${-r.id} monedas" else Decir.regalo(comoSeDice(r), 1)) + ". ¡Muchas gracias!" else ""
         lector.pruebaRegalo(t, s?.let { audio(it) })
     }
 

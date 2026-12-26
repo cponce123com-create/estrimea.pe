@@ -4,7 +4,10 @@ package pe.botonera.live.chat
  * Decide qué contar del live y cuándo. En cada informe da primero el público y después elige lo más interesante:
  * lo que más cambió y lo que hace más tiempo que no menciona, sin repetir datos que siguen igual.
  */
-class Resumidor(private val apagados: () -> Set<String>, private val decir: (Estadisticas.Persona) -> String) {
+class Resumidor(private val apagar: () -> Set<String>, private val conMonedas: () -> Boolean = { true }, private val decir: (Estadisticas.Persona) -> String) {
+
+    /** El público oye los informes: las monedas y quién regala quedan fuera salvo que se pida. */
+    private fun apagados(): Set<String> = if (conMonedas()) apagar() else apagar() + "regalos"
 
     private class Dato(val clave: String, val grupo: String, val valor: Long, val peso: Double, val texto: String)
 
@@ -121,8 +124,8 @@ class Resumidor(private val apagados: () -> Set<String>, private val decir: (Est
         t.add("$nombre, terminó el live. Duró ${Numeros.tiempo(s.dura(ahora))}.")
         if (s.pasaron > 0) t.add("Se unieron ${Numeros.personas(s.pasaron)}" + if (s.pico > 0) " y llegaste a tener ${Numeros.antes(s.pico, true)} al mismo tiempo." else ".")
         if (s.siguieron.isNotEmpty()) t.add("Ganaste ${Numeros.cosa(s.siguieron.size.toLong(), "seguidor", "seguidores", false)}.")
-        if (s.monedas > 0) t.add("Recibiste ${Numeros.cosa(s.monedas, "moneda", "monedas", true)} en regalos.")
-        s.primeros(s.porRegalar, 1).firstOrNull()?.let { t.add("Quien más regaló fue ${decir(it)}.") }
+        if (s.monedas > 0 && conMonedas()) t.add("Recibiste ${Numeros.cosa(s.monedas, "moneda", "monedas", true)} en regalos.")
+        if (conMonedas()) s.primeros(s.porRegalar, 1).firstOrNull()?.let { t.add("Quien más regaló fue ${decir(it)}.") }
         s.primeros(s.porTaps, 1).firstOrNull()?.let { t.add("Quien más taps dio fue ${decir(it)}.") }
         t.add("¡Buen trabajo!")
         return t.joinToString(" ")

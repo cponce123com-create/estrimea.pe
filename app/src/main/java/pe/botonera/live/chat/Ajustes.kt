@@ -61,7 +61,24 @@ class Ajustes(c: Context) {
     var groserias: String get() = txt("groserias", GROSERIAS); set(v) = pon("groserias", v)
     var silenciados: Set<String> get() = grupo("silenciados"); set(v) = pon("silenciados", v)
 
-    var informes: Boolean get() = p.getBoolean("informes", true); set(v) = pon("informes", v)
+    /** Los informes hablados salen solos únicamente si se pide: el público también los oye. */
+    var informes: Boolean get() = p.getBoolean("informes_solos", false); set(v) = pon("informes_solos", v)
+    /** Decir en voz alta cuántas monedas y regalos van, y quién regala más. */
+    var vozMonedas: Boolean get() = p.getBoolean("voz_monedas", false); set(v) = pon("voz_monedas", v)
+
+    // ---------- Tipo de live ----------
+    var tipoLive: TipoLive get() = TipoLive.de(p.getInt("tipo_live", 0)); set(v) = pon("tipo_live", v.numero)
+    /** Los minutos de cada cronómetro se guardan aparte para cada tipo de live. */
+    fun minutos(r: Reloj, t: TipoLive = tipoLive): Int = p.getInt("t${t.numero}_${r.clave}", r.defecto(t)).let { if (it in 1 until r.minimo) r.minimo else it }
+    fun ponMinutos(r: Reloj, t: TipoLive, v: Int) = pon("t${t.numero}_${r.clave}", v)
+    fun conRetos(t: TipoLive = tipoLive): Boolean = p.getInt("t${t.numero}_retos", if (t == TipoLive.CALLE) 1 else 0) == 1
+    fun ponConRetos(t: TipoLive, v: Boolean) = pon("t${t.numero}_retos", if (v) 1 else 0)
+    /** Textos y números de los tipos de live, con lo que traen al principio. */
+    fun textoLive(k: String): String = txt(k, TEXTOS[k].orEmpty())
+    fun ponTextoLive(k: String, v: String) = pon(k, v)
+    fun numeroLive(k: String): Int = p.getInt(k, NUMEROS[k]?.first ?: 0)
+    fun ponNumeroLive(k: String, v: Int) = pon(k, v.coerceIn(NUMEROS.getValue(k).second))
+    var responde: Boolean get() = p.getBoolean("responde", true); set(v) = pon("responde", v)
     var cadaMin: Int get() = p.getInt("cada_min", 10); set(v) = pon("cada_min", v)
     var logros: Boolean get() = p.getBoolean("logros", true); set(v) = pon("logros", v)
     /** Cómo te llama la app en los informes. Vacío: tu usuario. */
@@ -121,15 +138,15 @@ class Ajustes(c: Context) {
     var metaSube: Boolean get() = p.getBoolean("meta_sube", true); set(v) = pon("meta_sube", v)
 
     /** Lo que va en el perfil. La llave y los datos propios de este celular se quedan fuera. */
-    fun todo(): Map<String, Any?> = p.all.filterKeys { it in TIPOS }
+    fun todo(): Map<String, Any?> = p.all.filterKeys { tipo(it) != null }
 
     /** Acepta solo ajustes conocidos y del tipo correcto. Tu usuario no cambia si ya tenías uno. */
     fun recibe(m: Map<String, Any>) {
         for ((k, v) in m) {
             if (k == "usuario" && usuario.isNotEmpty()) continue
-            when (TIPOS[k]) {
+            when (tipo(k)) {
                 'b' -> if (v is Boolean) pon(k, v)
-                'i' -> if (v is Int) pon(k, v.coerceIn(LIMITES[k] ?: 0..1000))
+                'i' -> if (v is Int) pon(k, v.coerceIn(LIMITES[k] ?: NUMEROS[k]?.second ?: 0..1000))
                 's' -> if (v is String) pon(k, v.take(20_000))
                 'g' -> if (v is Set<*>) pon(k, v)
             }
@@ -156,11 +173,20 @@ class Ajustes(c: Context) {
     companion object {
         private val TIPOS = mapOf("usuario" to 's', "natural" to 'b', "naturales_apagadas" to 'g', "voz_persona" to 'b', "velocidad" to 'i',
             "volumen" to 'i', "voces_apagadas" to 'g', "nombre" to 'b', "signo" to 'b', "regalos" to 'b', "seguidores" to 'b', "saluda_entrada" to 'b', "de_fabrica" to 'b',
-            "maximo" to 'i', "cola" to 'i', "groserias" to 's', "silenciados" to 'g', "informes" to 'b', "cada_min" to 'i', "logros" to 'b',
+            "maximo" to 'i', "cola" to 'i', "groserias" to 's', "silenciados" to 'g', "informes_solos" to 'b', "voz_monedas" to 'b', "tipo_live" to 'i', "responde" to 'b', "respuestas_mias" to 's', "temas_mios" to 's', "cada_min" to 'i', "logros" to 'b',
             "apodo" to 's', "voz_informe" to 'i', "informe_sin" to 'g', "suma_rachas" to 'b', "atenuar" to 'b', "calla_llamadas" to 'b',
             "filtro_fuerte" to 'b', "narra" to 'b', "recta_final" to 'b', "predice" to 'b', "castiga" to 'b', "castigos" to 's', "trivia_cada" to 'i', "preguntas" to 's',
             "solo_mias" to 'b', "vota_pregunta" to 's', "vota_opciones" to 's', "vota_seg" to 'i', "meta_seguidores" to 'i', "meta_taps" to 'i', "meta_compartidos" to 'i',
             "meta_publico" to 'i', "meta_premio" to 's', "meta_sube" to 'b', "expresion" to 'i', "potenciadores" to 's')
+        /** Lo que traen al principio los textos de los tipos de live. */
+        val TEXTOS = mapOf("brindis" to "un sorbo", "anuncio" to "", "sorteo_palabra" to "yo", "sorteo_premio" to "",
+            "ruleta" to "bailar\ncantar una canción\ncontar un chiste\nimitar a un famoso\nsaludar a un desconocido\nhacer diez sentadillas",
+            "retos" to "10 = haz un paso de baile\n50 = baila una salsa\n200 = canta a todo pulmón")
+        val NUMEROS = mapOf("brindis_tope" to (6 to 1..12), "turno_min" to (3 to 1..30), "ruleta_desde" to (0 to 0..1_000_000), "sorteo_seg" to (60 to 20..300))
+        private val POR_TIPO = Regex("t[0-9]_[a-z]{3,12}")
+
+        private fun tipo(k: String): Char? = TIPOS[k] ?: if (k in TEXTOS || (k.startsWith("resp_") && Contesta.TEMAS.any { "resp_${it.clave}" == k })) 's' else if (k in NUMEROS || POR_TIPO.matches(k)) 'i' else null
+
         private val LIMITES = mapOf("velocidad" to 70..160, "volumen" to 10..100, "maximo" to 40..300, "cola" to 1..20, "cada_min" to 1..60, "voz_informe" to 0..23, "trivia_cada" to 0..60, "vota_seg" to 15..300, "expresion" to 0..2,
             "meta_seguidores" to 0..1_000_000, "meta_taps" to 0..100_000_000, "meta_compartidos" to 0..1_000_000, "meta_publico" to 0..1_000_000)
 

@@ -30,6 +30,9 @@ class SonidoActivity : Activity() {
     private var audio: VozNatural.Audio? = null
     private var titulo = ""
     private var esNuevo = false
+    /** El tipo de live para el que se pone este audio, y el número con que se guarda. */
+    private var para = TipoLive.CLASICO
+    private var num = 0L
     /** El que trae la app, tal como está, si es el que se está viendo. */
     private var fabrica: Sonido? = null
     private var volumen = 100
@@ -53,6 +56,8 @@ class SonidoActivity : Activity() {
         val id = intent.getLongExtra("id", 0)
         regalo = Motor.catalogo.busca(id) ?: Regalo(id, intent.getStringExtra("nombre").orEmpty(), intent.getIntExtra("monedas", 0), intent.getStringExtra("imagen").orEmpty())
         imagenes = Imagenes(this)
+        para = TipoLive.de(intent.getIntExtra("tipo", 0))
+        num = Sonidos.clave(id, para)
         nombre = Motor.sonidos.nombre(id)
         cuerpo = columna(16)
         setContentView(ScrollView(this).apply { setBackgroundColor(Tema.FONDO); fitsSystemWindows = true; isFillViewport = true; addView(cuerpo) })
@@ -62,7 +67,7 @@ class SonidoActivity : Activity() {
 
     /** Muestra el audio que suena ahora con este regalo. */
     private fun abreActual() {
-        val id = regalo.id
+        val id = num
         val s = Motor.sonidos.de(id)
         fabrica = s?.takeIf { it.deFabrica }
         if (s != null) {
@@ -76,7 +81,7 @@ class SonidoActivity : Activity() {
     override fun onStop() { calla(); super.onStop() }
     override fun onDestroy() {
         imagenes.cierra(); trabajo.shutdown()
-        if (isFinishing) Motor.sonidos.temporal(regalo.id).delete()
+        if (isFinishing) Motor.sonidos.temporal(num).delete()
         super.onDestroy()
     }
 
@@ -91,6 +96,7 @@ class SonidoActivity : Activity() {
         val esRango = regalo.id < 0
         val esJuego = Sonidos.DE_JUEGOS.any { it.id == regalo.id }
         t.pon(letra(if (esJuego) "Batallas y juegos" else if (esRango) "Para los regalos sin audio propio" else if (regalo.monedas == 1) "1 moneda" else "${regalo.monedas} monedas", 14f, Tema.SUAVE), arriba = 2)
+        if (para != TipoLive.CLASICO) t.pon(letra("Solo en ${para.nombre}", 14f, Tema.MENTA, true), arriba = 2)
         f.pon(t, 0, -2, 1f, izquierda = 12)
 
         val a = audio
@@ -138,10 +144,10 @@ class SonidoActivity : Activity() {
         cuerpo.pon(boton("Guardar y probar como en el live") { guarda(true) }, arriba = 8)
         if (a != null) {
             cuerpo.pon(boton("Elegir otro audio") { eligeArchivo() }, arriba = 8)
-            cuerpo.pon(boton("Quitar el audio") { calla(); Motor.sonidos.quita(regalo.id); audio = null; esNuevo = false; fabrica = null; arma() }, arriba = 8)
+            cuerpo.pon(boton("Quitar el audio") { calla(); Motor.sonidos.quita(num); audio = null; esNuevo = false; fabrica = null; arma() }, arriba = 8)
         }
-        if (fabrica == null && Motor.sonidos.tieneFabrica(regalo.id))
-            cuerpo.pon(boton("Volver al audio de Estrimea") { calla(); Motor.sonidos.restaura(regalo.id); error = ""; esNuevo = false; abreActual() }, arriba = 8)
+        if (fabrica == null && Motor.sonidos.tieneFabrica(num))
+            cuerpo.pon(boton("Volver al audio de Estrimea") { calla(); Motor.sonidos.restaura(num); error = ""; esNuevo = false; abreActual() }, arriba = 8)
     }
 
     private fun ajuste(t: String, mueve: (Int) -> Unit): View {
@@ -200,7 +206,7 @@ class SonidoActivity : Activity() {
         arma()
         val nuevo = nombreArchivo(u)
         trabajo.execute {
-            val f = Motor.sonidos.temporal(regalo.id)
+            val f = Motor.sonidos.temporal(num)
             val r = try {
                 contentResolver.openInputStream(u)?.use { e -> f.outputStream().use { e.copyTo(it) } } ?: throw java.io.IOException("No se pudo abrir ese archivo.")
                 Audios.abre(f.path)
@@ -238,8 +244,8 @@ class SonidoActivity : Activity() {
 
     private fun guarda(prueba: Boolean) {
         calla()
-        val id = regalo.id
-        Motor.sonidos.ponNombre(id, nombre)
+        val id = num
+        Motor.sonidos.ponNombre(regalo.id, nombre)
         val a = audio
         val o = onda
         if (a == null || o == null) { listo(prueba); return }
@@ -269,6 +275,6 @@ class SonidoActivity : Activity() {
     }
 
     private fun listo(prueba: Boolean) {
-        if (prueba) Motor.pruebaRegalo(regalo) else { aviso("Guardado"); finish() }
+        if (prueba) Motor.pruebaRegalo(regalo, para) else { aviso("Guardado"); finish() }
     }
 }

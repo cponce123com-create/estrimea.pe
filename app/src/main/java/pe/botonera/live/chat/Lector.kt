@@ -8,9 +8,11 @@ import android.speech.tts.Voice
 /** Cola de lectura. Decide qué se dice, con qué voz y en qué orden. Siempre se llama desde el hilo principal. */
 class Lector(contexto: Context, private val ajustes: Ajustes, private val alCambiar: () -> Unit) {
 
-    private class Turno(val texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
+    private class Turno(texto: String, val usuario: String, val importante: Boolean, val natural: Int? = null, val sistema: Voice? = null,
                         val antes: Parlante.Parte? = null, val informe: Boolean = false, val evento: Evento? = null, val clave: String = "",
-                        val emocion: Emocion = Emocion.NEUTRA, val nube: VozNube.Voz? = null)
+                        val emocion: Emocion = Emocion.NEUTRA, val nube: VozNube.Voz? = null) {
+        val texto = Habla.enIngles(texto)
+    }
     private class Listo(val partes: List<Parlante.Parte>, val evento: Evento?)
 
     private val hilo = Handler(Looper.getMainLooper())
@@ -97,6 +99,12 @@ class Lector(contexto: Context, private val ajustes: Ajustes, private val alCamb
     fun regalo(texto: String, usuario: String, audio: Parlante.Parte?, evento: Evento? = null) {
         if (callado || (texto.isEmpty() && audio == null)) return
         encola(Turno(texto, usuario, true, antes = audio, evento = evento, emocion = evento?.let { Emocion.de(it) } ?: Emocion.ALEGRE))
+    }
+
+    /** La app contesta una pregunta del chat, con su propia voz y en el orden de los comentarios. */
+    fun contesta(texto: String) {
+        if (callado) return
+        encola(Turno(texto, "informe", false, natural = ajustes.vozInforme.coerceIn(VozNatural.NOMBRES.indices), emocion = Emocion.ALEGRE, nube = nube.deLaApp()))
     }
 
     private fun encola(t: Turno) {

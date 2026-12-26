@@ -15,9 +15,43 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
     private var historia: TextView? = null
     private val avances = HashMap<String, TextView>()
 
-    fun arma(c: LinearLayout) { avances.clear(); batalla(c); trivia(c); votacion(c); metas(c); potenciadores(c); sonidos(c) }
+    fun arma(c: LinearLayout) {
+        avances.clear(); marcador = null; trivia = null; votos = null; historia = null
+        delTipo(c)
+        val contestadas = Contesta.TEMAS.count { s.textoLive("resp_${it.clave}").isNotBlank() }
+        seccion(c, "Respuestas automáticas", false, if (contestadas == 0) "La app contesta de dónde eres, cuánto cuesta y más" else "$contestadas ${if (contestadas == 1) "respuesta lista" else "respuestas listas"}") { preguntas(it) }
+        seccion(c, "Batallas", s.tipoLive == TipoLive.BATALLA || Motor.narrador.activa, "Marcador narrado, predicciones y castigos") { batalla(it) }
+        seccion(c, "Trivia", false, "Preguntas por voz con puntos") { trivia(it) }
+        seccion(c, "Votación", false, "El público elige escribiendo un número") { votacion(it) }
+        seccion(c, "Metas del live", false, "Seguidores, taps, compartidos y público") { metas(it) }
+        seccion(c, "Potenciadores", false, "Cómo se nombran los guantes y los demás") { potenciadores(it) }
+        seccion(c, "Sonidos", false, "Audios para brindis, sorteos, victorias y más") { sonidos(it) }
+    }
 
     private fun titulo(t: LinearLayout, texto: String) = t.pon(a.letra(texto, 17f, Tema.TEXTO, true))
+    /** Una tarjeta que se abre y se cierra tocando su título. Recuerda cómo la dejaste mientras la app siga abierta. */
+    private fun seccion(c: LinearLayout, nombre: String, abre: Boolean, resumen: String = "", arma: (LinearLayout) -> Unit) {
+        val t = c.pon(a.tarjeta(), arriba = 12)
+        pliega(t, nombre, 17f, abre, resumen, arma)
+    }
+
+    private fun pliega(t: LinearLayout, nombre: String, tam: Float, abre: Boolean, resumen: String, arma: (LinearLayout) -> Unit) {
+        val f = t.pon(a.fila().apply { minimumHeight = a.dp(48); background = toque(null, a.dp(14)) })
+        val col = f.pon(a.columna(), 0, -2, 1f)
+        col.pon(a.letra(nombre, tam, Tema.TEXTO, true))
+        val r = if (resumen.isEmpty()) null else col.pon(a.letra(resumen, 13f, Tema.SUAVE), arriba = 2)
+        val flecha = f.pon(a.letra("", 20f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, 32, 32)
+        val dentro = t.pon(a.columna())
+        var hecho = false
+        fun pon(si: Boolean) {
+            if (si && !hecho) { hecho = true; arma(dentro) }
+            dentro.muestra(si); r?.muestra(!si); flecha.text = if (si) "−" else "+"
+            f.contentDescription = "$nombre, ${if (si) "abierto" else "cerrado"}"
+        }
+        pon(abiertas[nombre] ?: abre)
+        f.setOnClickListener { val si = dentro.visibility != android.view.View.VISIBLE; abiertas[nombre] = si; pon(si); pinta() }
+    }
+
     private fun nota(t: LinearLayout, texto: String, arriba: Int = 4) = t.pon(a.letra(texto, 14f, Tema.SUAVE), arriba = arriba)
     private fun avisa(e: String?) { if (e != null) a.aviso(e) else pinta() }
 
@@ -38,9 +72,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         marca()
     }
 
-    private fun batalla(c: LinearLayout) {
-        val t = c.pon(a.tarjeta())
-        titulo(t, "Batallas")
+    private fun batalla(t: LinearLayout) {
         marcador = t.pon(a.letra("", 16f, Tema.MENTA, true), arriba = 6)
         t.pon(a.interruptor("Narrar las batallas", "Marcador, tiempo, quién más aporta, retos y resultado.", s.narra) { s.narra = it }, arriba = 6)
         t.pon(a.interruptor("Que el público prediga", "Al empezar, votan quién gana. Al final, dice quiénes acertaron.", s.predice) { s.predice = it })
@@ -56,11 +88,73 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         }
     }
 
+    private var estadoTipo: TextView? = null
+
+    /** Cronómetros, retos y textos del tipo de live elegido. */
+    private fun delTipo(c: LinearLayout) {
+        val tipo = s.tipoLive
+        val t = c.pon(a.tarjeta())
+        titulo(t, "Live: ${tipo.nombre}")
+        nota(t, "${tipo.para} Se cambia en la pestaña Live.")
+        estadoTipo = t.pon(a.letra("", 14f, Tema.MENTA).apply { muestra(false) }, arriba = 8)
+        for (par in tipo.acciones.chunked(2)) {
+            val f = t.pon(a.fila(), arriba = 8)
+            for ((i, x) in par.withIndex()) f.pon(a.boton(x.nombre) { avisa(Motor.lanza(x)) }, 0, -2, 1f, izquierda = if (i > 0) 8 else 0)
+        }
+        fun reloj(donde: LinearLayout, r: Reloj) {
+            donde.pon(a.deslizador(r.nombre, 0, 60, s.minutos(r, tipo), { v -> if (v == 0) "Nunca" else "Cada ${maxOf(v, r.minimo)} min" }) { v ->
+                s.ponMinutos(r, tipo, if (v == 0) 0 else maxOf(v, r.minimo)); Motor.animador.reprograma(r.clave) }, arriba = 12)
+            donde.pon(a.letra(r.nota, 13f, Tema.SUAVE))
+        }
+        fun campo(donde: LinearLayout, nombre: String, clave: String, pista: String, lineas: Int = 1) {
+            donde.pon(a.letra(nombre, 16f), arriba = 16)
+            donde.pon((if (lineas > 1) lineas(s.textoLive(clave), pista, lineas) { s.ponTextoLive(clave, it) } else a.campoTexto(s.textoLive(clave), pista) { s.ponTextoLive(clave, it) }).apply { contentDescription = nombre }, arriba = 8)
+        }
+        fun retos(donde: LinearLayout) {
+            donde.pon(a.interruptor("Cada regalo es un reto", "Después de agradecer, la app dice qué te toca hacer.", s.conRetos(tipo)) { s.ponConRetos(tipo, it) }, arriba = 14)
+            nota(donde, "Un reto por línea: desde cuántas monedas, o el nombre del regalo. «50 = baila una salsa», «Rosa = grita como cabra».")
+            donde.pon(lineas(s.textoLive("retos"), "50 = baila una salsa", 3) { s.ponTextoLive("retos", it) }.apply { contentDescription = "Retos por regalo" }, arriba = 8)
+        }
+        // A la vista, lo propio de este live. Lo demás también sirve, pero queda guardado abajo.
+        val (suyos, otros) = Reloj.TODOS.partition { it.defecto(tipo) > 0 }
+        for (r in suyos) reloj(t, r)
+        if (tipo == TipoLive.CHUPI) {
+            campo(t, "Qué toca en cada brindis", "brindis", "un sorbo")
+            t.pon(a.deslizador("Brindis con trago como máximo", 1, 12, s.numeroLive("brindis_tope"), { "$it" }) { s.ponNumeroLive("brindis_tope", it) }, arriba = 12)
+            t.pon(a.letra("Después de esos, los brindis son con agua. Marca tu live para mayores de 18 antes de empezar.", 13f, Tema.SUAVE))
+        }
+        if (tipo == TipoLive.PODIO) t.pon(a.deslizador("Duración de cada turno", 1, 30, s.numeroLive("turno_min"), { "$it min" }) { s.ponNumeroLive("turno_min", it) }, arriba = 14)
+        if (tipo == TipoLive.VENTA) campo(t, "Tu anuncio", "anuncio", "Hacemos envíos a todo el Perú", 2)
+        if (tipo == TipoLive.CALLE) retos(t)
+        t.pon(android.view.View(a), 1, 12)
+        pliega(t, "Más opciones", 16f, false, "Otros cronómetros, ruleta, sorteo y retos") { m ->
+            for (r in otros) reloj(m, r)
+            if (tipo != TipoLive.VENTA) campo(m, "Tu anuncio", "anuncio", "Hacemos envíos a todo el Perú", 2)
+            if (tipo != TipoLive.CALLE) retos(m)
+            campo(m, "Opciones de la ruleta", "ruleta", "Una por línea", 3)
+            m.pon(a.letra("Que gire sola con regalos desde", 16f), arriba = 16)
+            m.pon(a.campoTexto(s.numeroLive("ruleta_desde").let { if (it > 0) "$it" else "" }, "0 monedas: nunca") { s.ponNumeroLive("ruleta_desde", it.toIntOrNull() ?: 0) }.apply { inputType = InputType.TYPE_CLASS_NUMBER }, arriba = 8)
+            campo(m, "Palabra para entrar al sorteo", "sorteo_palabra", "yo")
+            campo(m, "Qué se sortea", "sorteo_premio", "un saludo especial")
+            opciones(m, listOf(30 to "30 s", 60 to "1 min", 180 to "3 min"), { s.numeroLive("sorteo_seg") }) { s.ponNumeroLive("sorteo_seg", it) }
+            campo(m, "Tus temas de conversación", "temas_mios", "Uno por línea. Se mezclan con los 50 que trae la app", 2)
+        }
+    }
+
+    private fun preguntas(t: LinearLayout) {
+        t.pon(a.interruptor("Contestar las preguntas de siempre", "La app responde con su voz: «Hola, Rosa. Nos encontramos en San Ramón». Lo que dejes vacío no se contesta.", s.responde) { s.responde = it }, arriba = 6)
+        for (x in Contesta.TEMAS) {
+            t.pon(a.letra(x.nombre, 16f), arriba = 14)
+            t.pon(a.campoTexto(s.textoLive("resp_${x.clave}"), x.pista) { s.ponTextoLive("resp_${x.clave}", it) }.apply { contentDescription = "Respuesta: ${x.nombre}" }, arriba = 6)
+        }
+        t.pon(a.letra("Otras preguntas", 16f), arriba = 14)
+        nota(t, "Una por línea: las palabras que las reconocen y la respuesta. «cuántos años tienes, tu edad = Tengo 35».")
+        t.pon(lineas(s.textoLive("respuestas_mias"), "tienes novia, eres soltero = Soltero y sin apuro", 3) { s.ponTextoLive("respuestas_mias", it) }.apply { contentDescription = "Otras preguntas" }, arriba = 8)
+    }
+
     private var verTodos = false
 
-    private fun potenciadores(c: LinearLayout) {
-        val t = c.pon(a.tarjeta(), arriba = 12)
-        titulo(t, "Potenciadores")
+    private fun potenciadores(t: LinearLayout) {
         nota(t, "Cómo los nombra el narrador. Escríbelos con su artículo: «los guantes», «la neblina».")
         fun pon(p: Potenciadores.Tipo) {
             val e = Motor.potenciadores
@@ -88,9 +182,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         }
     }
 
-    private fun trivia(c: LinearLayout) {
-        val t = c.pon(a.tarjeta(), arriba = 12)
-        titulo(t, "Trivia")
+    private fun trivia(t: LinearLayout) {
         nota(t, "La app pregunta por voz. Gana un punto quien responda primero en el chat.")
         trivia = t.pon(a.letra("", 15f, Tema.MENTA), arriba = 8)
         val f = t.pon(a.fila(), arriba = 10)
@@ -104,9 +196,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         t.pon(a.interruptor("Usar solo las mías", "Si lo apagas, se mezclan con las que trae la app.", s.soloMias) { s.soloMias = it }, arriba = 6)
     }
 
-    private fun votacion(c: LinearLayout) {
-        val t = c.pon(a.tarjeta(), arriba = 12)
-        titulo(t, "Votación")
+    private fun votacion(t: LinearLayout) {
         nota(t, "Cada persona vota escribiendo el número de su opción.")
         t.pon(a.campoTexto(s.votaPregunta, "¿Qué hacemos ahora?") { s.votaPregunta = it }, arriba = 10)
         t.pon(lineas(s.votaOpciones, "De dos a cuatro opciones, una por línea", 2) { s.votaOpciones = it }, arriba = 8)
@@ -115,9 +205,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         t.pon(a.boton("Empezar la votación", true) { avisa(Motor.lanzaVotacion()) }, arriba = 10)
     }
 
-    private fun metas(c: LinearLayout) {
-        val t = c.pon(a.tarjeta(), arriba = 12)
-        titulo(t, "Metas del live")
+    private fun metas(t: LinearLayout) {
         nota(t, "Avisa a la mitad, cuando falta poco y al llegar. Deja vacío lo que no quieras.")
         for ((clave, nombre) in listOf("seguidores" to "Seguidores nuevos", "taps" to "Taps", "compartidos" to "Compartidos", "publico" to "Personas viendo")) {
             val f = t.pon(a.fila(), arriba = 8)
@@ -133,9 +221,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         t.pon(a.interruptor("Poner otra meta al llegar", "Por ejemplo, de 100 pasa a 200.", s.metaSube) { s.metaSube = it }, arriba = 6)
     }
 
-    private fun sonidos(c: LinearLayout) {
-        val t = c.pon(a.tarjeta(), arriba = 12)
-        titulo(t, "Sonidos")
+    private fun sonidos(t: LinearLayout) {
         nota(t, "Pon tu propio audio a cada momento, igual que con los regalos. También salen en «Exportar mis audios».")
         for (m in Sonidos.DE_JUEGOS) {
             val r = Regalo(m.id, m.nombre, 0, "")
@@ -151,6 +237,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
     fun pinta() {
         val ahora = System.currentTimeMillis()
         val j = Motor.juegos
+        estadoTipo?.apply { val x = Motor.animador.estado(ahora); text = x; muestra(x.isNotEmpty()) }
         marcador?.apply { val m = Motor.narrador.marcador(ahora); text = m; muestra(m.isNotEmpty()) }
         trivia?.apply { val x = estadoTrivia(); text = x; muestra(x.isNotEmpty()) }
         votos?.apply { val x = estadoVotos(ahora).ifEmpty { if (j.pregunta == null && ('·' in j.ultimo || j.ultimo == "Sin votos")) "Resultado: ${j.ultimo}" else "" }; text = x; muestra(x.isNotEmpty()) }
@@ -173,6 +260,8 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
     }
 
     companion object {
+        private val abiertas = HashMap<String, Boolean>()
+
         fun estadoTrivia(): String {
             val j = Motor.juegos
             val p = j.pregunta

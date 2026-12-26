@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         todo.pon(barra)
         cuerpo = columna().apply { setPadding(dp(16), dp(8), dp(16), dp(32)) }
         rollo = todo.pon(ScrollView(this).apply { addView(cuerpo); isFillViewport = true }, -1, 0, 1f)
-        regalos = PanelRegalos(this, { edita(it, true) }, { edita(it, false) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
+        regalos = PanelRegalos(this, { edita(it, true, regalos.tipo) }, { edita(it, false, regalos.tipo) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
         todo.pon(regalos.vista, -1, 0, 1f)
         juegos = PantallaJuegos(this, { edita(it, false) }) {
             val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
@@ -120,9 +120,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() { if (this::regalos.isInitialized) regalos.cierra(); super.onDestroy() }
 
-    private fun edita(r: Regalo, elige: Boolean) {
+    private fun edita(r: Regalo, elige: Boolean, t: TipoLive = TipoLive.CLASICO) {
         startActivity(Intent(this, SonidoActivity::class.java).putExtra("id", r.id).putExtra("nombre", r.nombre)
-            .putExtra("monedas", r.monedas).putExtra("imagen", r.imagen).putExtra("elige", elige))
+            .putExtra("monedas", r.monedas).putExtra("imagen", r.imagen).putExtra("elige", elige).putExtra("tipo", t.numero))
     }
 
     override fun onStart() { super.onStart(); Motor.oye(refresca) }
@@ -188,6 +188,8 @@ class MainActivity : Activity() {
         t.pon(letra("El tuyo o el de cualquier persona que esté en vivo ahora. También puedes pegar el enlace. No hace falta contraseña.", 13f, Tema.SUAVE), arriba = 6)
         acciones = t.pon(columna(), arriba = 16)
 
+        tipoDeLive()
+
         permiso = cuerpo.pon(tarjeta().apply {
             pon(letra("Muéstralo encima de TikTok", 17f, Tema.TEXTO, true))
             pon(letra("Activa el permiso para que la burbuja aparezca sobre otras apps. Sin él, la voz funciona igual, pero no verás la burbuja.", 14f, Tema.SUAVE), arriba = 6)
@@ -212,6 +214,30 @@ class MainActivity : Activity() {
 
         cuerpo.pon(letra("Chat", 17f, Tema.TEXTO, true), arriba = 20)
         chat = cuerpo.pon(columna(), arriba = 4)
+    }
+
+    /** Un toque y cambian los cronómetros, los botones de la ventana flotante, los retos y los audios. */
+    private fun tipoDeLive() {
+        val a = Motor.ajustes
+        val t = cuerpo.pon(tarjeta(), arriba = 12)
+        t.pon(letra("Tipo de live", 17f, Tema.TEXTO, true))
+        val para = letra("", 14f, Tema.SUAVE)
+        val todos = ArrayList<TextView>()
+        fun marca() {
+            for (o in todos) { val si = o.tag == a.tipoLive; o.isSelected = si; o.setTextColor(if (si) Tema.SOBRE_MENTA else Tema.TEXTO); o.background = toque(forma(if (si) Tema.MENTA else Tema.PIEZA_ALTA, dp(14)), dp(14)) }
+            para.text = a.tipoLive.para
+        }
+        for (par in TipoLive.values().toList().chunked(3)) {
+            val f = t.pon(fila(), arriba = 8)
+            for ((i, x) in par.withIndex()) todos.add(f.pon(letra(x.nombre, 14f, Tema.TEXTO, true).apply {
+                gravity = Gravity.CENTER; tag = x; maxLines = 2; setOnClickListener { Motor.ponTipo(x); marca() }
+            }, 0, 52, 1f, izquierda = if (i > 0) 6 else 0))
+        }
+        marca()
+        t.pon(para, arriba = 10)
+        val f = t.pon(fila(), arriba = 10)
+        f.pon(boton("Configurarlo") { cual = 3; arma() }, 0, -2, 1f)
+        f.pon(boton("Sus audios") { regalos.muestra(a.tipoLive); cual = 2; arma() }, 0, -2, 1f, izquierda = 8)
     }
 
     /** Aparece la primera vez que se lee un live, y de nuevo si el celular llegó a cortar una lectura. */
@@ -278,7 +304,7 @@ class MainActivity : Activity() {
         if (cual == 1) { if (estadoVoz != comoVoz()) arma(); return }
         if (cual == 2) { regalos.refresca(); return }
         if (cual == 3) { juegos.pinta(); return }
-        if (cual == 3) { pintaTablero(); return }
+        if (cual == 4) { pintaTablero(); return }
         if (cual != 0) return
         val color = Motor.color()
         punto?.background = forma(color, dp(5))
@@ -441,7 +467,8 @@ class MainActivity : Activity() {
     private fun informes() {
         val a = Motor.ajustes
         val t = cuerpo.pon(tarjeta())
-        t.pon(interruptor("Informes en voz alta", "La app te cuenta cómo va el live: público, seguidores, taps y más.", a.informes) { a.informes = it })
+        t.pon(interruptor("Decir informes sola", "Tu público también los oye. Si lo apagas, mira el resumen con el botón Resumen de la ventana flotante.", a.informes) { a.informes = it })
+        t.pon(interruptor("Decir regalos y monedas en voz alta", "Apagado, solo los ves tú en la pantalla.", a.vozMonedas) { a.vozMonedas = it })
         t.pon(letra("Cada cuántos minutos", 16f), arriba = 12)
         val f = t.pon(fila(), arriba = 8)
         val opciones = ArrayList<TextView>()
@@ -471,7 +498,7 @@ class MainActivity : Activity() {
             Triple("comunidad", "Seguidores y compartidos", "Nuevos seguidores y quién más comparte"),
             Triple("taps", "Taps", "Total y quién más da"),
             Triple("comentarios", "Comentarios", "Quién más participa"),
-            Triple("regalos", "Regalos", "Monedas y quién más regala")))
+            Triple("regalos", "Regalos", "Solo si activaste decir regalos y monedas")))
             q.pon(interruptor(nombre, nota, clave !in a.informeSin) { si -> a.informeSin = if (si) a.informeSin - clave else a.informeSin + clave }, arriba = 6)
 
         cuerpo.pon(letra("Datos del live", 17f, Tema.TEXTO, true), arriba = 20)

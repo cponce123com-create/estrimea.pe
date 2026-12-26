@@ -77,6 +77,12 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
         return Sonido(id, t[4], t[0].toIntOrNull() ?: 0, t[1].toIntOrNull() ?: 0, t[2].toIntOrNull() ?: 100, t[3] == "1")
     }
 
+    /** El audio puesto solo para un tipo de live. */
+    fun solo(id: Long, t: TipoLive): Sonido? = if (t == TipoLive.CLASICO) null else de(clave(id, t))
+
+    /** Los regalos con audio propio en un tipo de live, con su número de siempre. */
+    fun con(t: TipoLive): Set<Long> = if (t == TipoLive.CLASICO) con().filter { base(it) == it }.toSet() else con().filter { clave(base(it), t) == it }.map { base(it) }.toSet()
+
     fun con(): Set<Long> = propios() + fabrica.keys.filter { deFabrica(it) != null }
 
     /** Los que la persona puso aunque la app ya traía otro. */
@@ -88,9 +94,18 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
      * El audio de un regalo: el suyo o, si no tiene, el de su precio.
      * TikTok a veces repite un regalo con otro número: vale el que tenga igual nombre y precio.
      */
-    fun para(r: Regalo, valor: Int, catalogo: Catalogo): Sonido? = de(r.id) ?: con().firstOrNull { id ->
+    fun para(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive = TipoLive.CLASICO): Sonido? = delTipo(r, valor, catalogo, t) ?: de(r.id) ?: con().firstOrNull { id ->
         (catalogo.busca(id) ?: fabrica[id]?.regalo)?.let { it.monedas == r.monedas && it.nombre.equals(r.nombre, true) } == true
     }?.let { de(it) } ?: RANGOS.firstOrNull { valor in it.desde..it.hasta }?.let { de(it.id) }
+
+    private fun delTipo(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive): Sonido? {
+        if (t == TipoLive.CLASICO) return null
+        solo(r.id, t)?.let { return it }
+        for (id in con(t)) if (id > 0) catalogo.busca(id)?.let { if (it.monedas == r.monedas && it.nombre.equals(r.nombre, true)) return solo(id, t) }
+        RANGOS.firstOrNull { valor in it.desde..it.hasta }?.let { solo(it.id, t) }?.let { return it }
+        // En Chupi Stream, lo que no tiene audio de ese live suena a botella, con los dos que trae la app.
+        return if (t == TipoLive.CHUPI && valor in 0..99) de(if (valor < 10) DESTAPE else BOTELLA) else null
+    }
 
     fun todo(): Map<String, Any?> = p.all.filterKeys { CLAVE.matches(it) }
 
@@ -112,6 +127,17 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
     class Rango(val desde: Int, val hasta: Int, val id: Long, val nombre: String)
 
     companion object {
+        const val DESTAPE = 5655L
+        const val BOTELLA = 8239L
+        private const val PASO = 1_000_000_000_000L
+
+        /** Cada tipo de live guarda sus audios con el número del regalo más un salto, así van también en el perfil. */
+        fun clave(id: Long, t: TipoLive): Long = if (id < 0) id - t.numero * PASO else id + t.numero * PASO
+        fun base(id: Long): Long = id % PASO
+
+        /** Con qué suena un momento si nadie le puso audio. */
+        val PRESTADOS = mapOf(Animador.SALUD to BOTELLA)
+
         private val CLAVE = Regex("([snq])_(-?\\d{1,18})")
         /** Un sonido para un momento de la batalla o de un juego. */
         class Momento(val id: Long, val nombre: String, val ejemplo: String)
@@ -124,6 +150,13 @@ class Sonidos(contexto: Context, private val usaFabrica: () -> Boolean = { true 
             Momento(Potenciadores.GUANTES, "Cuando usan guantes", "¡María usó los guantes! ¡Es el momento de los regalos!"),
             Momento(Potenciadores.NEBLINA, "Cuando usan neblina", "¡María usó la neblina! El marcador quedó escondido."),
             Momento(Potenciadores.TIEMPO, "Cuando agregan tiempo", "¡María usó el cronómetro! Hay diez segundos más."),
+            Momento(Animador.SALUD, "Brindis", "¡Salud con toda la gente del chat! Toca un sorbo."),
+            Momento(Animador.PEDIDO, "Pedido musical", "¡Es momento del pedido musical! María elige la canción."),
+            Momento(Animador.APLAUSO, "Reconocer a quien da más taps", "¡Un aplauso para María!"),
+            Momento(Animador.TURNO, "Se acabó el turno", "¡Se acabó el turno! Que pase el siguiente."),
+            Momento(Animador.RULETA, "Ruleta", "Gira la ruleta, y toca: ¡bailar!"),
+            Momento(Animador.SORTEO, "Ganador del sorteo", "Y la suerte dice que ganó: ¡María! ¡Felicidades!"),
+            Momento(Animador.APARTADO, "Producto apartado", "¡Apartado! El producto uno es para María."),
             Momento(Metas.CUMPLIDA, "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!"),
             Momento(Juegos.ACIERTO, "Respuesta correcta", "¡María acertó!"))
 
