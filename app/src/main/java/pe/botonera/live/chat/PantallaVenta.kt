@@ -30,7 +30,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         vistos = firma()
     }
 
-    private fun firma() = "${tienda.enPantalla?.id}:${tienda.pedidos.size}:${tienda.pedidos.sumOf { it.cosas.sumOf { c -> c.cuanto } }}:${tienda.dudas.size}:${tienda.ofertaHasta > 0}"
+    private fun firma() = "${tienda.pedidos.count { it.avisado }}:${tienda.enPantalla?.id}:${tienda.pedidos.size}:${tienda.pedidos.sumOf { it.cosas.sumOf { c -> c.cuanto } }}:${tienda.dudas.size}:${tienda.ofertaHasta > 0}"
 
     /** Llegó un pedido o una pregunta mientras se mira la lista. */
     fun pinta(que: String) { if (que in VIVAS && firma() != vistos) otraVez() }
@@ -94,7 +94,8 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
             if (p.precio > 0) f.pon(a.letra("S/ ${Producto.monto(p.precio)}", 18f, color, true), -2, izquierda = 8)
             f.pon(a.icono(R.drawable.ic_editar, "Editar ${p.nombre}", Tema.SUAVE) { editando = p; ir("producto") }, 44, 44, izquierda = 4)
             if (p.opciones.isNotEmpty()) t.rejilla(p.opciones.map { o -> opcion(p, o) }, 3, 6, 8)
-            if (p.stock < 0) t.pon(a.interruptor(if (p.agotado) "Agotado" else "Disponible", null, !p.agotado) { tienda.ajusta(p.id) { x -> x.con(agotado = !it) }; otraVez() }, arriba = 4)
+            if (p.combos.isNotEmpty()) t.pon(a.letra("Combo: " + Producto.escribeCombos(p.combos), 14f, Tema.MENTA), arriba = 8)
+            if (p.porOpcion || p.stock < 0) t.pon(a.interruptor(if (p.agotado) "Agotado" else "Disponible", null, !p.agotado) { tienda.ajusta(p.id) { x -> x.con(agotado = !it) }; otraVez() }, arriba = 4)
             else {
                 val q = t.pon(a.fila(), arriba = 6)
                 q.pon(a.letra(if (p.stock == 0) "Agotado" else if (p.stock == 1) "Queda 1" else "Quedan ${p.stock}", 16f, if (p.stock == 0) Tema.AMBAR else Tema.TEXTO), 0, -2, 1f)
@@ -102,18 +103,18 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
                 q.pon(a.icono(R.drawable.ic_mas, "Sumar uno: ${p.nombre}", Tema.MENTA) { tienda.ajusta(p.id) { it.con(stock = it.stock + 1) }; otraVez() }, 46, 46, izquierda = 4)
             }
         }
-        if (l.any { it.opciones.isNotEmpty() }) nota(c, "Toca una opción cuando se acabe. Tócala otra vez cuando haya más.", 10)
+        if (l.any { it.opciones.isNotEmpty() }) nota(c, "Toca una opción cuando se acabe. Tócala otra vez cuando haya más. Si lleva stock, al tocarla cambias cuántos quedan.", 10)
         c.pon(a.boton("Agregar producto", true) { editando = null; ir("producto") }, arriba = 14)
         c.pon(a.boton("Agregar varios de una vez") { ir("varios") }, arriba = 8)
         if (l.any { it.hay }) c.pon(a.boton("Probar como cliente") { ir("probar") }, arriba = 8)
     }
 
-    private fun opcion(p: Producto, o: Producto.Opcion): View = a.letra(o.nombre + if (o.precio > 0) " · ${Producto.monto(o.precio)}" else "", 14f, if (o.agotada || p.agotado) Tema.SUAVE else Tema.TEXTO, true).apply {
+    private fun opcion(p: Producto, o: Producto.Opcion): View = a.letra(o.nombre + (if (o.precio > 0) " · ${Producto.monto(o.precio)}" else "") + (if (o.stock > 0) "\nquedan ${o.stock}" else ""), 14f, if (o.agotada || p.agotado) Tema.SUAVE else Tema.TEXTO, true).apply {
         gravity = Gravity.CENTER; minHeight = a.dp(44); maxLines = 2; setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(4))
         if (o.agotada) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
         background = toque(forma(if (o.agotada) Tema.FONDO else Tema.PIEZA_ALTA, a.dp(14), if (o.agotada) Tema.PIEZA_ALTA else color, a.dp(1)), a.dp(14))
-        contentDescription = o.nombre + if (o.agotada) ", agotado" else ", disponible"
-        setOnClickListener { tienda.ajusta(p.id) { x -> x.con(opciones = x.opciones.map { if (it.nombre == o.nombre) Producto.Opcion(it.nombre, !it.agotada, it.precio) else it }) }; otraVez() }
+        contentDescription = o.nombre + if (o.agotada) ", agotado" else if (o.stock > 0) ", quedan ${o.stock}" else ", disponible"
+        setOnClickListener { if (o.stock >= 0) { editando = tienda.producto(p.id); ir("producto") } else tienda.ajusta(p.id) { x -> x.con(opciones = x.opciones.map { if (it.nombre == o.nombre) it.con(fuera = !it.fuera) else it }) }.also { otraVez() } }
     }
 
     private fun producto(c: LinearLayout) {
@@ -129,9 +130,38 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         val letras = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         campo("Producto", nombre, r.ejemplo, 0, letras) { nombre = it }
         campo("Precio en soles", precio, "1.50", 14, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { precio = it }
-        campo(r.opciones, opciones, r.variantes, 14, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE) { opciones = it }
+        val caja = a.columna()
+        val deCada = HashMap<String, String>()
+        for (o in p?.opciones.orEmpty()) if (o.stock >= 0) deCada[o.nombre.lowercase()] = "${o.stock}"
+        val teniaCada = HashMap(deCada)
+        // Una casilla por sabor o talla, según se van escribiendo. Quien no lleva esa cuenta puede poner solo el total.
+        fun pintaCuantos() {
+            caja.removeAllViews()
+            val l = Producto.opciones(opciones).take(24)
+            var total: android.widget.EditText? = null
+            fun numero(titulo: String, dice: String, valor: String, pista: String, al: (String) -> Unit) = a.campoTexto(valor, pista, al).apply { inputType = InputType.TYPE_CLASS_NUMBER; contentDescription = dice; filters = arrayOf(android.text.InputFilter.LengthFilter(4)) }
+            fun celda(titulo: String, x: View) = a.columna().apply { pon(a.letra(titulo, 13f, Tema.SUAVE).apply { maxLines = 1 }); pon(x, arriba = 4) }
+            fun hayCada() = l.any { deCada[it.nombre.lowercase()].orEmpty().isNotBlank() }
+            caja.pon(a.letra(if (l.isEmpty()) "¿Cuántos tienes?" else "¿Cuántos tienes de cada uno?", 16f))
+            total = numero("En total", "¿Cuántos tienes?", if (hayCada()) "" else stock, if (l.isEmpty()) "Vacío: sin límite" else "–") { if (total?.isEnabled != false) stock = it }
+            if (l.isEmpty()) { caja.pon(total!!, arriba = 6); return }
+            fun apaga() { val si = hayCada(); total?.isEnabled = !si; total?.alpha = if (si) 0.35f else 1f }
+            caja.rejilla(l.map { o -> val k = o.nombre.lowercase(); celda(o.nombre, numero(o.nombre, "Cuántos: ${o.nombre}", deCada[k].orEmpty(), "–") { deCada[k] = it; apaga() }) } + celda("En total", total!!), 3, 8, 8)
+            nota(caja, "Vacío: sin límite.", 6)
+            apaga()
+        }
+        campo(r.opciones, opciones, r.variantes, 14, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE) { val antes = Producto.opciones(opciones).map { o -> o.nombre }; opciones = it; if (Producto.opciones(it).map { o -> o.nombre } != antes) pintaCuantos() }
         nota(t, "Sepáralos con comas. Si uno cuesta distinto, ponle su precio: «grande 15».", 6)
-        campo("¿Cuántos tienes?", stock, "Vacío: sin límite", 14, InputType.TYPE_CLASS_NUMBER) { stock = it }
+        t.pon(caja, arriba = 14); pintaCuantos()
+        var combos = Producto.escribeCombos(p?.combos ?: emptyList())
+        val leido = a.letra("", 14f, Tema.MENTA)
+        fun leeCombos() {
+            val l = Producto.combos(combos); leido.muestra(combos.isNotBlank())
+            leido.setTextColor(if (l.isEmpty()) Tema.AMBAR else Tema.MENTA)
+            leido.text = if (l.isEmpty()) "Escríbelo así: 3 por 10" else l.joinToString("\n") { if (it.cadaUno) "✓ Desde ${it.cuantos}, a S/ ${Producto.monto(it.precio)} cada uno" else "✓ ${it.cuantos} por S/ ${Producto.monto(it.precio)}" }
+        }
+        campo("Combo o por mayor", combos, "3 por 10, desde 12 a 8", 14, InputType.TYPE_CLASS_TEXT) { combos = it; leeCombos() }
+        t.pon(leido, arriba = 6); leeCombos()
         // También se guarda al salir con la flecha: nadie debe perder lo que escribió.
         alSalir = {
             val n = Producto.limpio(nombre)
@@ -139,7 +169,11 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
                 // Si no se tocó la cantidad, vale la de ahora: pudieron llegar pedidos mientras se escribía.
                 val ya = p?.let { tienda.producto(it.id) }
                 val hay = if (stock == tenia) ya?.stock ?: -1 else stock.trim().take(4).toIntOrNull() ?: -1
-                tienda.pon(Producto(p?.id ?: 0, n, Producto.centimos(precio), Producto.opciones(opciones, ya?.opciones ?: emptyList())).con(agotado = ya != null && ya.agotado && ya.stock != 0 && hay < 0, stock = hay))
+                val l = Producto.opciones(opciones, ya?.opciones ?: emptyList()).map { o ->
+                    val k = o.nombre.lowercase(); val x = deCada[k].orEmpty().trim()
+                    if (x == teniaCada[k].orEmpty()) o else x.toIntOrNull().let { q -> o.con(fuera = o.fuera && (q ?: 0) <= 0, stock = q ?: -1) }
+                }
+                tienda.pon(Producto(p?.id ?: 0, n, Producto.centimos(precio), l, (ya?.fuera ?: false) && hay <= 0, if (l.any { it.stock >= 0 }) -1 else hay, Producto.combos(combos)))
                 if (s.rubro < 0) s.rubro = 0
             }
             n.isNotEmpty()
@@ -168,7 +202,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         alSalir = {
             val l = Producto.varios(x)
             // Si ya existe uno con ese nombre, se actualiza en vez de repetirse.
-            for (p in l) { val ya = tienda.productos.firstOrNull { it.nombre.equals(p.nombre, true) }; tienda.pon(Producto(ya?.id ?: 0, p.nombre, p.precio, p.opciones.ifEmpty { ya?.opciones ?: emptyList() }, false, ya?.stock ?: -1)) }
+            for (p in l) { val ya = tienda.productos.firstOrNull { it.nombre.equals(p.nombre, true) }; tienda.pon(Producto(ya?.id ?: 0, p.nombre, p.precio, p.opciones.map { o -> o.con(stock = ya?.opciones?.firstOrNull { it.nombre.equals(o.nombre, true) }?.stock ?: -1) }.ifEmpty { ya?.opciones ?: emptyList() }, false, ya?.stock ?: -1, ya?.combos ?: emptyList())) }
             l.isNotEmpty()
         }
         c.pon(a.boton("Agregar", true) { if (guardaAlSalir()) ir("catalogo") else a.aviso("Escribe al menos un producto") }, arriba = 14)
@@ -271,7 +305,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         for ((i, x) in listOf("${l.size}" to if (l.size == 1) "pedido" else "pedidos", "S/ ${Producto.monto(l.sumOf { it.total })}" to "en total", "S/ ${Producto.monto(l.filter { it.pagado }.sumOf { it.total })}" to "pagado").withIndex())
             f.pon(a.columna(12).apply { background = forma(Tema.PIEZA, a.dp(16)); pon(a.letra(x.first, 19f, if (i == 2) Tema.MENTA else Tema.TEXTO, true).apply { maxLines = 1 }); pon(a.letra(x.second, 13f, Tema.SUAVE), arriba = 2) }, 0, -2, 1f, izquierda = if (i > 0) 8 else 0)
         c.pon(a.boton("Cierre de ventas", true) { ir("cierre") }, arriba = 10)
-        for (p in l.sortedBy { if (it.entregado) 1 else 0 }.let { (it.filter { x -> !x.entregado }.reversed()) + it.filter { x -> x.entregado }.reversed() }.take(100)) {
+        for (p in l.reversed().sortedBy { if (it.avisado && !it.pagado) 0 else if (!it.entregado) 1 else 2 }.take(100)) {
             val t = c.pon(a.tarjeta(), arriba = 10)
             if (p.entregado) t.alpha = 0.6f
             val g = t.pon(a.fila())
@@ -280,6 +314,13 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
             n.pon(a.letra("@${p.usuario}", 13f, Tema.SUAVE).apply { maxLines = 1 }, arriba = 1)
             if (p.total > 0) g.pon(a.letra("S/ ${Producto.monto(p.total)}", 19f, Tema.TEXTO, true), -2, izquierda = 8)
             t.pon(a.letra(p.escrito(), 15f).apply { setLineSpacing(0f, 1.15f) }, arriba = 8)
+            if (p.avisado && !p.pagado) {
+                t.pon(a.letra("Dice que ya pagó. Revísalo antes de confirmar.", 14f, Tema.AMBAR, true), arriba = 8)
+                val q = t.pon(a.fila(), arriba = 10)
+                q.pon(marca("Sí llegó", R.drawable.ic_pago, true) { Motor.confirmaPago(p); otraVez() }.apply { contentDescription = "Confirmar el pago de ${p.nombre}" }, 0, 46, 1f)
+                q.pon(marca("No llegó", R.drawable.ic_cerrar, false) { tienda.cambia(p, p.con(avisado = false)); otraVez() }.apply { contentDescription = "No llegó el pago de ${p.nombre}" }, 0, 46, 1f, izquierda = 6)
+                continue
+            }
             val b = t.pon(a.fila(), arriba = 10)
             b.pon(marca("Pagado", R.drawable.ic_pago, p.pagado) { tienda.cambia(p, p.con(pagado = !p.pagado)); otraVez() }, 0, 46, 1f)
             b.pon(marca("Entregado", R.drawable.ic_listo, p.entregado) { tienda.cambia(p, p.con(entregado = !p.entregado)); otraVez() }, 0, 46, 1f, izquierda = 6)
@@ -313,7 +354,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
             n.pon(a.letra(x.pedidos.joinToString("\n") { it.escrito() }, 14f, Tema.SUAVE).apply { setLineSpacing(0f, 1.15f) }, arriba = 2)
             val m = f.pon(a.columna(), -2, izquierda = 8)
             if (x.total > 0) m.pon(a.letra("S/ ${Producto.monto(x.total)}", 17f, Tema.TEXTO, true), -2)
-            if (x.pagado) m.pon(a.letra("pagado", 13f, Tema.MENTA), -2)
+            if (x.pagado) m.pon(a.letra("pagado", 13f, Tema.MENTA), -2) else if (x.avisado) m.pon(a.letra("por confirmar", 13f, Tema.AMBAR), -2)
             f.pon(a.icono(R.drawable.ic_compartir, "Enviar su cuenta a ${x.nombre}", Tema.MENTA) { comparte(tienda.cuentaDe(x, listOf("pago", "envio").map { s.textoLive("resp_$it") })) }, 46, 46, izquierda = 4)
         }
         c.pon(a.boton("Empezar una lista nueva") {

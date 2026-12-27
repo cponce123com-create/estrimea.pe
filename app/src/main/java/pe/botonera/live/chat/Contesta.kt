@@ -43,7 +43,7 @@ class Contesta(private val texto: (clave: String) -> String, private val propias
     companion object {
         private val SALUDOS = listOf("como estas", "como esta", "como estan", "como te va", "que tal", "todo bien", "como te llamas", "como se llama", "que haces", "me lees", "me escuchas", "me saludas")
         private val DUDA = listOf("cuanto", "precio", "tienes", "tienen", "hay", "venden", "vendes", "hacen", "haces", "envian", "donde", "cuando", "como", "puedo", "aceptan", "se puede", "cual", "cuales",
-            "hasta que", "a que", "de que", "que marca", "que material", "que medida", "que medidas", "que ofertas", "es nuevo", "es original", "son nuevos", "son nuevas", "son originales", "tu whatsapp", "tu numero", "su numero", "numero de", "aceptas", "envias", "entregan", "puedes", "me puedes", "cambia", "cambiame", "rebaja", "me rebajas", "descuento", "precio por", "contraentrega", "pago contra", "contra entrega", "pago al recibir")
+            "hasta que", "a que", "de que", "que marca", "que material", "que medida", "que medidas", "que ofertas", "es nuevo", "es original", "son nuevos", "son nuevas", "son originales", "tu whatsapp", "tu numero", "su numero", "numero de", "aceptas", "envias", "entregan", "puedes", "me puedes", "cambia", "cambiame", "ya yapee", "ya pague", "ya te yapee", "ya te pague", "ya deposite", "ya hice el", "ya te hice el", "rebaja", "me rebajas", "descuento", "precio por", "contraentrega", "pago contra", "contra entrega", "pago al recibir")
 
         /** Parece una pregunta de verdad, de las que conviene contestar. */
         fun esDuda(mensaje: String): Boolean {

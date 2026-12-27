@@ -97,7 +97,7 @@ object Motor {
             comercial = { comercial() },
             oferta = { ahora -> tienda.producto(ajustes.ofertaId)?.takeIf { it.hay && ajustes.ofertaPrecio > 0 }?.let { tienda.ofrece(it, ajustes.ofertaPrecio, ajustes.ofertaMin, ahora) } },
             alApartar = { u, n, p -> tienda.anota(u, n, listOf(Pedido.Cosa(1, "Producto $p", 0)), System.currentTimeMillis()) },
-            vendiendoAhora = { ahora -> listOfNotNull(tienda.enPantalla?.takeIf { ajustes.tipoLive == TipoLive.VENTA }?.let { p -> "Mostrando: ${p.nombre}" + if (p.stock >= 0) ", quedan ${p.stock}" else "" },
+            vendiendoAhora = { ahora -> listOfNotNull(tienda.enPantalla?.takeIf { ajustes.tipoLive == TipoLive.VENTA }?.let { p -> "Mostrando: ${p.nombre}" + p.queda().let { if (it >= 0) ", quedan $it" else "" } },
                 if (tienda.ofertaHasta > ahora) "Oferta: ${tienda.producto(tienda.ofertaId)?.nombre.orEmpty()} a S/ ${Producto.monto(tienda.ofertaPrecio)}, quedan ${Animador.reloj(tienda.ofertaHasta - ahora)}" else null).joinToString("\n") })
         juegos = Juegos({ n, u -> llama(n, u) }, { dice(it, "juego${frases++}") }, { sacaPregunta() })
     }
@@ -294,6 +294,12 @@ object Motor {
     /** Suena para probarlo antes del live. Falso: todavía no hay nada que anunciar. */
     fun pruebaComercial(): Boolean { val d = comercial() ?: return false; callaEfectos(); val (t, partes) = monta(d, true); lector.pruebaMomento(t, partes, Emocion.de(d)); return true }
 
+    /** Quien vende vio el pago: en vivo se le agradece a quien compró. */
+    fun confirmaPago(p: Pedido) {
+        tienda.cambia(p, p.con(pagado = true, avisado = false))
+        if (fase == Fase.EN_VIVO) dice(Dicho("¡Pago confirmado! Gracias por tu compra, ${p.nombre}."), "pago${frases++}")
+    }
+
     /** Quien transmite le enseñó a la app qué contestar: se lo dice también a quien preguntó. */
     fun contestaA(d: Duda, r: String) = lector.contesta("${d.nombre}, sobre tu pregunta: $r")
 
@@ -415,7 +421,7 @@ object Motor {
         val v = ArrayList<String>()
         if (ajustes.tipoLive == TipoLive.VENTA) {
             val p = tienda.pedidos.filter { !it.entregado }
-            if (p.isNotEmpty()) v.add("Pedidos por entregar: ${p.size}\n" + p.takeLast(15).reversed().joinToString("\n") { "${Filtro.nombreEscrito(it.nombre, it.usuario)}: " + it.escrito().replace("\n", ", ") } + "\n")
+            if (p.isNotEmpty()) v.add("Pedidos por entregar: ${p.size}\n" + p.takeLast(15).reversed().joinToString("\n") { "${Filtro.nombreEscrito(it.nombre, it.usuario)}: " + it.escrito().replace("\n", ", ") + if (it.avisado) " (dice que ya pagó)" else "" } + "\n")
             if (tienda.dudas.isNotEmpty()) v.add("Sin responder\n" + tienda.dudas.takeLast(6).reversed().joinToString("\n") { "${Filtro.nombreEscrito(it.nombre, it.usuario)}: ${it.texto}" } + "\n")
         }
         val r = v; r.addAll(listOf("Llevas ${Numeros.tiempo(d.dura(ahora))} en vivo"))

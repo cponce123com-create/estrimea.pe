@@ -257,7 +257,7 @@ fun Context.fichaProducto(p: Producto, elegido: Boolean, alTocar: () -> Unit) = 
     setGravity(Gravity.CENTER); minimumHeight = dp(60); setPadding(dp(6), dp(6), dp(6), dp(6)); isSelected = elegido
     background = toque(forma(Tema.PIEZA_ALTA, dp(14), if (elegido) Tema.MENTA else Tema.PIEZA_ALTA, dp(2)), dp(14))
     pon(letra(p.nombre, 15f, if (p.hay) Tema.TEXTO else Tema.SUAVE, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-    val x = listOfNotNull(if (p.precio > 0) "S/ ${Producto.monto(p.precio)}" else null, if (!p.hay) "agotado" else if (p.stock > 0) "quedan ${p.stock}" else null).joinToString(" · ")
+    val x = listOfNotNull(if (p.precio > 0) "S/ ${Producto.monto(p.precio)}" else null, if (!p.hay) "agotado" else if (p.queda() > 0) "quedan ${p.queda()}" else null).joinToString(" · ")
     if (x.isNotEmpty()) pon(letra(x, 13f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 1)
     contentDescription = p.nombre + (if (x.isEmpty()) "" else ", $x") + if (elegido) ", mostrando" else ""
     setOnClickListener { alTocar() }

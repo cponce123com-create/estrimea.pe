@@ -347,7 +347,7 @@ class ServicioFlotante : Service() {
         val c = acciones ?: return
         val productos = if (t == TipoLive.VENTA && eligiendo) Motor.tienda.productos else emptyList()
         if (productos.isEmpty()) eligiendo = false
-        val como = "$t " + productos.joinToString { "${it.id}${it.nombre}${it.hay}${it.stock}" } + Motor.tienda.enPantalla?.id
+        val como = "$t " + productos.joinToString { "${it.id}${it.nombre}${it.hay}${it.queda()}" } + Motor.tienda.enPantalla?.id
         if (accionesDe == como) return
         accionesDe = como
         c.removeAllViews()
