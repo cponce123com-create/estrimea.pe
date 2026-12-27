@@ -88,7 +88,7 @@ object Motor {
         banco = try { c.applicationContext.assets.open("trivia.txt").use { Pregunta.lista(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: java.io.IOException) { emptyList() }
         nombresDelPanel = Puerta(c.applicationContext).potenciadores
         temas = try { c.applicationContext.assets.open("temas.txt").use { String(it.readBytes(), Charsets.UTF_8) }.split('\n').map { it.trim() }.filter { it.isNotEmpty() } } catch (_: java.io.IOException) { emptyList() }
-        contesta = Contesta({ k -> ajustes.textoLive("resp_$k").ifBlank { if (k == "compra" && ajustes.tipoLive == TipoLive.VENTA && tienda.productos.any { it.hay }) "Escribe aquí quiero, y el producto, y te lo anoto" else "" } }) { ajustes.textoLive("respuestas_mias") }
+        contesta = Contesta({ k -> (if (k == "cancion" && ajustes.tipoLive == TipoLive.ROCKOLA) rockola.suena?.let { "Suena ${Rockola.voz(it.nombre)}" }.orEmpty() else "").ifEmpty { ajustes.textoLive("resp_$k") }.ifBlank { if (k == "compra" && ajustes.tipoLive == TipoLive.VENTA && tienda.productos.any { it.hay }) "Escribe aquí quiero, y el producto, y te lo anoto" else "" } }) { ajustes.textoLive("respuestas_mias") }
         tienda = Tienda({ ajustes.texto(it) }, { k, v -> ajustes.ponTexto(k, v) }) { Tienda.Rubro.de(ajustes.rubro) }
         animador = Animador({ ajustes.tipoLive }, { ajustes.minutos(it) }, { ajustes.textoLive(it) }, { ajustes.numeroLive(it) },
             { ajustes.textoLive("temas_mios").split('\n').map { it.trim() }.filter { it.isNotEmpty() } + temas }, { n, u -> llama(n, u) },
@@ -98,7 +98,12 @@ object Motor {
             oferta = { ahora -> tienda.producto(ajustes.ofertaId)?.takeIf { it.hay && ajustes.ofertaPrecio > 0 }?.let { tienda.ofrece(it, ajustes.ofertaPrecio, ajustes.ofertaMin, ahora) } },
             alApartar = { u, n, p -> tienda.anota(u, n, listOf(Pedido.Cosa(1, "Producto $p", 0)), System.currentTimeMillis()) },
             vendiendoAhora = { ahora -> listOfNotNull(tienda.enPantalla?.takeIf { ajustes.tipoLive == TipoLive.VENTA }?.let { p -> "Mostrando: ${p.nombre}" + p.queda().let { if (it >= 0) ", quedan $it" else "" } },
-                if (tienda.ofertaHasta > ahora) "Oferta: ${tienda.producto(tienda.ofertaId)?.nombre.orEmpty()} a S/ ${Producto.monto(tienda.ofertaPrecio)}, quedan ${Animador.reloj(tienda.ofertaHasta - ahora)}" else null).joinToString("\n") })
+                if (tienda.ofertaHasta > ahora) "Oferta: ${tienda.producto(tienda.ofertaId)?.nombre.orEmpty()} a S/ ${Producto.monto(tienda.ofertaPrecio)}, quedan ${Animador.reloj(tienda.ofertaHasta - ahora)}" else null, comoVaLaRockola(true).takeIf { ajustes.tipoLive == TipoLive.ROCKOLA }).joinToString("\n") },
+            rockola = { rockola.anuncio()?.let { Dicho(it) } })
+        carpeta = java.io.File(c.applicationContext.filesDir, "rockola")
+        archivos.clear(); carpeta.list()?.mapNotNullTo(archivos) { it.toIntOrNull() }
+        rockola = Rockola({ ajustes.texto(it) }, { k, v -> ajustes.ponTexto(k, v) }, { ajustes.numeroLive("rock_min").let { it..maxOf(it, ajustes.numeroLive("rock_max")) } }, { ajustes.numeroLive("rock_sola") == 1 },
+            { regalosDeRockola(2).map { Decir.regalo(it, 1) } }, { it in archivos }, { t -> juntando?.append(' ')?.append(t) ?: dice(Dicho(t), "rockola${frases++}") }, { oyendo = 0; tocador.toca(java.io.File(carpeta, "${it.id}")) }, { tocador.corta() })
         juegos = Juegos({ n, u -> llama(n, u) }, { dice(it, "juego${frases++}") }, { sacaPregunta() })
     }
 
@@ -156,6 +161,7 @@ object Motor {
         animador.olvida()
         contesta.olvida()
         tienda.olvida(mismo)
+        if (!mismo) rockola.olvida()
         juegos.borraPuntos()
         proximaTrivia = ahora + ajustes.triviaCada * 60_000L
         proximoInforme = ahora + ajustes.cadaMin * 60_000L
@@ -258,6 +264,10 @@ object Motor {
         if (lector.callado || (musicaDeBatalla && !narrador.activa)) callaEfectos()
         for (d in narrador.tic(ahora)) narra(d)
         juegos.tic(ahora)
+        if (ajustes.tipoLive == TipoLive.ROCKOLA && encendido) {
+            tocador.pausada = musicaEnPausa || lector.enLlamada || lector.grabando
+            if (!tocador.pausada && ajustes.ultimaSala.isNotEmpty() && datos != null) rockola.tic(ahora)
+        }
         if (fase == Fase.EN_VIVO) tienda.tic(ahora)?.let { dice(it, "oferta") }
         // El comercial espera a que termine de leer y contestar, pero no más de dos minutos.
         if (lector.tranquilo) calmaMs = ahora
@@ -293,6 +303,66 @@ object Motor {
 
     /** Suena para probarlo antes del live. Falso: todavía no hay nada que anunciar. */
     fun pruebaComercial(): Boolean { val d = comercial() ?: return false; callaEfectos(); val (t, partes) = monta(d, true); lector.pruebaMomento(t, partes, Emocion.de(d)); return true }
+
+    // ---------- Rockola ----------
+
+    lateinit var rockola: Rockola; private set
+    private lateinit var carpeta: java.io.File
+    /** Los archivos que están de verdad en el celular. */
+    private val archivos = HashSet<Int>()
+    private var juntando: StringBuilder? = null
+    /** La canción que se escucha para probarla, fuera de la cola. */
+    var oyendo = 0; private set
+    var musicaEnPausa = false
+        set(v) { field = v; tocador.pausada = v || lector.enLlamada || lector.grabando; avisa() }
+
+    private val tocador: Tocador by lazy { Tocador({ ajustes.numeroLive("rock_volumen") / 100f * if (lector.suenaAlgo || golpe.ocupado) 0.28f else 1f }) {
+        if (oyendo != 0) oyendo = 0 else { rockola.termino(); if (encendido && ajustes.tipoLive == TipoLive.ROCKOLA) rockola.tic(System.currentTimeMillis()) }
+        avisa()
+    } }
+
+    fun rangoDeMonedas() = "${ajustes.numeroLive("rock_min")} a ${maxOf(ajustes.numeroLive("rock_min"), ajustes.numeroLive("rock_max"))} monedas"
+
+    /** Los regalos que sirven para pedir, primero los de siempre. */
+    fun regalosDeRockola(cuantos: Int): List<String> = ajustes.numeroLive("rock_min").let { de -> catalogo.lista.filter { it.monedas in de..maxOf(de, ajustes.numeroLive("rock_max")) } }
+        .sortedBy { it.id }.map { comoSeDice(it) }.distinct().take(cuantos)
+
+    /** Guarda una canción ya copiada. Se llama en el hilo principal. */
+    fun agregaCancion(temporal: java.io.File, nombre: String, ms: Int) {
+        val id = (archivos.maxOrNull() ?: 0) + 1
+        carpeta.mkdirs()
+        if (!temporal.renameTo(java.io.File(carpeta, "$id"))) return
+        archivos.add(id)
+        rockola.agrega(id, nombre.ifEmpty { "Canción ${rockola.canciones.size + 1}" }, ms)
+    }
+
+    fun borraCancion(id: Int) { if (oyendo == id) { oyendo = 0; tocador.corta() }; rockola.quita(id); archivos.remove(id); java.io.File(carpeta, "$id").delete(); avisa() }
+
+    /** Se tocó una canción de la lista: sin live, se escucha; en vivo, suena o queda como la siguiente. */
+    fun tocaDeLaLista(id: Int): String? {
+        if (encendido && ajustes.tipoLive == TipoLive.ROCKOLA && datos != null) {
+            musicaEnPausa = false
+            return if (rockola.pon(id)) null else "Suena apenas termine esta"
+        }
+        if (oyendo == id) { oyendo = 0; tocador.corta() } else { oyendo = id; tocador.toca(java.io.File(carpeta, "$id")) }
+        avisa(); return null
+    }
+
+    fun siguienteCancion() { musicaEnPausa = false; rockola.salta(); if (encendido && datos != null) rockola.tic(System.currentTimeMillis()); avisa() }
+
+    fun pruebaRockola() { rockola.anuncio()?.let { lector.pruebaMomento(it, emptyList(), Emocion.ALEGRE) } }
+
+    fun comoVaLaRockola(corto: Boolean): String {
+        val r = ArrayList<String>()
+        val x = rockola.suena
+        if (x == null) r.add(if (rockola.cola.isEmpty()) "Nada sonando. Esperando un pedido" else "Esperando que elijan")
+        else r.add("♪ ${rockola.numero(x.id)}. ${x.nombre}\n${Rockola.reloj(tocador.posicion)} de ${Rockola.reloj(x.ms)}" + (rockola.pidio?.nombre?.takeIf { it.isNotEmpty() }?.let { " · la pidió $it" } ?: "") + if (musicaEnPausa) " · en pausa" else "")
+        val l = rockola.cola
+        l.filter { it.cancion != 0 }.take(if (corto) 2 else 4).forEachIndexed { i, t -> r.add("${if (i == 0) "Sigue" else "Luego"}: ${rockola.numero(t.cancion)}. ${rockola.cancion(t.cancion)?.nombre.orEmpty()}" + if (t.nombre.isNotEmpty()) " (${t.nombre})" else "") }
+        val ahora = System.currentTimeMillis()
+        l.filter { it.cancion == 0 }.distinctBy { it.usuario }.take(2).forEach { r.add("${it.nombre} está eligiendo, ${Animador.reloj(maxOf(0, it.hasta - ahora))}") }
+        return r.joinToString("\n")
+    }
 
     /** Quien vende vio el pago: en vivo se le agradece a quien compró. */
     fun confirmaPago(p: Pedido) {
@@ -371,6 +441,7 @@ object Motor {
     /** Cambia todo de una vez: cronómetros, botones, audios y retos. */
     fun ponTipo(t: TipoLive) {
         if (t == ajustes.tipoLive) return
+        if (ajustes.tipoLive == TipoLive.ROCKOLA) { rockola.corta(); musicaEnPausa = false }
         ajustes.tipoLive = t
         animador.cambia()
         version++
@@ -455,6 +526,7 @@ object Motor {
         if (this::ajustes.isInitialized) ajustes.leyendoA = ""
         if (this::lector.isInitialized) { lector.limpia(); lector.enLlamada = false; callaEfectos() }
         if (this::juegos.isInitialized) juegos.termina()
+        if (this::rockola.isInitialized) { rockola.corta(); tocador.corta(); musicaEnPausa = false; oyendo = 0 }
         narrador = nuevoNarrador()
         avisa()
     }
@@ -492,13 +564,20 @@ object Motor {
             val vendio = !juega && ajustes.tipoLive == TipoLive.VENTA && !e.usuario.equals(cuenta, true) && e.respondeA.all { ajustes.alMencionar(it) != null } &&
                 !Filtro.tieneGroseria(e.texto, ajustes.reglas().groserias) && vende(e, ahora)
             if (juega || vendio || (ajustes.narra && ajustes.rectaFinal && narrador.recta(ahora))) frase = null
+            else if (ajustes.tipoLive == TipoLive.ROCKOLA && !e.usuario.equals(cuenta, true)) {
+                if (e.respondeA.all { ajustes.alMencionar(it) != null } && rockola.chat(e.usuario, llama(e.nombre, e.usuario), e.texto, ahora)) frase = null
+                else if (ajustes.numeroLive("rock_lee") == 0 && tocador.suena) frase = null
+            }
         }
         lineas.addLast(Linea(e, frase != null && !lector.callado))
         while (lineas.size > 40) lineas.removeFirst()
         version++
         if (e.tipo == Tipo.REGALO) {
             val s = sonidoDe(e)
-            lector.regalo(if (s == null || s.gracias) frase.orEmpty() else "", e.usuario, s?.let { audio(it) }, e)
+            // Primero las gracias y después qué hacer para pedir la canción, todo junto.
+            val pide = StringBuilder()
+            if (ajustes.tipoLive == TipoLive.ROCKOLA) { juntando = pide; rockola.regalo(e.usuario, llama(e.nombre, e.usuario), regalo(e).monedas.let { if (it > 0) it else e.monedas }, e.cantidad, System.currentTimeMillis()); juntando = null }
+            lector.regalo(((if (s == null || s.gracias) frase.orEmpty() else "") + pide).trim(), e.usuario, s?.let { audio(it) }, e)
         } else if (frase != null) {
             lector.di(frase, e.usuario, false, e)
             if (porDecir.isEmpty() && e.tipo == Tipo.CHAT && ajustes.responde && e.respondeA.all { ajustes.alMencionar(it) != null } && !e.usuario.equals(cuenta, true))

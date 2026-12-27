@@ -83,8 +83,11 @@ class MainActivity : Activity() {
         rollo = todo.pon(ScrollView(this).apply { addView(cuerpo); isFillViewport = true }, -1, 0, 1f)
         regalos = PanelRegalos(this, { edita(it, true, regalos.tipo) }, { edita(it, false, regalos.tipo) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
         todo.pon(regalos.vista, -1, 0, 1f)
+        rockola = PantallaRockola(this, { ve(VIVO, it) }, { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }) {
+            pideArchivo(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), CANCIONES)
+        }
         venta = PantallaVenta(this, { ve(VIVO, it) }) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
-        juegos = PantallaJuegos(this, { edita(it, false) }, { ve(cual, it) }) {
+        juegos = PantallaJuegos(this, { edita(it, false) }, { ve(cual, it) }, { rockola.ajustes(it) }) {
             val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
             pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Estrimea $hoy.txt"), EXPORTA_BATALLAS)
         }
@@ -119,6 +122,7 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual); b.putString("dentro", dentro) }
 
     private lateinit var venta: PantallaVenta
+    private lateinit var rockola: PantallaRockola
     private fun vuelve() { ve(cual, if (dentro == "producto" || dentro == "varios") "catalogo" else if (dentro == "cierre") "pedidos" else "") }
     private fun ve(seccion: Int, pantalla: String = "") { if (dentro == "producto" || dentro == "varios") venta.guardaAlSalir(); cual = seccion; dentro = pantalla; editando = false; escondeTeclado(); arma() }
 
@@ -177,6 +181,7 @@ class MainActivity : Activity() {
             dentro == "perfil" -> perfil()
             dentro == "privacidad" -> privacidad()
             dentro in PantallaVenta.PANTALLAS -> venta.arma(cuerpo, dentro)
+            dentro in PantallaRockola.PANTALLAS -> rockola.arma(cuerpo, dentro)
             dentro.isNotEmpty() -> juegos.arma(cuerpo, dentro)
             cual == VIVO -> live()
             cual == SONIDOS -> Motor.catalogo.actualiza()
@@ -191,7 +196,7 @@ class MainActivity : Activity() {
         cabeza.removeAllViews()
         if (dentro.isNotEmpty()) {
             cabeza.pon(icono(R.drawable.ic_volver, "Volver") { vuelve() }, 44, 44)
-            val n = PantallaVenta.PANTALLAS[dentro] ?: if (dentro == "tipo") Motor.ajustes.tipoLive.nombre else MENU.firstOrNull { it.clave == dentro }?.nombre.orEmpty()
+            val n = PantallaVenta.PANTALLAS[dentro] ?: PantallaRockola.PANTALLAS[dentro] ?: if (dentro == "tipo") Motor.ajustes.tipoLive.nombre else MENU.firstOrNull { it.clave == dentro }?.nombre.orEmpty()
             cabeza.pon(letra(n, 22f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 6)
         } else cabeza.pon(letra(listOf(getString(R.string.app_name), "Botonera", "Voces", "Más")[cual], 26f, Tema.TEXTO, true), 0, -2, 1f)
     }
@@ -274,17 +279,24 @@ class MainActivity : Activity() {
     /** Un toque y cambian los cronómetros, los botones de la ventana flotante y los sonidos. */
     private fun tipoDeLive() {
         val t = Motor.ajustes.tipoLive
-        cuerpo.rejilla(TipoLive.values().map { x -> tarjetaTipo(x, x == t, 92, 15f) { if (x != t) { Motor.ponTipo(x); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } } } }, 2, 10, 14)
-        val c = cuerpo.pon(tarjeta(), arriba = 14)
+        val tipos = TipoLive.values().map { x -> tarjetaTipo(x, x == t, 92, 15f) { if (x != t) { Motor.ponTipo(x); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } } } }
+        // En pleno live se usan los botones, no se cambia de tipo: van primero.
+        val vivo = Motor.encendido
+        val c = tarjeta()
+        if (vivo) cuerpo.pon(c, arriba = 14)
+        cuerpo.rejilla(tipos.dropLast(1), 2, 10, 14)
+        cuerpo.pon(tipos.last(), arriba = 10)
+        if (!vivo) cuerpo.pon(c, arriba = 14)
         accesosDe = cuentaVentas()
         if (t == TipoLive.VENTA) { venta.principal(c); return }
+        if (t == TipoLive.ROCKOLA) { rockola.principal(c); return }
         val cosas = t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color) { Motor.lanza(x).let { e -> if (e != null) aviso(e) } } } +
             ficha(R.drawable.ic_ajustes, "Ajustar", Tema.SUAVE) { ve(VIVO, "tipo") }
         c.rejilla(cosas, if (cosas.size > 4) 5 else 4, 4, 0)
     }
 
     private var accesosDe = ""
-    private fun cuentaVentas() = "${Motor.tienda.pedidos.count { !it.entregado }}:${Motor.tienda.dudas.size}:${Motor.encendido}"
+    private fun cuentaVentas() = Motor.ajustes.tipoLive.name + if (Motor.ajustes.tipoLive == TipoLive.ROCKOLA) rockola.clave() else if (Motor.ajustes.tipoLive != TipoLive.VENTA) "${Motor.encendido}" else "${Motor.tienda.pedidos.count { !it.entregado }}:${Motor.tienda.dudas.size}:${Motor.encendido}"
 
     /** Aparece la primera vez que se lee un live, y de nuevo si el celular llegó a cortar una lectura. */
     private fun pintaBateria() {
@@ -350,12 +362,13 @@ class MainActivity : Activity() {
         val l = Motor.lector
         if (dentro == "resumen") { pintaTablero(); return }
         if (dentro in PantallaVenta.PANTALLAS) { venta.pinta(dentro); return }
+        if (dentro in PantallaRockola.PANTALLAS) { rockola.pinta(); return }
         if (dentro.isNotEmpty()) { juegos.pinta(); return }
         if (cual == VOCES) { if (estadoVoz != comoVoz()) arma(); return }
         if (cual == SONIDOS) { regalos.refresca(); return }
         if (cual != VIVO) return
         // Llegó un pedido o una pregunta: se actualizan los números de los botones.
-        if (Motor.ajustes.tipoLive == TipoLive.VENTA && accesosDe != cuentaVentas()) { accesosDe = cuentaVentas(); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) }; return }
+        if (accesosDe != cuentaVentas()) { accesosDe = cuentaVentas(); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) }; return }
         val color = Motor.color()
         foto?.apply { pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
         sinAbrir?.muestra(Motor.ajustes.noAbre)
@@ -563,10 +576,49 @@ class MainActivity : Activity() {
             .putExtra(Intent.EXTRA_TITLE, "$nombre $hoy.zip"), cual)
     }
 
+    /** Copia las canciones elegidas a la app, para que sigan ahí aunque se borre o se mueva el archivo. */
+    private fun copiaCanciones(l: List<android.net.Uri>) {
+        val caben = l.take(Rockola.TOPE - Motor.rockola.canciones.size)
+        if (caben.isEmpty()) { aviso("Ya tienes ${Rockola.TOPE} canciones"); return }
+        var malas = 0
+        fun va(t: String) { rockola.copiando = t; if (!isDestroyed && dentro in PantallaRockola.PANTALLAS) rockola.pinta() }
+        ve(VIVO, "canciones"); va("Copiando ${caben.size} ${if (caben.size == 1) "canción" else "canciones"}")
+        Puerta.aparte({
+            for ((i, u) in caben.withIndex()) {
+                runOnUiThread { va("Copiando ${i + 1} de ${caben.size}") }
+                val f = java.io.File(filesDir, "cancion_$i.tmp")
+                try {
+                    var archivo = ""
+                    contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) archivo = it.getString(0).orEmpty() }
+                    (contentResolver.openInputStream(u) ?: throw java.io.IOException()).use { x -> f.outputStream().use { x.copyTo(it) } }
+                    val m = android.media.MediaMetadataRetriever()
+                    m.setDataSource(f.path)
+                    fun dato(k: Int) = m.extractMetadata(k)?.trim().orEmpty()
+                    val ms = dato(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION).toIntOrNull() ?: 0
+                    val tiene = dato(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+                    val propio = listOf(dato(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST), dato(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)).filter { it.isNotEmpty() && !it.startsWith("<") }
+                    m.release()
+                    if (ms < 1000 || !tiene) { malas++; f.delete(); continue }
+                    val nombre = Rockola.titulo(archivo).ifEmpty { propio.joinToString(" - ") }
+                    // Se espera a que quede en la lista antes de seguir: así conservan el orden en que se eligieron.
+                    val listo = java.util.concurrent.CountDownLatch(1)
+                    runOnUiThread { try { Motor.agregaCancion(f, nombre, ms) } finally { listo.countDown() } }
+                    listo.await()
+                } catch (_: Exception) { malas++; f.delete() }
+            }
+        }, "No se pudieron copiar. Revisa si queda espacio.") { e ->
+            va("")
+            aviso(e ?: when { malas == 0 -> if (caben.size == 1) "Canción agregada" else "${caben.size} canciones agregadas"; malas == caben.size -> "No se pudo abrir ninguna. Usa archivos MP3 o M4A."; else -> "${caben.size - malas} agregadas. $malas no se pudieron abrir." })
+        }
+    }
+
     private fun pideArchivo(i: Intent, cual: Int) { try { startActivityForResult(i, cual) } catch (_: Exception) { aviso("Tu celular no tiene un explorador de archivos") } }
 
     override fun onActivityResult(pedido: Int, resultado: Int, datos: Intent?) {
         super.onActivityResult(pedido, resultado, datos)
+        if (pedido == CANCIONES && resultado == RESULT_OK && datos != null) {
+            copiaCanciones(datos.clipData?.let { x -> (0 until x.itemCount).mapNotNull { x.getItemAt(it).uri } } ?: listOfNotNull(datos.data)); return
+        }
         val u = datos?.data ?: return
         if (resultado != RESULT_OK) return
         val p = Motor.perfil()
@@ -676,6 +728,7 @@ class MainActivity : Activity() {
         private const val IMPORTA = 22
         private const val EXPORTA_AUDIOS = 23
         private const val EXPORTA_BATALLAS = 24
+        private const val CANCIONES = 25
         const val IR = "ir"
         const val CUENTA = "cuenta"
         /** La app está en pantalla. */

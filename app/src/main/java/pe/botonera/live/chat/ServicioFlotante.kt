@@ -346,12 +346,22 @@ class ServicioFlotante : Service() {
         val t = Motor.ajustes.tipoLive
         val c = acciones ?: return
         val productos = if (t == TipoLive.VENTA && eligiendo) Motor.tienda.productos else emptyList()
-        if (productos.isEmpty()) eligiendo = false
-        val como = "$t " + productos.joinToString { "${it.id}${it.nombre}${it.hay}${it.queda()}" } + Motor.tienda.enPantalla?.id
+        val canciones = if (t == TipoLive.ROCKOLA && eligiendo) Motor.rockola.canciones else emptyList()
+        if (productos.isEmpty() && canciones.isEmpty()) eligiendo = false
+        val como = "$t " + productos.joinToString { "${it.id}${it.nombre}${it.hay}${it.queda()}" } + Motor.tienda.enPantalla?.id + if (t == TipoLive.ROCKOLA) "${canciones.size} ${Motor.rockola.suena?.id} ${Motor.musicaEnPausa}" else ""
         if (accionesDe == como) return
         accionesDe = como
         c.removeAllViews()
         fun lanza(e: String?) { if (e != null) aviso(e) else pinta() }
+        if (canciones.isNotEmpty()) {
+            val f = c.pon(fila())
+            f.pon(icono(R.drawable.ic_volver, "Volver a las acciones") { eligiendo = false; pinta() }, 44, 44)
+            f.pon(letra("¿Cuál pones?", 15f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 4)
+            for ((i, x) in canciones.withIndex()) c.pon(letra("${i + 1}. ${x.nombre}", 14f, if (Motor.rockola.suena?.id == x.id) Tema.MENTA else Tema.TEXTO, true).apply {
+                maxLines = 2; gravity = Gravity.CENTER_VERTICAL; minHeight = dp(46); setPadding(dp(12), dp(6), dp(12), dp(6)); background = toque(forma(Tema.PIEZA_ALTA, dp(12)), dp(12))
+                setOnClickListener { eligiendo = false; Motor.tocaDeLaLista(x.id)?.let { m -> aviso(m) }; pinta() } }, arriba = 5)
+            return
+        }
         if (eligiendo) {
             val f = c.pon(fila())
             f.pon(icono(R.drawable.ic_volver, "Volver a las acciones") { eligiendo = false; pinta() }, 44, 44)
@@ -359,7 +369,9 @@ class ServicioFlotante : Service() {
             c.rejilla(productos.map { p -> fichaProducto(p, p.id == Motor.tienda.enPantalla?.id) { lanza(Motor.muestra(p)) } }, 2, 6, 6)
             return
         }
-        val cosas = t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color, 56) { if (x == Accion.PRODUCTO && Motor.tienda.productos.isNotEmpty()) { eligiendo = true; pinta() } else lanza(Motor.lanza(x)) } } +
+        val musica = if (t != TipoLive.ROCKOLA) emptyList() else listOf(PantallaRockola.pausa(this, 56) { pinta() }, ficha(R.drawable.ic_saltar, "Siguiente", t.color, 56) { Motor.siguienteCancion(); pinta() },
+            ficha(R.drawable.ic_rockola, "Poner", t.color, 56) { if (Motor.rockola.canciones.isEmpty()) aviso("Primero elige tus canciones en la app") else { eligiendo = true; pinta() } })
+        val cosas = musica + t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color, 56) { if (x == Accion.PRODUCTO && Motor.tienda.productos.isNotEmpty()) { eligiendo = true; pinta() } else lanza(Motor.lanza(x)) } } +
             ficha(R.drawable.ic_trivia, "Trivia", Tema.TEXTO, 56) { lanza(Motor.lanzaTrivia(1)) } + ficha(R.drawable.ic_votacion, "Votación", Tema.TEXTO, 56) { lanza(Motor.lanzaVotacion()) }
         c.rejilla(cosas, if (cosas.size > 6) 4 else 3, 4, 0)
         c.pon(letra(t.nombre, 14f, t.color, true).apply { gravity = Gravity.CENTER }, arriba = 12)

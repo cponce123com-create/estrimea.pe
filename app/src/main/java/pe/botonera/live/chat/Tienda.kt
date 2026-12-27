@@ -690,7 +690,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         private fun raiz(w: String): String = if (w.length > 5 && w.endsWith("es") && w[w.length - 3] in "nrldz") w.dropLast(2) else if (w.length > 3 && w.endsWith("s")) w.dropLast(1) else if (w.length > 4 && w.endsWith("e") && w[w.length - 2] in "nrld") w.dropLast(1) else w
 
         /** Perdona una letra equivocada en palabras largas: «maracuya» y «maracuja». */
-        private fun parecido(a: String, b: String): Boolean {
+        fun parecido(a: String, b: String): Boolean {
             if (a == b) return true
             if (a.length < 5 || b.length < 5 || kotlin.math.abs(a.length - b.length) > 1) return false
             var i = 0; while (i < minOf(a.length, b.length) && a[i] == b[i]) i++

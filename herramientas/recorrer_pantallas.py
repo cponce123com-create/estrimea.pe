@@ -78,6 +78,10 @@ def toca(texto, espera=1.5, baja=0, obliga=True):
         if i < baja:
             sh("input swipe 540 1600 540 700 250")
             time.sleep(0.8)
+    if baja and obliga:  # quizá quedó más arriba
+        for _ in range(5): sh("input swipe 540 700 540 1500 200")
+        time.sleep(0.8); p = busca(texto)
+        if p: sh(f"input tap {p[0]} {p[1]}"); time.sleep(espera); cierres(); return True
     print("No encontré:", texto)
     if obliga:
         foto("falta-" + re.sub(r"\W+", "-", texto))
@@ -370,6 +374,47 @@ print("DICHO", [x.split("Dicho")[1][3:200] for x in adb("logcat", "-d", "-s", "D
 sh(f"am force-stop {APP}")
 if os.environ.get("SOLO_VENTAS"): print("Ventas sin cierres"); sys.exit(0)
 
+# Rockola: elegir los MP3, probarlos, pedir con un regalo, la cola y poner una a mano.
+CAN = "herramientas/canciones_prueba"
+if not sh("ls /sdcard/Download").count("Luna"):
+    for x in sorted(os.listdir(CAN)): adb("push", f"{CAN}/{x}", f"/sdcard/Download/{x}")
+    sh("content call --uri content://media/ --method scan_volume --arg external_primary"); time.sleep(3)
+adb("logcat", "-c"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+ve("En vivo"); sube(); abajo(); toca("Rockola", 1.5, baja=1); abajo(); foto("rockola-vacia", True)
+toca("Elegir mis canciones", 5, baja=1); foto("elegir-mp3", True)
+p = busca("Luna llena") or busca("Luna")
+if not p: toca("Show roots", 2, obliga=False); foto("raices", True); toca("Downloads", 3, obliga=False); p = busca("Luna")
+if not p: foto("sin-archivos", True); sys.exit("FALLA el explorador no muestra las canciones")
+sh(f"input swipe {p[0]} {p[1]} {p[0]} {p[1]} 900"); time.sleep(1.5)
+for x in ("Rio_abajo", "AUD-2025", "roto"): toca(x, 1, baja=1)
+foto("marcadas", True)
+toca("Select" if busca("Select") else "Open", 6)
+espera("copia las canciones y limpia los nombres", lambda: busca("Los Tonos - Luna llena") and busca("Las Ondas - Rio abajo") and busca("Trio Prueba - Cerro azul")); foto("canciones", True)
+def sonando(): return "state:started" in "".join(l for l in sh("dumpsys audio").splitlines() if "type:android.media.MediaPlayer" in l and "state:started" in l)
+toca("Trio Prueba - Cerro azul", 3); espera("se escucha sin live", sonando); foto("escuchando", True); toca("Trio Prueba - Cerro azul", 2); espera("se calla al tocarla otra vez", lambda: not sonando())
+def cual(t):
+    """El número que le tocó: el orden lo pone el explorador."""
+    return next(i for i in range(1, 4) if busca(f"{i}. {t}"))
+
+rio, cerro = cual("Las Ondas - Rio abajo"), cual("Trio Prueba - Cerro azul"); LETRAS = ["", "uno", "dos", "tres"]
+toca("Editar Los Tonos", 1.5); foto("editar-cancion", True); toca("Cancelar", 1)
+ve("En vivo"); abajo(); foto("rockola-lista", True); toca("Ajustar", 1.5, baja=1); foto("rockola-ajustar", True)
+ve("En vivo"); sube(); toca("Conectar", 14, baja=1)
+UNO = "del uno al tres."
+orden("regalo|suki|5658|Perfume|20"); aguanta("agradece y explica cómo pedir", "suki, escribe el número de tu canción, " + UNO)
+if not dijo("suki regaló un Perfume. ¡Muchas gracias! suki, escribe"): sys.exit("FALLA el orden de las gracias")
+orden(f"chat|suki|la {rio} porfa"); aguanta("suena la que pidió", f"Ahora suena la {LETRAS[rio]}, Las Ondas, Rio abajo. La pidió suki.", 30); espera("sale música", sonando)
+orden("regalo|leysi|5879|Rosquilla|30"); time.sleep(2); orden("chat|leysi|luna llena"); aguanta("pide por el nombre y queda en la cola", "Los Tonos, Luna llena. Es la siguiente.", 30)
+ve("En vivo"); foto("rockola-en-vivo", True); toca("Cola", 1.5, baja=1); foto("cola", True)
+sh("input keyevent 3"); time.sleep(2); sh("input swipe 981 620 150 1200 900"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-rockola", True)
+aguanta("al terminar empieza la otra", "Los Tonos, Luna llena. La pidió Leysi.", 100); aguanta("avisa que se acabó la cola", "Se acabó la cola. ¿Quién pide la siguiente? Envía un Perfume o una Rosquilla.", 60)
+barra(ABRIR, 4); ve("En vivo"); toca("Canciones", 1.5, baja=2); toca("Trio Prueba - Cerro azul", 3); aguanta("quien transmite pone una", "Ahora suena Trio Prueba, Cerro azul.", 20); espera("sale música", sonando)
+ve("En vivo"); toca("Pausar canción", 2, baja=2); espera("pausa la música", lambda: not sonando()); toca("Seguir canción", 2, baja=2); espera("sigue la música", sonando); toca("Siguiente", 2, baja=2); espera("la salta", lambda: not sonando())
+toca("Invitar", 2, baja=2); aguanta("invita a pedir", "¡La rockola está abierta! Para pedir una canción, envía un Perfume o una Rosquilla", 20)
+print("DICHO", [x.split("Dicho")[1][3:200] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines() if "Dicho" in x and "costo" not in x and "Comentario" not in x][-30:])
+sh(f"am force-stop {APP}")
+if os.environ.get("SOLO_ROCKOLA"): print("Rockola sin cierres"); sys.exit(0)
+
 # Batalla, votación y trivia con el live simulado.
 
 
@@ -386,14 +431,14 @@ espera("lee el chat", lambda: dijo("Comentario número") or dijo("saludos desde 
 ve("Más", "Respuestas"); toca("Respuesta: ¿De dónde eres? ¿Dónde estás?", 1, baja=2); sh("input text Tarma"); sin_teclado()
 orden("chat|leysi|de donde eres"); espera("contesta de dónde es", lambda: dijo("Nos encontramos en Tarma"))
 orden("chat|suki|que buen live"); espera("dice live en inglés", lambda: dijo("que buen laiv"))
-ve("En vivo"); sube(); toca("Chupi Stream", 1); toca("Brindis", 1, baja=1); espera("brinda", lambda: dijo("Salud"))
+ve("En vivo"); sube(); toca("Chupi Stream", 1, baja=2); sube(); toca("Brindis", 1, baja=1); espera("brinda", lambda: dijo("Salud"))
 toca("Sorteo", 2); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: busca("1 anotado")); foto("sorteo", True)
 sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-chupi", True)
 barra(RESUMEN); foto("panel-resumen-chupi", True); barra(ABRIR, 4)
 ve("Más", "Resumen"); espera("el tablero", lambda: busca("Viéndote ahora") or busca("Monedas")); foto("tablero", True)
-ve("En vivo"); sube(); toca("Venta", 1); toca("Mostrar", 1.5, baja=2); toca("Torta", 1.5); orden("chat|leysi|mio"); espera("pide la opción de lo que se muestra", lambda: dijo("de cuál?")); foto("venta", True)
-ve("En vivo"); sube(); toca("En la calle", 1); toca("Ruleta", 1, baja=1); espera("gira la ruleta", lambda: dijo("Gira la ruleta"))
-sube(); toca("Clásico", 1)
+ve("En vivo"); sube(); toca("Venta", 1, baja=2); sube(); toca("Mostrar", 1.5, baja=2); toca("Torta", 1.5); orden("chat|leysi|mio"); espera("pide la opción de lo que se muestra", lambda: dijo("de cuál?")); foto("venta", True)
+ve("En vivo"); sube(); toca("En la calle", 1, baja=2); sube(); toca("Ruleta", 1, baja=1); espera("gira la ruleta", lambda: dijo("Gira la ruleta"))
+sube(); toca("Clásico", 1, baja=2)
 if dijo("monedas"): sys.exit("FALLA dijo las monedas en voz alta")
 ve("Más", "Batallas")
 orden("abre"); espera("empieza la batalla", lambda: busca("Empate 0 a 0")); time.sleep(2)

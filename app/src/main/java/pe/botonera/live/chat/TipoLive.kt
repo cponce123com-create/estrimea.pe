@@ -7,7 +7,8 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
     PODIO(2, "Podio", "Subes invitados a conversar: turnos con cronómetro y temas de charla."),
     CHUPI(3, "Chupi Stream", "Brindis con cronómetro, pedidos musicales y regalos que suenan a botella."),
     VENTA(4, "Venta", "Contesta con tu catálogo, anota los pedidos y lanza el comercial."),
-    CALLE(5, "En la calle", "El público te hace pasar roche: cada regalo dispara un sonido.");
+    CALLE(5, "En la calle", "El público te hace pasar roche: cada regalo dispara un sonido."),
+    ROCKOLA(6, "Rockola", "Tu público pide canciones de tu repertorio con un regalo, y suenan una tras otra.");
 
     /** Lo que se puede lanzar desde la ventana flotante en este tipo de live. */
     val acciones: List<Accion> get() = when (this) {
@@ -17,6 +18,7 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
         CHUPI -> listOf(Accion.SALUD, Accion.PEDIDO, Accion.RULETA, Accion.SORTEO)
         VENTA -> listOf(Accion.ANUNCIO, Accion.OFERTA, Accion.PRODUCTO, Accion.APLAUSO, Accion.SORTEO)
         CALLE -> listOf(Accion.RULETA, Accion.ELIGE, Accion.PEDIDO, Accion.SORTEO)
+        ROCKOLA -> listOf(Accion.ROCKOLA, Accion.APLAUSO, Accion.SORTEO)
     }
 
     companion object { fun de(n: Int): TipoLive = values().firstOrNull { it.numero == n } ?: CLASICO }
@@ -24,7 +26,7 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
 
 enum class Accion(val nombre: String) {
     SALUD("Brindis"), PEDIDO("Pedido musical"), COMPARTE("Premiar compartidos"), APLAUSO("Taps"), TEMA("Tema"), TURNO("Turno"),
-    PRODUCTO("Mostrar"), ANUNCIO("Comercial"), OFERTA("Oferta"), ELIGE("El público elige"), RULETA("Ruleta"), SORTEO("Sorteo"), MARCADOR("Cómo vamos")
+    PRODUCTO("Mostrar"), ANUNCIO("Comercial"), OFERTA("Oferta"), ELIGE("El público elige"), RULETA("Ruleta"), SORTEO("Sorteo"), MARCADOR("Cómo vamos"), ROCKOLA("Invitar")
 }
 
 /** Algo que la app hace sola cada cierto tiempo. [defecto] son los minutos en cada tipo de live; si no figura, viene apagado. */
@@ -39,7 +41,8 @@ class Reloj(val accion: Accion, val clave: String, val nombre: String, val nota:
             Reloj(Accion.APLAUSO, "aplauso", "Reconocer a quien da más taps", "Dice cuántos taps van y le da las gracias.", 3, mapOf(TipoLive.BATALLA to 10, TipoLive.VENTA to 10)),
             Reloj(Accion.TEMA, "tema", "Tema de conversación", "Lanza una pregunta para que no se apague la charla.", 3, mapOf(TipoLive.PODIO to 10)),
             Reloj(Accion.ELIGE, "elige", "El público elige qué haces", "Votación con las opciones de la ruleta.", 5, mapOf(TipoLive.CALLE to 15)),
-            Reloj(Accion.ANUNCIO, "anuncio", "Comercial", "Anuncia tus productos por turnos.", 3, mapOf(TipoLive.VENTA to 10)))
+            Reloj(Accion.ANUNCIO, "anuncio", "Comercial", "Anuncia tus productos por turnos.", 3, mapOf(TipoLive.VENTA to 10)),
+            Reloj(Accion.ROCKOLA, "rockola", "Invitar a pedir", "Dice cómo se pide y nombra ocho canciones, por turnos.", 3, mapOf(TipoLive.ROCKOLA to 10)))
     }
 }
 
@@ -63,7 +66,8 @@ class Animador(
     private val comercial: () -> Dicho? = { texto("anuncio").trim().let { if (it.isEmpty()) null else Dicho(it) } },
     private val oferta: (Long) -> Dicho? = { null },
     private val alApartar: (usuario: String, nombre: String, producto: Int) -> Unit = { _, _, _ -> },
-    private val vendiendoAhora: (Long) -> String = { "" }
+    private val vendiendoAhora: (Long) -> String = { "" },
+    private val rockola: () -> Dicho? = { null }
 ) {
     class Pedido(val quien: String, val que: String)
     class Apartado(val producto: Int, val quien: String, val usuario: String, val espera: Boolean)
@@ -168,6 +172,7 @@ class Animador(
                 di(comercial() ?: return "Primero agrega productos a tu catálogo")
             }
             Accion.OFERTA -> di(oferta(ahora) ?: return "Elige el producto y el precio de la oferta")
+            Accion.ROCKOLA -> di(rockola() ?: return "Primero elige tus canciones")
             Accion.MARCADOR -> return "Todavía no hay batalla"
             Accion.ELIGE -> if (!vota(opciones().shuffled().take(3))) return "Escribe al menos dos opciones para la ruleta"
             Accion.RULETA -> { val g = gira() ?: return "Escribe al menos dos opciones para la ruleta"; di(Dicho("Gira la ruleta, y toca: ¡$g!", RULETA, resto = "Toca: ¡$g!")) }

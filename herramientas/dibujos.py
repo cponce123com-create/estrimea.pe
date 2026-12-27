@@ -8,7 +8,7 @@ import os, re, sys
 
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "res", "drawable")
 PIEL, PIEL2, PIEL3, NOCHE, BLANCO, PELO = "#FFD2AE", "#C98F66", "#EDB98A", "#0B0D17", "#FFFFFF", "#2B1B17"
-MENTA, ROSA, AZUL, SOL, LILA, NARANJA = "#3DE0B0", "#FF4D7E", "#5AA9FF", "#FFC83D", "#B07CFF", "#FF8A3D"
+MENTA, ROSA, AZUL, SOL, LILA, NARANJA, CIELO = "#3DE0B0", "#FF4D7E", "#5AA9FF", "#FFC83D", "#B07CFF", "#FF8A3D", "#2FE3F5"
 
 
 def circ(x, y, r, c): return (f"M{x - r},{y}a{r},{r} 0,1 0,{2 * r} 0a{r},{r} 0,1 0,{-2 * r} 0z", c, None, 0)
@@ -49,6 +49,10 @@ ILUSTRACIONES = {
         + celu(50, 4, 60, 90, NARANJA) + [l("M79,58L90,72 86,86M77,58L66,70 71,86", AZUL, 7), l("M84,87h7M66,87h7", BLANCO, 4), l("M79,38l-1,20", NARANJA, 13), l("M82,38L95,27 92,16M75,39L62,46 60,34", PIEL2, 5)]
         + [circ(80, 24, 8.5, PIEL2), f("M71,23C70,11 90,11 89,23C84,18 77,18 71,23z", PELO), f("M76.5,27q3.5,5 7,0z", BLANCO)] + nota(124, 34, SOL) + nota(30, 42, SOL)
         + [l("M118,58q6,5 0,12M125,54q10,9 0,20", ROSA, 2.6)],
+    # Una rockola de las de arco, con sus luces, el disco y los botones de los números.
+    "live_rockola": [f("M46,94V42a34,34 0,0 1,68 0v52z", "#1B5C6B"), l("M52,92V42a28,28 0,0 1,56 0v50", CIELO, 3.4), l("M59,90V42a21,21 0,0 1,42 0v48", ROSA, 2.6), f("M63,58V42a17,17 0,0 1,34 0v16z", NOCHE),
+        circ(80, 42, 12, "#24242F"), circ(80, 42, 8, "#3A3A4A"), circ(80, 42, 4, SOL), rect(63, 62, 34, 9, 3, BLANCO)] + [circ(68 + 6 * k, 66.5, 1.8, c) for k, c in enumerate((ROSA, NARANJA, SOL, MENTA, AZUL))]
+        + [l("M67,77v11M73.5,77v11M80,77v11M86.5,77v11M93,77v11", SOL, 2.4), rect(42, 91, 76, 5, 2, "#0F3B46")] + nota(26, 52, MENTA) + nota(130, 40, SOL) + nota(134, 74, ROSA) + [corazon(24, 76, .8, ROSA)],
 }
 
 ICONOS = dict(ic_brindis="sports_bar", ic_pedido="music_note", ic_compartir="share", ic_aplauso="favorite", ic_tema="forum", ic_turno="timer", ic_producto="sell", ic_anuncio="campaign", ic_elige="how_to_vote",
@@ -58,7 +62,7 @@ ICONOS = dict(ic_brindis="sports_bar", ic_pedido="music_note", ic_compartir="sha
               ic_borrar="delete", ic_reloj="hourglass_bottom", ic_sube="trending_up", ic_baja="trending_down", ic_copa="emoji_events", ic_triste="sentiment_dissatisfied", ic_empate="handshake", ic_tiempo="more_time",
               ic_fuego="whatshot", ic_grabar="fiber_manual_record", ic_cortar="content_cut", ic_carpeta="folder_open", ic_listo="check_circle",
               ic_tienda="storefront", ic_pedidos="receipt_long", ic_duda="contact_support", ic_oferta="local_offer", ic_ropa="checkroom", ic_comida="restaurant", ic_belleza="spa", ic_caja="inventory_2", ic_pago="payments",
-              ic_comercial="record_voice_over", ic_mapa="place", ic_neblina="cloud", ic_mano="front_hand", ic_envio="local_shipping", ic_mostrar="present_to_all", ic_menos="remove")
+              ic_comercial="record_voice_over", ic_mapa="place", ic_neblina="cloud", ic_mano="front_hand", ic_envio="local_shipping", ic_mostrar="present_to_all", ic_menos="remove", ic_cola="queue_music", ic_rockola="library_music")
 
 
 def xml(w, h, partes, ancho, alto):

@@ -93,7 +93,7 @@ class M(BaseHTTPRequestHandler):
         if self.path.startswith("/api-live"):
             return self.da(json.dumps({"data": {"user": {"id": str(YO), "nickname": "Piatería Happy", "avatarMedium": foto(1027), "roomId": SALA}, "liveRoom": {"startTime": int(time.time()) - 900, "status": 2}}, "statusCode": 0}).encode())
         if self.path.startswith("/webcast/gift"):
-            return self.da(json.dumps({"data": {"gifts": [{"id": 5655, "name": "Rosa", "diamond_count": 1}, {"id": 777, "name": "Guantes de boxeo", "diamond_count": 299}]}}).encode())
+            return self.da(json.dumps({"data": {"gifts": [{"id": 5655, "name": "Rosa", "diamond_count": 1}, {"id": 777, "name": "Guantes de boxeo", "diamond_count": 299}, {"id": 5658, "name": "Perfume", "diamond_count": 20}, {"id": 5879, "name": "Rosquilla", "diamond_count": 30}]}}).encode())
         if "/connect" in self.path:
             return self.da(c(2, "c1") + c(5, "e1") + c(10, f"ws://10.0.2.2:{PUERTO}/ws"), "application/protobuf", x_set_tt_cookie="ttwid=abc; Path=/", x_room_id=SALA)
         self.send_error(404)
@@ -114,7 +114,7 @@ class M(BaseHTTPRequestHandler):
                     if que == "abre":
                         M.inicio = int(time.time()); DURA[0] = int(x[0]) if x else 300
                     metodo, cuerpo = {"abre": lambda: abre(M.inicio), "marca": lambda: marca(int(x[0]), int(x[1]), M.inicio), "cierra": lambda: cierra(M.inicio), "usa": lambda: potenciador(int(x[0]), int(x[1]), int(x[2]), x[3]),
-                                      "chat": lambda: chat(x[0], x[1])}[que]()
+                                      "chat": lambda: chat(x[0], x[1]), "regalo": lambda: regalo(x[0], int(x[1]), x[2], int(x[3]))}[que]()
                 n += 1
                 d = c(2, 1) + c(6, "pb") + c(7, "msg") + c(8, c(1, c(1, metodo) + c(2, cuerpo) + c(3, 7000000000000000000 + n)))
                 self.wfile.write(b"\x82" + (bytes([len(d)]) if len(d) < 126 else b"\x7e" + struct.pack(">H", len(d))) + d)

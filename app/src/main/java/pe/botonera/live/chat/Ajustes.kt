@@ -189,7 +189,8 @@ class Ajustes(c: Context) {
         val TEXTOS = mapOf("brindis" to "un sorbo", "anuncio" to "", "trato" to "", "sorteo_palabra" to "yo", "sorteo_premio" to "",
             "ruleta" to "bailar\ncantar una canción\ncontar un chiste\nimitar a un famoso\nsaludar a un desconocido\nhacer diez sentadillas"
 )
-        val NUMEROS = mapOf("brindis_tope" to (6 to 1..12), "turno_min" to (3 to 1..30), "sorteo_seg" to (60 to 20..300))
+        val NUMEROS = mapOf("brindis_tope" to (6 to 1..12), "turno_min" to (3 to 1..30), "sorteo_seg" to (60 to 20..300),
+            "rock_min" to (20 to 1..100_000), "rock_max" to (30 to 1..100_000), "rock_volumen" to (80 to 10..100), "rock_lee" to (1 to 0..1), "rock_sola" to (0 to 0..1))
         private val POR_TIPO = Regex("t[0-9]_[a-z]{3,12}")
 
         private fun tipo(k: String): Char? = TIPOS[k] ?: if (k in TEXTOS || (k.startsWith("resp_") && Contesta.TEMAS.any { "resp_${it.clave}" == k })) 's' else if (k in NUMEROS || POR_TIPO.matches(k)) 'i' else null

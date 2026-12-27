@@ -60,11 +60,11 @@ object Tema {
 }
 
 /** El color, el fondo y el dibujo de cada tipo de live. */
-val TipoLive.color: Int get() = Color.parseColor(when (this) { TipoLive.CLASICO -> "#3DE0B0"; TipoLive.BATALLA -> "#FF4D7E"; TipoLive.PODIO -> "#5AA9FF"; TipoLive.CHUPI -> "#FFC83D"; TipoLive.VENTA -> "#B07CFF"; TipoLive.CALLE -> "#FF8A3D" })
-val TipoLive.fondo: Int get() = Color.parseColor(when (this) { TipoLive.CLASICO -> "#10322C"; TipoLive.BATALLA -> "#3A1022"; TipoLive.PODIO -> "#0F2744"; TipoLive.CHUPI -> "#3B2C08"; TipoLive.VENTA -> "#26163F"; TipoLive.CALLE -> "#3D1E0A" })
-val TipoLive.dibujo: Int get() = when (this) { TipoLive.CLASICO -> R.drawable.live_clasico; TipoLive.BATALLA -> R.drawable.live_batalla; TipoLive.PODIO -> R.drawable.live_podio; TipoLive.CHUPI -> R.drawable.live_chupi; TipoLive.VENTA -> R.drawable.live_venta; TipoLive.CALLE -> R.drawable.live_calle }
+val TipoLive.color: Int get() = Color.parseColor(when (this) { TipoLive.CLASICO -> "#3DE0B0"; TipoLive.BATALLA -> "#FF4D7E"; TipoLive.PODIO -> "#5AA9FF"; TipoLive.CHUPI -> "#FFC83D"; TipoLive.VENTA -> "#B07CFF"; TipoLive.CALLE -> "#FF8A3D"; TipoLive.ROCKOLA -> "#2FE3F5" })
+val TipoLive.fondo: Int get() = Color.parseColor(when (this) { TipoLive.CLASICO -> "#10322C"; TipoLive.BATALLA -> "#3A1022"; TipoLive.PODIO -> "#0F2744"; TipoLive.CHUPI -> "#3B2C08"; TipoLive.VENTA -> "#26163F"; TipoLive.CALLE -> "#3D1E0A"; TipoLive.ROCKOLA -> "#0A2F38" })
+val TipoLive.dibujo: Int get() = when (this) { TipoLive.CLASICO -> R.drawable.live_clasico; TipoLive.BATALLA -> R.drawable.live_batalla; TipoLive.PODIO -> R.drawable.live_podio; TipoLive.CHUPI -> R.drawable.live_chupi; TipoLive.VENTA -> R.drawable.live_venta; TipoLive.CALLE -> R.drawable.live_calle; TipoLive.ROCKOLA -> R.drawable.live_rockola }
 val Accion.dibujo: Int get() = when (this) { Accion.SALUD -> R.drawable.ic_brindis; Accion.PEDIDO -> R.drawable.ic_pedido; Accion.COMPARTE -> R.drawable.ic_compartir; Accion.APLAUSO -> R.drawable.ic_aplauso; Accion.TEMA -> R.drawable.ic_tema
-    Accion.TURNO -> R.drawable.ic_turno; Accion.PRODUCTO -> R.drawable.ic_mostrar; Accion.ANUNCIO -> R.drawable.ic_anuncio; Accion.OFERTA -> R.drawable.ic_oferta; Accion.ELIGE -> R.drawable.ic_elige; Accion.RULETA -> R.drawable.ic_ruleta; Accion.SORTEO -> R.drawable.ic_sorteo; Accion.MARCADOR -> R.drawable.ic_batalla }
+    Accion.TURNO -> R.drawable.ic_turno; Accion.PRODUCTO -> R.drawable.ic_mostrar; Accion.ANUNCIO -> R.drawable.ic_anuncio; Accion.OFERTA -> R.drawable.ic_oferta; Accion.ELIGE -> R.drawable.ic_elige; Accion.RULETA -> R.drawable.ic_ruleta; Accion.SORTEO -> R.drawable.ic_sorteo; Accion.MARCADOR -> R.drawable.ic_batalla; Accion.ROCKOLA -> R.drawable.ic_anuncio }
 
 val Sonidos.Companion.Momento.dibujo: Int get() = when (id) {
     Narrador.INICIO -> R.drawable.ic_batalla; Narrador.DOS -> R.drawable.ic_turno; Narrador.MINUTO -> R.drawable.ic_reloj; Narrador.RECTA -> R.drawable.ic_fuego; Narrador.ULTIMOS -> R.drawable.ic_tiempo
@@ -250,6 +250,16 @@ fun Context.ficha(dibujo: Int, nombre: String, color: Int, lado: Int = 60, alToc
     marco.isClickable = false
     background = toque(null, dp(16)); setPadding(dp(2), dp(6), dp(2), dp(6))
     setOnClickListener { alTocar() }
+}
+
+/** El numerito de una ficha: cuántos hay. */
+fun LinearLayout.insignia(a: Context, n: Int): LinearLayout {
+    if (n <= 0) return this
+    contentDescription = "$contentDescription: $n"
+    (getChildAt(0) as FrameLayout).addView(a.letra(if (n > 99) "99+" else "$n", 12f, Tema.SOBRE_MENTA, true).apply {
+        gravity = Gravity.CENTER; setPadding(a.dp(6), 0, a.dp(6), 0); minWidth = a.dp(22); background = forma(Tema.MENTA, a.dp(11))
+    }, FrameLayout.LayoutParams(-2, a.dp(22), Gravity.TOP or Gravity.END))
+    return this
 }
 
 /** Un producto para elegirlo de un toque: nombre, precio y cuántos quedan. */

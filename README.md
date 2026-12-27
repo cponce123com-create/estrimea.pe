@@ -9,7 +9,7 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 - Reconoce el ánimo de cada comentario y lo expresa: alegre, emocionada, triste, cariñosa, seria, molesta o con risa.
 - En las respuestas con arroba dice quién le responde a quién.
 - Dice los regalos en español y los convierte en una botonera: siete botones por precio (1, 5, 10, 20, 30, 50 y 100 monedas, que se pueden cambiar) y, si quieres, un audio para un regalo en especial.
-- Tiene seis tipos de live que se cambian con un botón: Clásico, Batallas, Podio, Chupi Stream, Venta y En la calle. Cada uno trae sus cronómetros, sus botones en la ventana flotante y su propia botonera.
+- Tiene siete tipos de live que se cambian con un botón: Clásico, Batallas, Podio, Chupi Stream, Venta, En la calle y Rockola. Cada uno trae sus cronómetros, sus botones en la ventana flotante y su propia botonera.
 - Contesta en voz alta las preguntas de siempre (de dónde eres, cuánto cuesta, si haces envíos) con lo que tú escribas.
 - Hace sorteos, ruleta, turnos, pedidos musicales y anota quién apartó cada producto.
 - Pone efectos a cada momento de la batalla, con música de suspenso en los últimos 30 segundos, y deja grabar cada frase con la propia voz.
@@ -63,6 +63,10 @@ En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el 
 
 `herramientas/efectos.py` crea los 24 efectos de `assets/efectos` desde cero, sin grabaciones ajenas. Cada momento (`Sonidos.DE_JUEGOS`) tiene un efecto de serie (`Sonidos.DE_SERIE`) y hasta tres grabaciones de la persona, que se guardan como otro audio más (`Sonidos.voz`). `Dicho.resto` es lo que la app agrega después de su voz: nombres y puntos.
 
+## Rockola
+
+`Rockola.kt` lleva el repertorio, los pedidos y la cola, y `Tocador.kt` reproduce los MP3 y baja la música cuando habla la voz. Un regalo dentro del rango elegido (de 20 a 30 monedas al principio) da derecho a una canción; la persona escribe el número o el nombre, y si no elige en un minuto se le pone una al azar. Las canciones se copian a la app y no van en el perfil. Las monedas nunca se dicen en voz alta: la app nombra los regalos que valen eso.
+
 ## Modo Venta
 
 Cada producto puede llevar su stock, en total o por sabor o talla: los pedidos lo descuentan y las cancelaciones lo devuelven. Los combos se escriben «3 por 10» o «desde 12 a 8» y el total se calcula con lo que más conviene. Cuando alguien escribe «ya te yapeé», su pedido queda por confirmar: solo quien vende puede darlo por pagado. **Mostrar** elige el producto en pantalla, al que se refieren «¿cuánto cuesta?» y «mío». **Cierre de ventas** junta lo pedido por cliente para enviarlo por WhatsApp; nunca se dice en voz alta.
@@ -108,6 +112,7 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Juegos.kt`, `PantallaJuegos.kt` | Trivia, votación y metas |
 | `TipoLive.kt` | Tipos de live, cronómetros, brindis, sorteo, ruleta, turnos y apartados |
 | `Contesta.kt` | Respuestas automáticas |
+| `Rockola.kt`, `Tocador.kt`, `PantallaRockola.kt` | Repertorio, pedidos por regalo, cola y reproductor |
 | `Tienda.kt`, `PantallaVenta.kt` | Catálogo, pedidos, preguntas, oferta y comercial |
 | `MomentoActivity.kt`, `Grabadora.kt` | Efecto y voz propia de cada momento |
 | `Estadisticas.kt`, `Resumidor.kt` | Datos del live e informes |

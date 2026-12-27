@@ -64,14 +64,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
 
     private fun listo() = listOf("lugar", "pago", "envio").all { s.textoLive("resp_$it").isNotBlank() }
 
-    private fun LinearLayout.insignia(n: Int): LinearLayout {
-        if (n <= 0) return this
-        contentDescription = "$contentDescription: $n"
-        (getChildAt(0) as FrameLayout).addView(a.letra(if (n > 99) "99+" else "$n", 12f, Tema.SOBRE_MENTA, true).apply {
-            gravity = Gravity.CENTER; setPadding(a.dp(6), 0, a.dp(6), 0); minWidth = a.dp(22); background = forma(Tema.MENTA, a.dp(11))
-        }, FrameLayout.LayoutParams(-2, a.dp(22), Gravity.TOP or Gravity.END))
-        return this
-    }
+    private fun LinearLayout.insignia(n: Int): LinearLayout = insignia(a, n)
 
     private fun nota(t: LinearLayout, x: String, arriba: Int = 4) = t.pon(a.letra(x, 14f, Tema.SUAVE), arriba = arriba)
 
