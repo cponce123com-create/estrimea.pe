@@ -20,6 +20,16 @@ def sh(c):
     return adb("shell", c)
 
 
+def saca(ruta, nombre):
+    """Trae un archivo privado de la app (es de depuración) y lo deja con las capturas."""
+    datos = adb("exec-out", "run-as", APP, "cat", ruta, binario=True)
+    open(f"pantallas/{nombre}", "wb").write(datos)
+    if IMAGEN and nombre.endswith(".jpg"):
+        b = base64.b64encode(subprocess.run(["convert", f"pantallas/{nombre}", "-resize", "720x", "-quality", "80", "jpg:-"], capture_output=True).stdout).decode()
+        for i in range(0, len(b), 4000): print(f"IMG {nombre[:-4]} {b[i:i + 4000]}")
+    return datos
+
+
 def cierres():
     t = adb("logcat", "-d", "-b", "crash")
     if APP in t:
@@ -320,7 +330,9 @@ def abajo(): sh("input swipe 540 1600 540 900 300"); time.sleep(1)
 
 
 ve("En vivo"); sube(); toca("Venta", 1.5); abajo(); foto("venta-inicio", True)
-toca("Agregar mis productos", 1.5, baja=1); foto("que-vendes", True); toca("Comida", 1.5); foto("producto", True)
+toca("Empezar", 1.5, baja=1); foto("negocio-inicio", True); toca("Comida", 1); escribe("Nombre del negocio", "Dulce Prueba", 0); escribe("Qué vendes", "postres hechos en casa", 0); foto("negocio-lleno", True)
+if busca("WhatsApp"): sys.exit("FALLA pide demasiado la primera vez")
+toca("Seguir con mis productos", 1.5, baja=1); foto("sin-productos", True); toca("Agregar producto", 1.5); foto("producto", True)
 escribe("Marcianos", "Marcianos", 0); escribe("1.50", "1"); escribe("maracuyá, mango, papaya", "mango, papaya, fresa"); escribe("¿Cuántos tienes?", "5"); foto("producto-lleno", True)
 toca("Guardar y agregar otro", 1.5, baja=1); espera("queda listo para otro producto", lambda: busca("Marcianos") and not busca("mango, papaya, fresa")); foto("producto-otro", True)
 ve("En vivo"); toca("Catálogo", 1.5, baja=2); toca("Agregar varios de una vez", 1.5, baja=1); toca("Lista de productos", 1)
@@ -334,10 +346,30 @@ toca("Editar Torta", 1.5, baja=1); escribe("Cuántos: chica", "2"); escribe("3 p
 if not busca("quedan 2") or not busca("Combo: 2 por 60"): sys.exit("FALLA no guardó el stock por opción o el combo")
 foto("catalogo-combo", True)
 if not toca("Chicha", 0.5, baja=3, obliga=False): sys.exit("FALLA no agregó la lista")
-ve("En vivo"); abajo(); foto("venta-lista", True); toca("Mi negocio", 1.5, baja=1); escribe("San Ramón, Chanchamayo", "Tarma", 0); toca("Yape", 0.8); toca("Efectivo", 0.8); toca("A todo el Perú", 0.8, baja=1); foto("negocio", True)
+ve("En vivo"); abajo(); foto("venta-lista", True); toca("Mi negocio", 1.5, baja=1); escribe("WhatsApp del negocio", "987654321"); escribe("San Ramón, Chanchamayo", "Tarma"); toca("Yape", 0.8); toca("Efectivo", 0.8); toca("A todo el Perú", 0.8, baja=1); foto("negocio", True)
 if not busca("Puedes pagar con Yape o efectivo"): sys.exit("FALLA las formas de pago")
-toca("Listo", 1.5, baja=2); toca("¿Qué tienes?", 4); espera("ensaya la lista", lambda: busca("Tenemos marcianos")); foto("probar", True)
+toca("Listo, ver mi catálogo", 8, baja=3); foto("cartel-sin-fotos", True); espera("arma el catálogo", lambda: busca("Página 1 del catálogo"))
+# Fotos: el logo y un producto, con el selector de Android.
+for x in ("marcianos.jpg", "logo.png"): adb("push", f"herramientas/fotos_prueba/{x}", f"/sdcard/Pictures/{x}"); time.sleep(1); sh("content call --uri content://media/ --method scan_volume --arg external_primary"); time.sleep(3)
+def elige(cual):
+    """Las fotos salen de la más nueva a la más vieja."""
+    v = [x for x in nodos() if "taken on" in (x.get("content-desc") or "").lower()]
+    if len(v) <= cual: foto("sin-selector", True); sys.exit("FALLA no salió el selector de fotos")
+    a = list(map(int, re.findall(r"\d+", v[cual].get("bounds")))); sh(f"input tap {(a[0] + a[2]) // 2} {(a[1] + a[3]) // 2}"); time.sleep(4)
+ve("En vivo"); toca("Mi negocio", 1.5, baja=2); toca("Logo, agregar", 4); foto("elige-foto", True); elige(0); espera("pone el logo", lambda: busca("Logo, cambiar"))
+ve("En vivo"); toca("Catálogo", 1.5, baja=2); toca("Foto de Marcianos, agregar", 4); elige(1); espera("pone la foto del producto", lambda: busca("Foto de Marcianos, cambiar")); foto("catalogo-con-foto", True)
+ve("En vivo"); toca("Catálogo para compartir", 8, baja=2); toca("Color Rosado", 6); foto("cartel", True)
+toca("Enviar imagen", 8); foto("enviar-imagen", True); sh("input keyevent 4"); time.sleep(2)
+l = sorted(x for x in sh(f"run-as {APP} ls cache/catalogos").splitlines() if x.strip()); print("catálogo", l)
+if not l or not l[0].startswith("Catalogo Dulce Prueba") or not l[0].endswith(".jpg"): sys.exit("FALLA las imágenes del catálogo")
+for i, x in enumerate(l): saca("cache/catalogos/" + x.strip(), f"catalogo-{i + 1}.jpg")
+toca("Enviar PDF", 8); foto("enviar-pdf", True); sh("input keyevent 4"); time.sleep(2)
+if not saca("cache/catalogos/Catalogo Dulce Prueba.pdf", "catalogo.pdf").startswith(b"%PDF"): sys.exit("FALLA el PDF")
+print("PDF", os.path.getsize("pantallas/catalogo.pdf"), subprocess.run("pdftoppm -v; pdfinfo pantallas/catalogo.pdf", shell=True, capture_output=True, text=True).stdout)
+toca("Guardar en mi galería", 5, baja=9); espera("guarda en la galería", lambda: "Catalogo Dulce Prueba" in sh("ls /sdcard/Pictures/Estrimea"))
+ve("En vivo"); toca("Probar", 1.5, baja=2); toca("¿Qué tienes?", 4); espera("ensaya la lista", lambda: busca("Tenemos marcianos")); foto("probar", True)
 toca("¿Cómo pago?", 3); espera("ensaya el pago", lambda: busca("Puedes pagar con Yape o efectivo")); toca("Quiero 2 marcianos de mango", 3); espera("ensaya un pedido", lambda: busca("Anotado, Rosa: dos marcianos de mango"))
+escribe("Mensaje de prueba", "como se llama tu tienda?", 0); toca("Enviar", 3); espera("dice cómo se llama", lambda: busca("Esto es Dulce Prueba. Vendemos postres hechos en casa."))
 escribe("Mensaje de prueba", "aceptan visa?", 0); toca("Enviar", 2); foto("probar-no-sabe", True); espera("avisa lo que no sabe", lambda: busca("No sabría contestar"))
 ve("En vivo"); abajo(); toca("Comercial", 4, baja=1); foto("comercial-sin-live", True)
 if busca("Primero"): sys.exit("FALLA el comercial no se puede escuchar sin live")
@@ -365,7 +397,7 @@ orden("chat|leysi|quiero 2 tortas chicas"); aguanta("respeta el stock de cada op
 orden("chat|suki|Ya te yapeé"); aguanta("anota el aviso de pago", "Gracias, suki. Revisamos tu pago", 40)
 ve("En vivo"); toca("Pedidos", 1.5, baja=2); foto("por-confirmar", True); toca("Confirmar el pago de suki", 2); aguanta("agradece el pago confirmado", "¡Pago confirmado! Gracias por tu compra, suki.", 40); foto("confirmado", True)
 ve("En vivo"); toca("Oferta", 1.5, baja=2); escribe("Precio de oferta", "0.5"); foto("oferta", True); toca("Lanzar la oferta", 2, baja=1); aguanta("lanza la oferta", "Oferta relámpago! Marcianos a cincuenta céntimos", 20); foto("oferta-en-marcha", True)
-ve("En vivo"); foto("oferta-arriba", True); sh("input swipe 540 1600 540 700 300"); time.sleep(1); toca("Comercial", 2); aguanta("suena el comercial", "efecto Musiquita", 20)
+ve("En vivo"); foto("oferta-arriba", True); sh("input swipe 540 1600 540 700 300"); time.sleep(1); toca("Comercial", 2, baja=2); aguanta("suena el comercial", "efecto Musiquita", 20)
 faltan = [x for x in MAS + ["Marcianos", "Torta", "Chicha"] if x.lower() not in adb("logcat", "-d", "-s", "Dicho:I").lower().split("aprovechen! esto es")[-1].split("miren todo lo que hay")[-1]]
 if faltan: sys.exit("FALLA el comercial no nombró: " + ", ".join(faltan))
 print("BIEN el comercial nombra todos los productos")

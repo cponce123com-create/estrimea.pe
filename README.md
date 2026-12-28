@@ -69,6 +69,8 @@ En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el 
 
 ## Modo Venta
 
+Empieza por **Mi negocio**: nombre, qué vende, logo y WhatsApp. Con eso y el catálogo, `Cartel.kt` dibuja un catálogo publicitario con todos los productos disponibles y `Catalogos.kt` lo entrega como imágenes o PDF para compartir, o lo guarda en la galería. Cada producto puede llevar su foto. El WhatsApp solo sale en ese catálogo: no se dice en el live ni va en el perfil exportado. Las letras (`assets/letras`) son Anton y Outfit, con licencia SIL OFL.
+
 Cada producto puede llevar su stock, en total o por sabor o talla: los pedidos lo descuentan y las cancelaciones lo devuelven. Los combos se escriben «3 por 10» o «desde 12 a 8» y el total se calcula con lo que más conviene. Cuando alguien escribe «ya te yapeé», su pedido queda por confirmar: solo quien vende puede darlo por pagado. **Mostrar** elige el producto en pantalla, al que se refieren «¿cuánto cuesta?» y «mío». **Cierre de ventas** junta lo pedido por cliente para enviarlo por WhatsApp; nunca se dice en voz alta.
 
 El comercial nombra siempre todos los productos disponibles: si son más de seis, junta los que cuestan igual. Al final va, por turnos, un anuncio propio o un recordatorio de pagos y envíos.

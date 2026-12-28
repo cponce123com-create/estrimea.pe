@@ -77,6 +77,7 @@ object Privacidad {
 
     private val PARTES = listOf(
         "En tu celular" to "Los comentarios, los nombres y las fotos del chat se usan mientras lees el live y no se guardan ni se envían a nadie. " +
+            "Tu tienda, sus pedidos, las fotos que elijas y tus canciones se guardan solo aquí; el catálogo sale cuando tú lo compartes. " +
             "Tus ajustes, tus audios y la lista de personas en silencio se quedan aquí, igual que los resultados de tus batallas y un registro técnico de las últimas, que solo sale si tú lo exportas. También los pedidos y las preguntas del modo Venta: solo salen si tú compartes la lista. El micrófono solo se enciende cuando lo tocas para grabar tu voz, y lo que grabas se queda en tu celular. Las voces naturales se generan sin internet; las del celular dependen de su propio motor de voz.",
         "Con quién se conecta" to "Con TikTok, para recibir el chat, los regalos y las fotos. Con Euler Stream, un servicio externo que firma la conexión: recibe el número de la sala del live y tu llave, si pusiste una. " +
             "Como en cualquier página web, ambos ven tu dirección de internet. No se pide tu contraseña de TikTok.",

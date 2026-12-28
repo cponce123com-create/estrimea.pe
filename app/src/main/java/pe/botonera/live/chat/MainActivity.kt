@@ -86,7 +86,10 @@ class MainActivity : Activity() {
         rockola = PantallaRockola(this, { ve(VIVO, it) }, { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }) {
             pideArchivo(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), CANCIONES)
         }
-        venta = PantallaVenta(this, { ve(VIVO, it) }) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
+        venta = PantallaVenta(this, { ve(VIVO, it) }, { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }) { para ->
+            fotoPara = para
+            pideArchivo(if (android.os.Build.VERSION.SDK_INT >= 33) Intent("android.provider.action.PICK_IMAGES").setType("image/*") else Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), FOTO)
+        }
         juegos = PantallaJuegos(this, { edita(it, false) }, { ve(cual, it) }, { rockola.ajustes(it) }) {
             val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
             pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Estrimea $hoy.txt"), EXPORTA_BATALLAS)
@@ -103,6 +106,7 @@ class MainActivity : Activity() {
         setContentView(todo)
         cual = b?.getInt("cual") ?: VIVO
         dentro = b?.getString("dentro").orEmpty()
+        fotoPara = b?.getString("fotoPara").orEmpty()
         if (b != null || !va(intent)) arma()
     }
 
@@ -119,9 +123,11 @@ class MainActivity : Activity() {
 
     override fun onPause() { alFrente = false; super.onPause() }
 
-    override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual); b.putString("dentro", dentro) }
+    override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual); b.putString("dentro", dentro); b.putString("fotoPara", fotoPara) }
 
     private lateinit var venta: PantallaVenta
+    /** De qué es la foto que se está eligiendo: el logo o un producto. */
+    private var fotoPara = ""
     private lateinit var rockola: PantallaRockola
     private fun vuelve() { ve(cual, if (dentro == "producto" || dentro == "varios") "catalogo" else if (dentro == "cierre") "pedidos" else "") }
     private fun ve(seccion: Int, pantalla: String = "") { if (dentro == "producto" || dentro == "varios") venta.guardaAlSalir(); cual = seccion; dentro = pantalla; editando = false; escondeTeclado(); arma() }
@@ -621,6 +627,14 @@ class MainActivity : Activity() {
         }
         val u = datos?.data ?: return
         if (resultado != RESULT_OK) return
+        if (pedido == FOTO) {
+            val para = fotoPara; var nombre = ""
+            Puerta.aparte({ nombre = FotosTienda.guarda(this, u) }, "No se pudo abrir esa foto.") { e ->
+                if (e != null) aviso(e) else venta.ponFoto(para, nombre)
+                if (!isDestroyed && dentro in PantallaVenta.PANTALLAS) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
+            }
+            return
+        }
         val p = Motor.perfil()
         if (pedido == EXPORTA) {
             aviso("Guardando tu perfil. Espera el aviso final.")
@@ -729,6 +743,7 @@ class MainActivity : Activity() {
         private const val EXPORTA_AUDIOS = 23
         private const val EXPORTA_BATALLAS = 24
         private const val CANCIONES = 25
+        private const val FOTO = 26
         const val IR = "ir"
         const val CUENTA = "cuenta"
         /** La app está en pantalla. */

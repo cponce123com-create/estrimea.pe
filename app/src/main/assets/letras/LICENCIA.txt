@@ -1,0 +1,2 @@
+titulo.ttf es Anton (The Anton Project Authors). texto.ttf y fuerte.ttf son Outfit (The Outfit Project Authors).
+Las dos se distribuyen con la SIL Open Font License 1.1: https://openfontlicense.org

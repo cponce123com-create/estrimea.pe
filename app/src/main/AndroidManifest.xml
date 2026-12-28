@@ -53,6 +53,12 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"/>
 
+        <provider
+            android:name="pe.botonera.live.chat.PrestaCatalogos"
+            android:authorities="pe.botonera.live.chat.catalogos"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
+
         <service
             android:name="pe.botonera.live.chat.ServicioFlotante"
             android:exported="false"
