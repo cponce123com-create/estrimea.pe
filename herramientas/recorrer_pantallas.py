@@ -136,6 +136,13 @@ def sube():
     time.sleep(1)
 
 
+def espera(que, cumple):
+    for _ in range(40):
+        if cumple(): print("BIEN", que); return
+        time.sleep(0.5)
+    foto("falla", True); sys.exit("FALLA " + que)
+
+
 def ve(seccion, pantalla="", espera=1.5):
     """Va a una sección de abajo y, si se pide, abre una de sus pantallas."""
     for _ in range(5):
@@ -164,10 +171,14 @@ ve("Sonidos", espera=10); foto("botonera", True)
 toca("Cambiar las monedas", 2); foto("montos", True); sh("input keyevent 4"); time.sleep(1)
 if busca("¿Desde cuántas monedas?"): sh("input keyevent 4"); time.sleep(1)
 toca("Botonera: En la calle", 1); foto("botonera-calle", True)
-toca("Un regalo en especial", 3, baja=2); foto("especial", True); toca("Volver a la botonera", 1)
-toca("Botonera: Clásico", 1); toca("Poner audio: Regalos de 50 a 99 monedas", 4, baja=2); foto("elegir-archivo")
-sh("input keyevent 4"); time.sleep(2); cierres(); foto("editor-vacio")
-if not busca("Botonera: Clásico"): sh("input keyevent 4"); time.sleep(1)
+toca("Todos los regalos", 8, baja=2); foto("regalos", True)
+print("REGALOS", [x.get("text") for x in nodos() if "del más barato" in (x.get("text") or "")])
+for x in ("1 a 9", "10 a 99", "100 a 999", "1000 o más"):
+    if x.startswith("100"): sh("input swipe 900 655 300 655 300"); time.sleep(1)
+    toca(x, 4); foto("regalos-" + x.replace(" ", "-"), True); print("REGALOS", x, [y.get("text") for y in nodos() if "del más barato" in (y.get("text") or "")])
+sh("input swipe 540 1500 540 500 250"); time.sleep(4); foto("regalos-baja", True); toca("Volver a la botonera", 1)
+toca("Botonera: Clásico", 1); toca("Poner audio: Regalos de 50 a 99 monedas", 2, baja=2); foto("nivel-vacio", True); toca("Mi celular", 4); foto("elegir-archivo")
+sh("input keyevent 4"); time.sleep(2); cierres(); espera("vuelve si se arrepiente", lambda: busca("Qué suena")); sh("input keyevent 4"); time.sleep(1)
 ve("Más"); foto("mas", True)
 for x in ("Trivia", "Votación", "Metas", "Respuestas", "Qué se lee", "Efectos", "Batallas", "Potenciadores", "Resumen", "Privacidad"):
     ve("Más", x); foto("mas-" + x.lower().replace(" ", "-"), True); cierres()
@@ -193,7 +204,7 @@ sh(f"mkdir -p {D}/files/regalos {D}/shared_prefs; cp /data/local/tmp/a.wav {D}/f
    f"cp /data/local/tmp/p.xml {D}/shared_prefs/sonidos_regalos.xml; chown -R $(stat -c %u:%g {D}) {D}/files {D}/shared_prefs; restorecon -R {D}")
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(6)
 ve("Sonidos", espera=4); foto("botonera-con-audio", True)
-toca("Regalos de 100 monedas o más", 5, baja=2); foto("editor", True)
+toca("Regalos de 100 monedas o más", 3, baja=2); foto("nivel", True); toca("Recortar", 5, baja=1); foto("editor", True)
 toca("Acercar", 1); toca("Escuchar el corte", 1); foto("editor-suena"); time.sleep(3)
 toca("Guardar", 4, baja=6); foto("guardado")
 
@@ -226,13 +237,6 @@ if os.environ.get("SOLO_PANTALLAS"): print("Recorrido corto sin cierres"); sys.e
 def servicio(): return "ServicioFlotante" in sh(f"dumpsys activity services {APP}")
 def ventanas(): return len(re.findall(r"Window #\d+ Window\{\S+ \S+ " + re.escape(APP) + r"\}", sh("dumpsys window windows")))
 def dedo(que, x, y): sh(f"input motionevent {que} {x} {y}"); time.sleep(0.15)
-def espera(que, cumple):
-    for _ in range(40):
-        if cumple(): print("BIEN", que); return
-        time.sleep(0.5)
-    foto("falla", True); sys.exit("FALLA " + que)
-
-
 def arrastra(y, nombre, x=540):
     dedo("DOWN", 981, 620); dedo("MOVE", 900, 700); dedo("MOVE", 700, 900); time.sleep(0.8); foto(nombre + "-1", True)
     dedo("MOVE", x, (y + 900) // 2); dedo("MOVE", x, y); time.sleep(0.5); foto(nombre + "-2", True)
@@ -506,17 +510,17 @@ sh(f"am force-stop {APP}")
 # Audios de fábrica: suena el de la app, se quita, vuelve, se cambia por uno propio y se exporta.
 def lista_rosa():
     sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-    ve("Sonidos", espera=4); toca("Un regalo en especial", 2, baja=2); toca("Buscar regalo", 1); sh("input text Rosa"); time.sleep(1); sh("input keyevent 4"); time.sleep(2)
+    ve("Sonidos", espera=4); toca("Todos los regalos", 2, baja=2); toca("Buscar regalo", 1); sh("input text Rosa"); time.sleep(1); sh("input keyevent 4"); time.sleep(2)
 
 
-ROSA = "1 moneda · Fanfarria de prueba"
+ROSA = "Rosa, 1 moneda, Fanfarria de prueba"
 lista_rosa(); foto("fabrica-lista", True)
 toca(ROSA, 5); foto("fabrica-editor", True)
 espera("dice que viene con la app", lambda: busca("Viene con Estrimea"))
-toca("Escuchar el corte", 1); cierres(); time.sleep(3)
-toca("Quitar el audio", 2, baja=6); espera("queda sin audio", lambda: busca("Sin audio")); foto("fabrica-quitado", True)
-toca("Volver al audio de Estrimea", 4, baja=6); espera("vuelve el de la app", lambda: busca("Viene con Estrimea"))
-toca("Final −1 s", 1, baja=4); toca("Guardar", 4, baja=6); cierres()
+toca("Escuchar el sonido", 1); cierres(); time.sleep(3)
+toca("Quitar", 2, baja=1); espera("queda sin audio", lambda: busca("Volver al audio de Estrimea")); foto("fabrica-quitado", True)
+toca("Volver al audio de Estrimea", 3); espera("vuelve el de la app", lambda: busca("Viene con Estrimea"))
+toca("Recortar", 4, baja=1); toca("Final −1 s", 1, baja=4); toca("Guardar", 4, baja=6); cierres()
 espera("guarda el propio", lambda: "5655.wav" in sh(f"ls {D}/files/regalos"))
 if ".deprisa" in sh(f"ls {D}/files/regalos"): sys.exit("FALLA quedaron archivos temporales")
 # Catorce audios más, de 15 segundos: con muchos, la exportación tarda y no debe quedar a medias.
@@ -542,6 +546,30 @@ with tempfile.TemporaryDirectory() as d:
     print(r.stdout, r.stderr)
     if "16 audios de fábrica" not in r.stdout: sys.exit("FALLA exportar los audios")
     print("BIEN exporta y entra como audio de fábrica")
+sh(f"am force-stop {APP}")
+
+# Regalo por regalo: el acceso está en cada tipo de live y lo elegido vale solo ahí o en todos.
+def guardados(): return sh(f"ls {D}/files/regalos").split()
+sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+for x in ("Chupi Stream", "Podio", "Venta", "En la calle", "Rockola", "Clásico", "Batalla"):
+    ve("En vivo"); sube(); toca(x, 1.5, baja=1); toca("Sonido por regalo", 2, baja=4)
+    if not busca("Buscar regalo"): sys.exit("FALLA no abre los regalos en " + x)
+print("BIEN los siete tipos abren la lista"); foto("regalos-batalla", True)
+sh("input keyevent 4"); time.sleep(1.5); espera("vuelve al live", lambda: busca("Sonido por regalo")); toca("Sonido por regalo", 2, baja=4)
+toca("Buscar regalo", 1); sh("input text Rosa"); time.sleep(1); sh("input keyevent 4"); time.sleep(2); foto("busca-rosa", True)
+toca("Rosa, 1 moneda", 2); foto("regalo", True); toca("Solo en Batallas", 1.5, baja=1); toca("Efectos", 2, baja=1); foto("regalo-efectos", True)
+toca("Usar: Trombón triste", 4, baja=5); sube(); espera("queda el efecto", lambda: busca("Trombón triste")); foto("regalo-con-efecto", True)
+espera("solo en Batallas", lambda: "1000000005655.wav" in guardados())
+toca("Escuchar como en el live", 4); cierres()
+toca("En todos", 2, baja=2); foto("regalo-en-todos", True); toca("Sí, en todos", 2, obliga=False)
+espera("pasa a todos", lambda: "1000000005655.wav" not in guardados() and "5655.wav" in guardados())
+sube(); toca("Que no suene", 2); espera("se queda en silencio", lambda: busca("Solo se agradece con voz")); foto("regalo-silencio", True)
+toca("Que vuelva a sonar", 2, baja=1); toca("Mi voz", 1.5); toca("Grabar mi voz", 3); toca("While using the app", 1, obliga=False); time.sleep(7); foto("regalo-voz", True)
+espera("guarda la voz", lambda: "5655.wav" in guardados()); sube(); espera("dice que es su voz", lambda: busca("En todos tus lives"))
+sh("input keyevent 4"); time.sleep(1.5); espera("la lista lo muestra", lambda: busca("Rosa, 1 moneda, Mi voz")); toca("Con sonido", 1.5); foto("regalos-con-sonido", True)
+toca("Perfume, 20 monedas", 2, obliga=False)
+ve("Sonidos"); toca("Botonera: Batallas", 1); toca("Poner audio: Regalos de 5 a 9 monedas", 2, baja=2); toca("Efectos", 2); toca("Usar: Golpe", 4, baja=4); sube(); espera("el botón por monedas también usa efectos", lambda: busca("Golpe")); foto("nivel-con-efecto", True)
+espera("guarda el botón de Batallas", lambda: "-1000000000005.wav" in guardados())
 sh(f"am force-stop {APP}")
 
 sh(f"am start -W -n {APP}/.PuertaActivity"); time.sleep(4); foto("puerta", True); cierres()

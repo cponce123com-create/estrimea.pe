@@ -47,7 +47,7 @@ object Informe {
 
     fun borra() { archivo?.delete() }
 
-    const val VERSION = "0.26"
+    const val VERSION = "0.27"
     /** Sube de uno en uno con cada versión. Igual que versionCode en app/build.gradle.kts. */
-    const val NUMERO = 26
+    const val NUMERO = 27
 }

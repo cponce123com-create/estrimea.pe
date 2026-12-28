@@ -37,7 +37,6 @@ class SonidoActivity : Activity() {
     private var fabrica: Sonido? = null
     private var volumen = 100
     private var gracias = true
-    private var nombre = ""
     private var ocupado = ""
     /** Lo marcado antes de abrir otro archivo, por si ese falla. */
     private var antes = 0 to 15_000
@@ -58,7 +57,6 @@ class SonidoActivity : Activity() {
         imagenes = Imagenes(this)
         para = TipoLive.de(intent.getIntExtra("tipo", 0))
         num = Sonidos.clave(id, para)
-        nombre = Motor.sonidos.nombre(id)
         cuerpo = columna(16)
         setContentView(ScrollView(this).apply { setBackgroundColor(Tema.FONDO); fitsSystemWindows = true; isFillViewport = true; addView(cuerpo) })
         abreActual()
@@ -109,7 +107,7 @@ class SonidoActivity : Activity() {
             c.pon(boton("Elegir audio", true) { eligeArchivo() }, arriba = 14)
         } else {
             c.pon(letra(titulo, 16f, Tema.TEXTO, true).apply { maxLines = 2 })
-            if (fabrica != null) c.pon(letra("Viene con Estrimea. Puedes recortarlo, cambiarlo o quitarlo.", 14f, Tema.SUAVE), arriba = 4)
+            if (fabrica != null) c.pon(letra("Viene con Estrimea. Puedes recortarlo o cambiarlo.", 14f, Tema.SUAVE), arriba = 4)
             tiempos = c.pon(letra("", 14f, Tema.MENTA), arriba = 4)
             val o = OndaView(this)
             o.background = forma(Tema.FONDO, dp(14))
@@ -133,19 +131,9 @@ if (!esJuego) c.pon(interruptor("Agradecer también con voz", "Primero suena el 
             pintaTiempos()
         }
 
-        if (!esRango) {
-            val n = cuerpo.pon(tarjeta(), arriba = 12)
-            n.pon(letra("Cómo se dice", 17f, Tema.TEXTO, true))
-            n.pon(letra("Cámbialo si el nombre suena raro o está en otro idioma.", 14f, Tema.SUAVE), arriba = 4)
-            n.pon(campoTexto(nombre, regalo.nombre) { nombre = it }.apply { setSingleLine(true) }, arriba = 10)
-        }
-
         cuerpo.pon(boton("Guardar", true) { guarda(false) }, arriba = 16)
         cuerpo.pon(boton("Guardar y probar como en el live") { guarda(true) }, arriba = 8)
-        if (a != null) {
-            cuerpo.pon(boton("Elegir otro audio") { eligeArchivo() }, arriba = 8)
-            cuerpo.pon(boton("Quitar el audio") { calla(); Motor.sonidos.quita(num); audio = null; esNuevo = false; fabrica = null; arma() }, arriba = 8)
-        }
+        if (a != null) cuerpo.pon(boton("Elegir otro audio") { eligeArchivo() }, arriba = 8)
         if (fabrica == null && Motor.sonidos.tieneFabrica(num))
             cuerpo.pon(boton("Volver al audio de Estrimea") { calla(); Motor.sonidos.restaura(num); error = ""; esNuevo = false; abreActual() }, arriba = 8)
     }
@@ -198,8 +186,9 @@ if (!esJuego) c.pon(interruptor("Agradecer también con voz", "Primero suena el 
 
     override fun onActivityResult(pedido: Int, resultado: Int, datos: Intent?) {
         super.onActivityResult(pedido, resultado, datos)
-        val u = datos?.data ?: return
-        if (pedido != 1 || resultado != RESULT_OK) return
+        val u = datos?.data
+        // Si se arrepintió de elegir y no había nada que editar, vuelve a donde estaba.
+        if (pedido != 1 || resultado != RESULT_OK || u == null) { if (pedido == 1 && audio == null && intent.getBooleanExtra("elige", false)) finish(); return }
         onda?.let { antes = it.desdeMs to it.hastaMs }
         ocupado = "Abriendo el audio"
         error = ""
@@ -245,7 +234,6 @@ if (!esJuego) c.pon(interruptor("Agradecer también con voz", "Primero suena el 
     private fun guarda(prueba: Boolean) {
         calla()
         val id = num
-        Motor.sonidos.ponNombre(regalo.id, nombre)
         val a = audio
         val o = onda
         if (a == null || o == null) { listo(prueba); return }
@@ -265,7 +253,7 @@ if (!esJuego) c.pon(interruptor("Agradecer también con voz", "Primero suena el 
             } catch (_: Throwable) { false }
             hilo.post {
                 ocupado = ""
-                if (bien) { Motor.sonidos.guarda(s); esNuevo = false; fabrica = null }
+                if (bien) { Motor.sonidos.guarda(s); if (intent.getBooleanExtra("en_todos", false)) Motor.sonidos.olvidaTipos(regalo.id); esNuevo = false; fabrica = null }
                 if (!isDestroyed) {
                     error = if (bien) "" else "No se pudo guardar. Revisa si queda espacio en el celular."
                     if (bien && !prueba) listo(false) else { arma(s.desdeMs, s.hastaMs); if (bien) listo(true) }

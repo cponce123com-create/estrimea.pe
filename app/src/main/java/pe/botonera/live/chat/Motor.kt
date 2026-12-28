@@ -617,7 +617,7 @@ object Motor {
 
     /** Suena tal como sonará en el live. */
     fun pruebaRegalo(r: Regalo, t: TipoLive = TipoLive.CLASICO) {
-        val propio = sonidos.solo(r.id, t) ?: sonidos.de(r.id)
+        val propio = if (r.id > 0) sonidos.para(r, r.monedas, catalogo, t) else sonidos.solo(r.id, t) ?: sonidos.de(r.id)
         val s = propio ?: Sonidos.PRESTADOS[r.id]?.let { sonidos.de(it) }
         val juego = Sonidos.DE_JUEGOS.firstOrNull { it.id == r.id }
         callaEfectos()

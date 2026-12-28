@@ -11,8 +11,8 @@ android {
         applicationId = "pe.botonera.live.chat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 26
-        versionName = "0.26"
+        versionCode = 27
+        versionName = "0.27"
     }
 
     buildTypes {

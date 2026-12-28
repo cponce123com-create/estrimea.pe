@@ -8,7 +8,7 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 - Usa ocho voces peruanas que se generan en el celular, sin internet ni límite. Cada persona conserva la suya.
 - Reconoce el ánimo de cada comentario y lo expresa: alegre, emocionada, triste, cariñosa, seria, molesta o con risa.
 - En las respuestas con arroba dice quién le responde a quién.
-- Dice los regalos en español y los convierte en una botonera: siete botones por precio (1, 5, 10, 20, 30, 50 y 100 monedas, que se pueden cambiar) y, si quieres, un audio para un regalo en especial.
+- Dice los regalos en español y los convierte en una botonera: siete botones por precio (1, 5, 10, 20, 30, 50 y 100 monedas, que se pueden cambiar) y, como opción avanzada, un sonido para cada regalo de TikTok: un efecto de la app, tu voz, un archivo o silencio, solo en ese tipo de live o en todos.
 - Tiene siete tipos de live que se cambian con un botón: Clásico, Batallas, Podio, Chupi Stream, Venta, En la calle y Rockola. Cada uno trae sus cronómetros, sus botones en la ventana flotante y su propia botonera.
 - Contesta en voz alta las preguntas de siempre (de dónde eres, cuánto cuesta, si haces envíos) con lo que tú escribas.
 - Hace sorteos, ruleta, turnos, pedidos musicales y anota quién apartó cada producto.
@@ -53,7 +53,7 @@ La app puede traer audios para los regalos. Cada persona puede cambiarlos, quita
 
 ## Audios por tipo de live
 
-En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el número del regalo más un salto (`Sonidos.clave`), así viajan en el perfil y también pueden venir de fábrica. Los botones de la botonera usan los números de `Nivel.IDS`; cambiar sus monedas no toca los audios. Un botón vacío usa el de más abajo.
+En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el número del regalo más un salto (`Sonidos.clave`), así viajan en el perfil y también pueden venir de fábrica. Lo que se elige para un regalo manda sobre los botones por monedas: primero lo de ese tipo de live, después lo de todos (`Sonidos.para`). Los botones de la botonera usan los números de `Nivel.IDS`; cambiar sus monedas no toca los audios. Un botón vacío usa el de más abajo.
 
 ## Dibujos
 
@@ -108,7 +108,7 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `TikTokLive.kt` | Busca el live, se conecta y recibe lo que pasa |
 | `Socket.kt`, `Proto.kt` | Conexión y formato de los mensajes |
 | `Filtro.kt`, `Respuestas.kt` | Qué se lee, cómo se limpia y quién le responde a quién |
-| `Regalos.kt`, `Imagenes.kt`, `PanelRegalos.kt` | Botonera y lista de regalos |
+| `Regalos.kt`, `Imagenes.kt`, `PanelRegalos.kt`, `RegaloActivity.kt` | Botonera, lista de regalos y qué suena con cada uno |
 | `Sonidos.kt`, `SonidoActivity.kt`, `OndaView.kt` | Audios de los regalos y su editor |
 | `Batalla.kt`, `Registro.kt` | Narrador de batallas y registro de lo que envía TikTok durante cada una |
 | `Juegos.kt`, `PantallaJuegos.kt` | Trivia, votación y metas |

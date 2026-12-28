@@ -49,6 +49,10 @@
             android:windowSoftInputMode="adjustResize"/>
 
         <activity
+            android:name="pe.botonera.live.chat.RegaloActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"/>
+        <activity
             android:name="pe.botonera.live.chat.MomentoActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"/>

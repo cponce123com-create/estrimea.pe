@@ -114,26 +114,58 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
     fun propios(): Set<Long> = p.all.keys.filter { it.startsWith("s_") }.mapNotNull { it.drop(2).toLongOrNull() }.toSet()
 
     /**
-     * El audio de un regalo: el suyo o, si no tiene, el de su precio.
-     * TikTok a veces repite un regalo con otro número: vale el que tenga igual nombre y precio.
+     * El audio de un regalo. Manda lo que se le puso a ese regalo: primero en este tipo de live y después en todos.
+     * Si no se le puso nada, suena por sus monedas o con el que trae la app. Nulo si no suena.
      */
-    fun para(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive = TipoLive.CLASICO): Sonido? = delTipo(r, valor, catalogo, t) ?: de(r.id) ?: con().firstOrNull { id ->
-        (catalogo.busca(id) ?: fabrica[id]?.regalo)?.let { it.monedas == r.monedas && it.nombre.equals(r.nombre, true) } == true
-    }?.let { de(it) } ?: porMonedas(valor) { de(it) }
+    fun para(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive = TipoLive.CLASICO): Sonido? {
+        if (t != TipoLive.CLASICO) for (id in iguales(r, catalogo, t)) { propio(clave(id, t))?.let { return it }; if (callado(clave(id, t))) return null }
+        for (id in iguales(r, catalogo, TipoLive.CLASICO)) { propio(id)?.let { return it }; if (callado(id)) return null }
+        if (t != TipoLive.CLASICO) porMonedas(valor) { solo(it, t) }?.let { return it }
+        // En Chupi Stream, lo que no tiene audio de ese live suena a botella, con los dos que trae la app.
+        if (t == TipoLive.CHUPI && valor in 0..99) de(if (valor < 10) DESTAPE else BOTELLA)?.let { return it }
+        return deFabrica(r.id) ?: fabrica.values.firstOrNull { igual(it.regalo, r) && deFabrica(it.regalo.id) != null }?.let { deFabrica(it.regalo.id) } ?: porMonedas(valor) { de(it) }
+    }
+
+    /** Los regalos con algo elegido que vale en un tipo de live, incluido lo que se puso para todos. */
+    fun elegidos(t: TipoLive): Set<Long> = (tocados(t) + if (t == TipoLive.CLASICO) con(t) else tocados(TipoLive.CLASICO)).filter { it > 0 }.toSet()
+
+    /** Los audios de otros regalos, sin repetir, para usarlos también en [menos]. No entran las grabaciones de los momentos ni los efectos de la app. */
+    fun prestables(menos: Long): List<Sonido> = (propios().filter { (base(it) > 0 || Nivel.esNivel(base(it))) && it != menos }.mapNotNull { propio(it) } + fabrica.values.filter { usaFabrica() }.mapNotNull { it.sonido })
+        .filter { x -> x.titulo != VOZ && efectos.none { it.titulo == x.titulo } && (x.deFabrica || corte(x.id).exists()) }.distinctBy { it.titulo to it.duraMs / 100 }.sortedBy { it.titulo.lowercase() }
+
+    /** El mismo regalo primero, y después los que TikTok repite con otro número: igual nombre y precio. */
+    private fun iguales(r: Regalo, catalogo: Catalogo, t: TipoLive): List<Long> = listOf(r.id) +
+        tocados(t).filter { id -> id > 0 && id != r.id && (catalogo.busca(id) ?: fabrica[id]?.regalo)?.let { igual(it, r) } == true }
+    private fun igual(a: Regalo, b: Regalo) = a.monedas == b.monedas && a.nombre.isNotEmpty() && a.nombre.equals(b.nombre, true)
+
+    /** Lo que la persona decidió para cada regalo en un tipo de live: un audio o silencio. */
+    private fun tocados(t: TipoLive): Set<Long> = (propios() + callados()).filter { clave(base(it), t) == it }.map { base(it) }.toSet()
+    private fun callados(): Set<Long> = p.all.filter { it.key.startsWith("q_") && it.value == CALLADO }.keys.mapNotNull { it.drop(2).toLongOrNull() }.toSet()
+
+    /** La persona pidió que este regalo no suene. [num] ya lleva el tipo de live, como en [clave]. */
+    fun callado(num: Long): Boolean = p.getString("q_$num", null) == CALLADO && propio(num) == null
+    fun calla(num: Long) { quita(num); p.edit().putString("q_$num", CALLADO).apply() }
+
+    /** Tiene algo puesto en un tipo de live distinto. */
+    fun enOtros(id: Long, menos: TipoLive): Boolean = TipoLive.values().any { it != menos && it != TipoLive.CLASICO && clave(id, it).let { n -> propio(n) != null || callado(n) } }
+    /** Deja de tener algo aparte en cada tipo de live: vale lo de todos. */
+    fun olvidaTipos(id: Long) { for (x in TipoLive.values()) if (x != TipoLive.CLASICO) quita(clave(id, x)) }
+    /** Lo que se puso solo en un tipo de live pasa a sonar en todos. */
+    fun aTodos(id: Long, t: TipoLive) {
+        if (t == TipoLive.CLASICO) return
+        val n = clave(id, t)
+        val s = propio(n)
+        if (s != null) {
+            corte(id).delete(); original(id).delete()
+            if (corte(n).renameTo(corte(id))) { original(n).renameTo(original(id)); guarda(Sonido(id, s.titulo, s.desdeMs, s.hastaMs, s.volumen, s.gracias)) }
+        } else if (callado(n)) calla(id)
+        olvidaTipos(id)
+    }
 
     /** El sonido del nivel que alcanza. Si ese nivel está vacío, vale el de más abajo. */
     private fun porMonedas(valor: Int, de: (Long) -> Sonido?): Sonido? { for (n in niveles().asReversed()) if (valor >= n.desde) de(n.id)?.let { return it }; return null }
 
     fun niveles(): List<Nivel> = Nivel.de(montos())
-
-    private fun delTipo(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive): Sonido? {
-        if (t == TipoLive.CLASICO) return null
-        solo(r.id, t)?.let { return it }
-        for (id in con(t)) if (id > 0) catalogo.busca(id)?.let { if (it.monedas == r.monedas && it.nombre.equals(r.nombre, true)) return solo(id, t) }
-        porMonedas(valor) { solo(it, t) }?.let { return it }
-        // En Chupi Stream, lo que no tiene audio de ese live suena a botella, con los dos que trae la app.
-        return if (t == TipoLive.CHUPI && valor in 0..99) de(if (valor < 10) DESTAPE else BOTELLA) else null
-    }
 
     fun todo(): Map<String, Any?> = p.all.filterKeys { CLAVE.matches(it) }
 
@@ -144,7 +176,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
         for ((k, v) in m) {
             val id = CLAVE.matchEntire(k)?.groupValues?.get(2)?.toLongOrNull() ?: continue
             if (k.startsWith("n_")) e.putString(k, v.take(80))
-            else if (k.startsWith("q_")) e.putString(k, "1")
+            else if (k.startsWith("q_")) e.putString(k, if (v == CALLADO) CALLADO else "1")
             else if (k.startsWith("f_")) e.putString(k, v.take(8))
             else if (corte(id).exists()) { e.putString(k, v); n++ }
         }
@@ -154,6 +186,8 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
 
 
     companion object {
+        private const val CALLADO = "2"
+        const val VOZ = "Mi voz"
         const val DESTAPE = 5655L
         const val BOTELLA = 8239L
         private const val PASO = 1_000_000_000_000L
@@ -229,7 +263,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
     }
 
     fun quita(id: Long) {
-        p.edit().apply { remove("s_$id"); if (fabrica[id]?.sonido != null || id in DE_SERIE) putString("q_$id", "1") }.apply()
+        p.edit().apply { remove("s_$id"); remove("q_$id"); if (fabrica[id]?.sonido != null || id in DE_SERIE) putString("q_$id", "1") }.apply()
         corte(id).delete(); original(id).delete(); temporal(id).delete()
     }
 

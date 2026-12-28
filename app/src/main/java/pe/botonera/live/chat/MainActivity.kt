@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         cabeza = todo.pon(fila().apply { setPadding(dp(16), dp(12), dp(16), dp(6)); minimumHeight = dp(60) })
         cuerpo = columna().apply { setPadding(dp(16), dp(8), dp(16), dp(32)) }
         rollo = todo.pon(ScrollView(this).apply { addView(cuerpo); isFillViewport = true }, -1, 0, 1f)
-        regalos = PanelRegalos(this, { edita(it, true, regalos.tipo) }, { edita(it, false, regalos.tipo) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
+        regalos = PanelRegalos(this, { abreRegalo(it, regalos.tipo) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
         todo.pon(regalos.vista, -1, 0, 1f)
         rockola = PantallaRockola(this, { ve(VIVO, it) }, { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }) {
             pideArchivo(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), CANCIONES)
@@ -101,7 +101,7 @@ class MainActivity : Activity() {
                 pon(android.widget.ImageView(context).apply { setImageResource(x.first) }, 26, 26)
                 pon(letra(x.second, 12f, Tema.SUAVE, true).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f); maxLines = 1 }, -2, arriba = 2)
                 contentDescription = x.second
-                setOnClickListener { ve(k) }
+                setOnClickListener { if (k == SONIDOS) regalos.empieza(); ve(k) }
             }, 0, 58, 1f, izquierda = if (k > 0) 4 else 0))
         setContentView(todo)
         cual = b?.getInt("cual") ?: VIVO
@@ -139,6 +139,10 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() { if (this::regalos.isInitialized) regalos.cierra(); super.onDestroy() }
+
+    private fun abreRegalo(r: Regalo, t: TipoLive) {
+        startActivity(Intent(this, RegaloActivity::class.java).putExtra("id", r.id).putExtra("nombre", r.nombre).putExtra("monedas", r.monedas).putExtra("imagen", r.imagen).putExtra("tipo", t.numero))
+    }
 
     private fun edita(r: Regalo, elige: Boolean, t: TipoLive = TipoLive.CLASICO) {
         startActivity(Intent(this, SonidoActivity::class.java).putExtra("id", r.id).putExtra("nombre", r.nombre)
@@ -289,10 +293,20 @@ class MainActivity : Activity() {
         // En pleno live se usan los botones, no se cambia de tipo: van primero.
         val vivo = Motor.encendido
         val c = tarjeta()
-        if (vivo) cuerpo.pon(c, arriba = 14)
+        // En todos los tipos de live, el mismo acceso y en el mismo sitio.
+        fun regalos() = cuerpo.pon(fila().apply {
+            background = toque(forma(Tema.PIEZA, dp(20)), dp(20)); setPadding(dp(16), dp(12), dp(12), dp(12))
+            pon(android.widget.ImageView(context).apply { setImageResource(R.drawable.ic_sorteo); imageTintList = ColorStateList.valueOf(t.color) }, 30, 30)
+            val x = pon(columna(), 0, -2, 1f, izquierda = 14)
+            x.pon(letra("Sonido por regalo", 17f, Tema.TEXTO, true))
+            x.pon(letra("Avanzado: elige qué suena con cada regalo de TikTok", 14f, Tema.SUAVE), arriba = 2)
+            contentDescription = "Sonido por regalo"
+            setOnClickListener { val y = rollo.scrollY; ve(SONIDOS); this@MainActivity.regalos.abre(t) { ve(VIVO); rollo.post { rollo.scrollTo(0, y) } } }
+        }, arriba = 12)
+        if (vivo) { cuerpo.pon(c, arriba = 14); regalos() }
         cuerpo.rejilla(tipos.dropLast(1), 2, 10, 14)
         cuerpo.pon(tipos.last(), arriba = 10)
-        if (!vivo) cuerpo.pon(c, arriba = 14)
+        if (!vivo) { regalos(); cuerpo.pon(c, arriba = 12) }
         accesosDe = cuentaVentas()
         if (t == TipoLive.VENTA) { venta.principal(c); return }
         if (t == TipoLive.ROCKOLA) { rockola.principal(c); return }

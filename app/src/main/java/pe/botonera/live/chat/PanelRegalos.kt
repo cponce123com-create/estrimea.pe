@@ -7,20 +7,23 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ListView
 import android.widget.TextView
 
-/** La sección Sonidos: la botonera por monedas y, si se quiere, un audio para un regalo en especial. */
-class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit, private val edita: (Regalo) -> Unit,
+/** La sección Sonidos: la botonera por monedas y, como opción avanzada, todos los regalos de TikTok uno por uno. */
+class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
                    private val exporta: () -> Unit) {
 
     private val imagenes = Imagenes(a)
     private var visibles: List<Regalo> = emptyList()
     private var conAudio: Set<Long> = emptySet()
     private var titulos: Set<String> = emptySet()
-    private var soloAudio = false
+    /** Qué regalos se ven: todos, los que tienen algo elegido o los de un precio. */
+    private var filtro = 0
+    private val soloAudio get() = filtro == 1
+    private var alVolver: (() -> Unit)? = null
     /** Para qué tipo de live son los audios que se ven. */
     var tipo = TipoLive.CLASICO; private set
     private val tipos = ArrayList<ImageView>()
@@ -29,10 +32,9 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
 
     val vista: LinearLayout = a.columna().apply { setPadding(a.dp(16), a.dp(8), a.dp(16), 0) }
     private val aviso: TextView
-    private val otra: TextView
-    private val todos: TextView
-    private val audio: TextView
-    private val lista = ListView(a)
+    private val fichas = ArrayList<TextView>()
+    private val campo: TextView
+    private val lista = GridView(a)
     private val precios = a.columna()
     private var guardado: TextView? = null
     private var exportar: TextView? = null
@@ -50,7 +52,7 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
         guardado?.apply { text = como; muestra(como.isNotEmpty()); setTextColor(if (fallo) Tema.ROJO else if (guardando) Tema.AMBAR else Tema.MENTA) }
     }
 
-    private class Fila(val imagen: ImageView, val nombre: TextView, val detalle: TextView, val boton: ImageView)
+    private class Celda(val imagen: ImageView, val nombre: TextView, val monedas: TextView, val suena: TextView)
 
     private val adaptador: BaseAdapter = object : BaseAdapter() {
         override fun getCount() = visibles.size
@@ -59,18 +61,21 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
 
         override fun getView(i: Int, vieja: View?, padre: ViewGroup?): View {
             val v = vieja ?: nueva()
-            val f = v.tag as Fila
+            val f = v.tag as Celda
             val r = visibles[i]
-            val propio = suyo(r.id)
-            val s = propio ?: if (tipo != TipoLive.CLASICO) Motor.sonidos.de(r.id) else null
+            // En claro, lo elegido para este live; más apagado, lo que vale en todos.
+            val aqui = Sonidos.clave(r.id, tipo)
+            fun que(n: Long, s: Sonido?) = if (Motor.sonidos.callado(n)) "No suena" else s?.titulo
+            val suyo = que(aqui, suyo(r.id))
+            val vale = suyo ?: que(r.id, Motor.sonidos.propio(r.id))
             imagenes.pon(f.imagen, r)
             val nombre = Motor.comoSeDice(r)
             f.nombre.text = nombre
-            f.detalle.text = (if (r.monedas == 1) "1 moneda" else "${r.monedas} monedas") + (if (propio != null) " · ${propio.titulo}" else if (s != null) " · el de siempre" else "")
-            f.detalle.setTextColor(if (propio != null) Tema.MENTA else Tema.SUAVE)
-            f.boton.setImageResource(if (propio != null) R.drawable.ic_leer else R.drawable.ic_mas)
-            f.boton.contentDescription = if (propio != null) "Escuchar el audio de $nombre" else "Poner audio a $nombre"
-            f.boton.setOnClickListener { if (propio != null) Motor.pruebaRegalo(r, tipo) else elige(r) }
+            f.monedas.text = "${r.monedas}"
+            f.suena.text = vale ?: ""
+            f.suena.setTextColor(if (suyo != null) Tema.MENTA else Tema.SUAVE)
+            v.background = toque(forma(Tema.PIEZA, a.dp(16), if (suyo != null) Tema.MENTA else if (vale != null) Tema.SUAVE else Tema.PIEZA, a.dp(2)), a.dp(16))
+            v.contentDescription = "$nombre, ${if (r.monedas == 1) "1 moneda" else "${r.monedas} monedas"}" + if (vale != null) ", $vale" else ""
             v.setOnClickListener { edita(r) }
             return v
         }
@@ -99,14 +104,17 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
         vista.pon(botonera, -1, 0, 1f)
         val b = buscador.pon(a.fila(), arriba = 6)
         b.pon(a.icono(R.drawable.ic_volver, "Volver a la botonera") { atras() }, 44, 48)
-        b.pon(a.campoTexto("", "Buscar regalo") { texto = it; filtra() }.apply { setSingleLine(true) }, 0, -2, 1f, izquierda = 4)
-        val f = buscador.pon(a.fila(), arriba = 8)
-        todos = f.pon(ficha("Todos") { soloAudio = false; filtra() }, -2, 48)
-        audio = f.pon(ficha("Con audio") { soloAudio = true; filtra() }, -2, 48, izquierda = 8)
-        f.pon(View(a), 0, 1, 1f)
-        otra = f.pon(ficha("Actualizar") { Motor.catalogo.actualiza(true) }, -2, 48)
+        campo = b.pon(a.campoTexto("", "Buscar regalo") { texto = it; filtra() }.apply { setSingleLine(true) }, 0, -2, 1f, izquierda = 4)
+        b.pon(a.icono(R.drawable.ic_actualizar, "Actualizar la lista", Tema.SUAVE) { Motor.catalogo.actualiza(true) }, 48, 48, izquierda = 4)
+        val f = a.fila()
+        for ((k, n) in FILTROS.withIndex()) fichas.add(f.pon(ficha(n.first) { filtro = k; filtra(); lista.setSelection(0) }.apply { if (k > 1) {
+            contentDescription = "De ${n.first} monedas"
+            setCompoundDrawables(a.getDrawable(R.drawable.ic_moneda)?.mutate()?.apply { setTint(Tema.AMBAR); setBounds(0, 0, a.dp(16), a.dp(16)) }, null, null, null); compoundDrawablePadding = a.dp(6)
+        } }, -2, 44, izquierda = if (k > 0) 6 else 0))
+        buscador.pon(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(f) }, arriba = 8)
         aviso = buscador.pon(a.letra("", 14f, Tema.SUAVE), arriba = 8)
-        lista.divider = null
+        lista.numColumns = 3; lista.horizontalSpacing = a.dp(8); lista.verticalSpacing = a.dp(8)
+        lista.selector = android.graphics.drawable.ColorDrawable(0)
         lista.isVerticalScrollBarEnabled = true
         lista.adapter = adaptador
         lista.clipToPadding = false
@@ -118,7 +126,13 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
         marca()
     }
 
-    private fun abreLista(si: Boolean) { buscador.muestra(si); botonera.muestra(!si); if (!si) (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(vista.windowToken, 0) }
+    private fun abreLista(si: Boolean) { if (!si) { val v = alVolver; alVolver = null; if (v != null) { a.window.decorView.post { v() } } }; buscador.muestra(si); botonera.muestra(!si); if (!si) (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(vista.windowToken, 0) }
+
+    /** Abre todos los regalos de un tipo de live. Al volver hace [volver]. */
+    fun abre(t: TipoLive, volver: () -> Unit) { filtro = 0; campo.text = ""; muestra(t); lista.setSelection(0); alVolver = volver; buscador.muestra(true); botonera.muestra(false); refresca() }
+
+    /** Al tocar la pestaña se empieza por la botonera. */
+    fun empieza() { alVolver = null; abreLista(false) }
 
     /** Vuelve de la lista de regalos a la botonera. Devuelve falso si ya estaba ahí. */
     fun atras(): Boolean { if (buscador.visibility != View.VISIBLE) return false; abreLista(false); return true }
@@ -132,7 +146,7 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
     /** Se llama al mostrar la pestaña y cada vez que cambia algo. */
     fun refresca() {
         val c = Motor.catalogo
-        val con = Motor.sonidos.con(tipo)
+        val con = Motor.sonidos.elegidos(tipo)
         val vigentes = con.map { "$tipo $it ${suyo(it)?.titulo}" }.toSet()
         if (pintada !== c.lista || con != conAudio || vigentes != titulos) { pintada = c.lista; conAudio = con; titulos = vigentes; filtra() } else avisa()
     }
@@ -140,17 +154,25 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
     /** Para volver a pintar después de cambiar un audio. */
     fun olvida() { pintada = null }
 
+    /** TikTok repite regalos con igual nombre y precio, y suenan igual: se ve uno solo, el que ya tiene algo elegido. */
+    private fun unicos(l: List<Regalo>): List<Regalo> {
+        val m = LinkedHashMap<String, Regalo>()
+        fun vale(r: Regalo) = if (r.id in conAudio) 3 else if (Motor.sonidos.tieneFabrica(r.id)) 2 else if (r.imagen.isNotEmpty()) 1 else 0
+        for (r in l) { val k = "${r.monedas} ${r.nombre.lowercase()}"; val x = m[k]; if (x == null || vale(r) > vale(x)) m[k] = r }
+        return m.values.toList()
+    }
+
     private fun filtra() {
         val b = llano(texto)
-        visibles = Motor.catalogo.lista.filter {
-            (!soloAudio || it.id in conAudio) && (b.isEmpty() || b in llano(it.nombre) || b in llano(Motor.sonidos.nombre(it.id)) || b == it.monedas.toString())
+        visibles = unicos(Motor.catalogo.lista).filter {
+            (if (soloAudio) it.id in conAudio else it.monedas in FILTROS[filtro].second) && (b.isEmpty() || b in llano(it.nombre) || b in llano(Motor.sonidos.nombre(it.id)) || b == it.monedas.toString())
         }
-        for ((v, si) in listOf(todos to !soloAudio, audio to soloAudio)) {
+        for ((k, v) in fichas.withIndex()) {
+            val si = k == filtro
             v.isSelected = si
             v.setTextColor(if (si) Tema.TEXTO else Tema.SUAVE)
-            v.background = toque(forma(if (si) Tema.PIEZA_ALTA else Tema.FONDO, a.dp(14)), a.dp(14))
+            v.background = toque(forma(if (si) Tema.PIEZA_ALTA else Tema.PIEZA, a.dp(14)), a.dp(14))
         }
-        otra.background = toque(forma(Tema.FONDO, a.dp(14)), a.dp(14))
         pintaPrecios()
         adaptador.notifyDataSetChanged()
         avisa()
@@ -197,7 +219,7 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
         f.pon(ImageView(a).apply { setImageResource(R.drawable.ic_moneda); imageTintList = android.content.res.ColorStateList.valueOf(color) }, 22, 22)
         f.pon(a.letra(n.corto, 26f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 6)
         f.pon(a.icono(if (s != null) R.drawable.ic_leer else R.drawable.ic_mas, (if (s != null) "Escuchar: " else "Poner audio: ") + n.nombre, color) {
-            if (s != null) Motor.pruebaRegalo(r, tipo) else elige(r)
+            if (s != null) Motor.pruebaRegalo(r, tipo) else edita(r)
         }.apply { background = toque(forma(Tema.PIEZA_ALTA, a.dp(22)), a.dp(22)) }, 44, 44)
         // Un dibujo de sonido que crece con el precio.
         val barras = c.pon(a.fila().apply { setGravity(Gravity.BOTTOM) }, -1, 26, arriba = 2)
@@ -206,7 +228,7 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
         val vale = if (s != null) s.titulo else heredado(n)
         c.pon(a.letra(vale, 13f, if (s != null) Tema.TEXTO else Tema.SUAVE).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, arriba = 6)
         c.contentDescription = "${n.nombre}: $vale"
-        c.setOnClickListener { if (s != null) edita(r) else elige(r) }
+        c.setOnClickListener { edita(r) }
         return c
     }
 
@@ -216,9 +238,9 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
     private fun especial(): View = a.columna(12).apply {
         background = toque(forma(Tema.PIEZA, a.dp(20), Tema.PIEZA_ALTA, a.dp(2)), a.dp(20))
         pon(ImageView(context).apply { setImageResource(R.drawable.ic_sorteo); imageTintList = android.content.res.ColorStateList.valueOf(Tema.AMBAR); scaleType = ImageView.ScaleType.FIT_START }, 40, 40)
-        pon(a.letra("Un regalo en especial", 16f, Tema.TEXTO, true), arriba = 10)
-        pon(a.letra(Motor.sonidos.con(tipo).count { it > 0 }.let { if (it == 1) "1 con sonido" else "$it con sonido" }, 13f, Tema.SUAVE).apply { maxLines = 1 }, arriba = 4)
-        contentDescription = "Un regalo en especial"
+        pon(a.letra("Todos los regalos", 16f, Tema.TEXTO, true), arriba = 10)
+        pon(a.letra(Motor.sonidos.elegidos(tipo).size.let { if (it == 0) "Avanzado: uno por uno" else if (it == 1) "Avanzado · 1 con sonido" else "Avanzado · $it con sonido" }, 13f, Tema.SUAVE).apply { maxLines = 1 }, arriba = 4)
+        contentDescription = "Todos los regalos"
         setOnClickListener { abreLista(true) }
     }
 
@@ -247,9 +269,9 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
         aviso.text = when {
             c.bajando -> "Descargando los regalos de TikTok"
             c.error.isNotEmpty() && visibles.isEmpty() -> c.error
-            soloAudio && conAudio.none { it > 0 } -> "Todavía ningún regalo tiene audio. Toca el + de uno para ponerle el suyo."
-            visibles.isEmpty() && texto.isNotEmpty() -> "Ningún regalo coincide con la búsqueda."
-            visibles.isEmpty() -> "Toca Actualizar para descargar los regalos."
+            soloAudio && conAudio.isEmpty() -> "Todavía no eliges sonido para ningún regalo. Ve a Todos y toca uno."
+            visibles.isEmpty() && (texto.isNotEmpty() || c.lista.isNotEmpty()) -> "Ningún regalo coincide."
+            visibles.isEmpty() -> "Todavía no baja la lista de TikTok. Toca la flecha para intentar otra vez."
             else -> if (visibles.size == 1) "1 regalo" else "${visibles.size} regalos, del más barato al más caro"
         }
     }
@@ -258,15 +280,19 @@ class PanelRegalos(private val a: Activity, private val elige: (Regalo) -> Unit,
         .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
 
     private fun nueva(): View {
-        val f = a.fila().apply { setPadding(a.dp(4), a.dp(8), 0, a.dp(8)); background = toque(null, a.dp(14)) }
-        val imagen = f.pon(ImageView(a).apply { scaleType = ImageView.ScaleType.FIT_CENTER }, 48, 48)
-        val t = a.columna()
-        val nombre = t.pon(a.letra("", 16f).apply { maxLines = 2 })
-        val detalle = t.pon(a.letra("", 13f, Tema.SUAVE).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, arriba = 2)
-        f.pon(t, 0, -2, 1f, izquierda = 12)
-        val boton = f.pon(a.icono(R.drawable.ic_mas, "", Tema.MENTA) {}, 48, 48)
-        f.tag = Fila(imagen, nombre, detalle, boton)
-        return f
+        val c = a.columna().apply { setGravity(Gravity.CENTER_HORIZONTAL); setPadding(a.dp(6), a.dp(10), a.dp(6), a.dp(8)); layoutParams = android.widget.AbsListView.LayoutParams(-1, a.dp(148)) }
+        val imagen = c.pon(ImageView(a).apply { scaleType = ImageView.ScaleType.FIT_CENTER }, 54, 54)
+        val nombre = c.pon(a.letra("", 13f, Tema.TEXTO, true).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setLineSpacing(0f, 0.95f) }, arriba = 4)
+        val f = c.pon(a.fila().apply { setGravity(Gravity.CENTER) }, arriba = 2)
+        f.pon(ImageView(a).apply { setImageResource(R.drawable.ic_moneda); imageTintList = android.content.res.ColorStateList.valueOf(Tema.AMBAR) }, 14, 14)
+        val monedas = f.pon(a.letra("", 13f, Tema.SUAVE), -2, izquierda = 4)
+        val suena = c.pon(a.letra("", 12f, Tema.MENTA).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, arriba = 1)
+        c.tag = Celda(imagen, nombre, monedas, suena)
+        return c
+    }
+
+    private companion object {
+        val FILTROS = listOf("Todos" to 0..Int.MAX_VALUE, "Con sonido" to 0..Int.MAX_VALUE, "1 a 9" to 0..9, "10 a 99" to 10..99, "100 a 999" to 100..999, "1000 o más" to 1000..Int.MAX_VALUE)
     }
 
     fun cierra() = imagenes.cierra()
