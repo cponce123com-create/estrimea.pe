@@ -8,6 +8,14 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 
+/** Qué se dibuja: la tienda entera, un producto rebajado o el aviso de un live. */
+sealed class Pieza {
+    object Catalogo : Pieza()
+    /** [precio] en céntimos. Solo se dice «antes» y «ahora» si de verdad es menor. */
+    class Oferta(val producto: Producto, val precio: Int, val nota: String) : Pieza()
+    class Vivo(val usuario: String, val dia: String, val hora: String) : Pieza()
+}
+
 /**
  * El catálogo publicitario: dibuja la tienda en páginas de 1080 por 1920, para compartir como imagen o PDF.
  * Lleva todos los productos disponibles. Si la mitad o más tiene foto, van en tarjetas; si no, como una carta de precios, con las fotos que haya en pequeño.
@@ -15,7 +23,7 @@ import android.graphics.Typeface
 class Cartel(
     private val nombre: String, private val vende: String, todos: List<Producto>, private val logo: Bitmap?, private val whatsapp: String,
     lugar: String, pago: String, envio: String, private val color: Colores, private val letras: Letras,
-    private val foto: (Producto) -> Bitmap?, private val rubro: (Canvas, RectF, Int) -> Unit
+    private val foto: (Producto) -> Bitmap?, private val pieza: Pieza = Pieza.Catalogo, private val firma: Boolean = false, private val rubro: (Canvas, RectF, Int) -> Unit
 ) {
     class Letras(val titulo: Typeface, val texto: Typeface, val fuerte: Typeface)
     class Colores(val nombre: String, val fuerte: Int, val acento: Int, val fondo: Int, val carta: Int, val tinta: Int, val suave: Int, val pie: Int)
@@ -47,7 +55,7 @@ class Cartel(
     // ---------- Repartir ----------
 
     private fun reparte(): List<Pagina> {
-        if (productos.isEmpty()) return listOf(Pagina(emptyList(), true))
+        if (productos.isEmpty() || pieza !is Pieza.Catalogo) return listOf(Pagina(emptyList(), true))
         if (conFotos) {
             fun caben(primera: Boolean) = 2 * maxOf(1, ((espacio(primera) + SEPARA) / (MINIMA + SEPARA)).toInt())
             val a = caben(true); val b = caben(false); val n = productos.size
@@ -90,11 +98,146 @@ class Cartel(
     fun dibuja(c: Canvas, n: Int) {
         val g = paginas[n]
         rect(c, 0f, 0f, ANCHO, ALTO, color.fondo)
+        if (pieza is Pieza.Oferta) { oferta(c, pieza); return }
+        if (pieza is Pieza.Vivo) { vivo(c, pieza); return }
         val y = cabeza(c, g.primera)
         val abajo = ALTO - if (g.primera) altoPie else altoPieOtras
         if (g.productos.isNotEmpty()) { if (conFotos) tarjetas(c, g.productos, y + BORDE, abajo - BORDE) else carta(c, g.productos, y + BORDE, abajo - BORDE) }
         pie(c, g.primera)
         if (cuantas > 1) texto(c, "${n + 1} de $cuantas", ANCHO - 30f, (if (g.primera) altoPrimera else altoOtras) - 22f, 28f, letras.texto, 0xCCFFFFFF.toInt(), Paint.Align.RIGHT)
+    }
+
+    /** Un solo producto, en grande, con lo que costaba y lo que cuesta. */
+    private fun oferta(c: Canvas, o: Pieza.Oferta) {
+        val x = o.producto
+        val arriba = cabeza(c, false) + BORDE; val abajo = ALTO - altoPie - BORDE
+        // Si cada tamaño cuesta distinto, se compara con el más barato: así el descuento nunca se exagera.
+        val precios = x.disponibles.map { if (it.precio > 0) it.precio else x.precio }.ifEmpty { listOf(x.precio) }.filter { it > 0 }.distinct()
+        val antes = precios.minOrNull() ?: 0
+        val rebaja = o.precio in 1 until antes
+        val ahora = if (o.precio > 0) "S/ ${Producto.monto(o.precio)}" else precio(x)
+        val ancho = ANCHO - 2 * MARGEN
+        val (tn, nom) = ajusta(x.nombre, letras.titulo, ancho, 2, 130f, 72f)
+        val op = if (o.precio > 0) x.disponibles.joinToString(" · ") { it.nombre } else opciones(x)
+        val (to, ops) = if (op.isEmpty()) 0f to emptyList() else ajusta(op, letras.texto, ancho, 2, 44f, 28f)
+        val nota = o.nota.trim()
+        val textos = nom.size * tn * 1.12f + (if (ops.isEmpty()) 0f else 10f + ops.size * to * 1.25f) + (if (rebaja || nota.isNotEmpty()) 104f else 0f)
+        val f = RectF(MARGEN, arriba, ANCHO - MARGEN, abajo - textos - 74f)
+        redondo(c, RectF(f.left, f.top + 10f, f.right, f.bottom + 10f), 48f, 0x26000000)
+        c.save(); c.clipPath(Path().apply { addRoundRect(f, 48f, 48f, Path.Direction.CW) })
+        val b = if (x.foto.isEmpty()) null else foto(x)
+        if (b != null) llena(c, b, f) else {
+            rect(c, f.left, f.top, f.right, f.bottom, mezcla(color.carta, color.fuerte, 0.16f))
+            val lado = minOf(f.width(), f.height()) * 0.42f
+            rubro(c, RectF(f.centerX() - lado / 2, f.centerY() - lado / 2, f.centerX() + lado / 2, f.centerY() + lado / 2), mezcla(color.carta, color.fuerte, 0.5f))
+        }
+        c.restore()
+        estallido(c, f.left + 150f, f.top + 150f, 172f, if (rebaja) "¡OFERTA!" else "¡LLÉVALO!", if (rebaja) (antes - o.precio) * 100 / antes else 0)
+        if (ahora.isNotEmpty()) etiqueta(c, ahora, f.right - 10f, f.bottom + 54f, if (ahora.length > 9) 150f else 200f)
+        var y = f.bottom + 74f
+        for (t in nom) { y += tn * 1.12f; texto(c, t, MARGEN, y - tn * 0.12f, tn, letras.titulo, color.tinta) }
+        if (ops.isNotEmpty()) y += 10f
+        for (t in ops) { y += to * 1.25f; texto(c, t, MARGEN, y - to * 0.3f, to, letras.texto, color.suave) }
+        y += 24f
+        var izq = MARGEN
+        if (rebaja) {
+            val t = "Antes ${if (precios.size > 1) "desde " else ""}S/ ${Producto.monto(antes)}"
+            texto(c, t, izq, y + 56f, 54f, letras.fuerte, color.suave)
+            val w = mide(t, letras.fuerte, 54f)
+            pinta(realce()); c.drawPath(Path().apply { moveTo(izq - 6f, y + 48f); lineTo(izq + w + 6f, y + 28f); lineTo(izq + w + 6f, y + 35f); lineTo(izq - 6f, y + 55f); close() }, p)
+            izq += w + 34f
+        }
+        if (nota.isNotEmpty()) {
+            val (t, l) = ajusta(nota, letras.fuerte, ANCHO - MARGEN - izq - 56f, 1, 42f, 24f)
+            val w = mide(l[0], letras.fuerte, t) + 56f
+            redondo(c, RectF(izq, y, izq + w, y + 76f), 38f, color.fuerte); texto(c, l[0], izq + 28f, y + 38f + t * 0.35f, t, letras.fuerte, BLANCO)
+        }
+        pie(c, true)
+    }
+
+    /** La estrella de «oferta», con el descuento si es de diez por ciento o más. */
+    private fun estallido(c: Canvas, x: Float, y: Float, r: Float, t: String, menos: Int) {
+        fun estrella(dy: Float, k: Int) { pinta(k); c.drawPath(Path().apply { for (i in 0 until 32) { val a = i * Math.PI / 16; val q = if (i % 2 == 0) r else r * 0.86f; val u = x + (q * Math.cos(a)).toFloat(); val v = y + dy + (q * Math.sin(a)).toFloat(); if (i == 0) moveTo(u, v) else lineTo(u, v) }; close() }, p) }
+        c.save(); c.rotate(-10f, x, y)
+        estrella(8f, 0x40000000); estrella(0f, color.fuerte)
+        if (menos >= 10) {
+            texto(c, "-$menos%", x, y + 34f, 108f, letras.titulo, color.acento, Paint.Align.CENTER); texto(c, t, x, y + 88f, 44f, letras.titulo, BLANCO, Paint.Align.CENTER)
+        } else ajusta(t, letras.titulo, r * 1.5f, 1, 78f, 40f).let { (q, l) -> texto(c, l[0], x, y + q * 0.38f, q, letras.titulo, BLANCO, Paint.Align.CENTER) }
+        c.restore()
+    }
+
+    /** El aviso del live: cuándo, en qué cuenta y qué va a haber. */
+    private fun vivo(c: Canvas, o: Pieza.Vivo) {
+        val fin = cabeza(c, true)
+        val abajo = ALTO - altoPie
+        val medio = ANCHO / 2
+        val hoy = enLlano(o.dia) in setOf("hoy", "manana")
+        val dia = o.dia.trim()
+        var y = fin + 34f
+        // «Hoy en vivo», o «En vivo» y la fecha debajo.
+        val grande = if (hoy) "${dia.uppercase()} EN VIVO" else "EN VIVO"
+        val (tg, lg) = ajusta(grande, letras.titulo, ANCHO - 2 * MARGEN - 90f, 1, 168f, 90f)
+        val w = mide(lg[0], letras.titulo, tg)
+        y += tg * 1.05f
+        circulo(c, medio - w / 2 - 14f, y - tg * 0.43f, 30f, ROJO); circulo(c, medio - w / 2 - 14f, y - tg * 0.43f, 12f, BLANCO)
+        texto(c, lg[0], medio + 34f, y, tg, letras.titulo, color.tinta, Paint.Align.CENTER)
+        val cuando = listOf(if (hoy) "" else dia, o.hora.trim()).filter { it.isNotEmpty() }.joinToString(" · ")
+        if (cuando.isNotEmpty()) {
+            val (t, l) = ajusta(cuando.replace(Regex("(?<=\\d) (?=[ap]\\.)"), "\u00A0"), letras.titulo, ANCHO - 2 * MARGEN - 90f, 1, 118f, 56f)
+            val q = mide(l[0], letras.titulo, t) + 90f; val h = t * 1.4f
+            y += 34f
+            c.save(); c.rotate(-2f, medio, y + h / 2)
+            redondo(c, RectF(medio - q / 2, y + 8f, medio + q / 2, y + h + 8f), 30f, 0x33000000); redondo(c, RectF(medio - q / 2, y, medio + q / 2, y + h), 30f, color.acento)
+            texto(c, l[0], medio, y + h / 2 + t * 0.41f, t, letras.titulo, OSCURO, Paint.Align.CENTER); c.restore()
+            y += h
+        }
+        val u = o.usuario.trim().removePrefix("@")
+        if (u.isNotEmpty()) {
+            y += 34f
+            val (t, l) = ajusta("TikTok:\u00A0@$u", letras.fuerte, ANCHO - 2 * MARGEN - 80f, 1, 60f, 32f)
+            val q = mide(l[0], letras.fuerte, t) + 80f; val h = t * 1.75f
+            redondo(c, RectF(medio - q / 2, y, medio + q / 2, y + h), h / 2, color.fuerte); texto(c, l[0], medio, y + h / 2 + t * 0.35f, t, letras.fuerte, BLANCO, Paint.Align.CENTER)
+            y += h
+        }
+        y += 36f
+        // Con pocas fotos se dicen los nombres, para no esconder lo demás.
+        val con = productos.filter { it.foto.isNotEmpty() }.let { if (conFotos || it.size >= 3) it else emptyList() }
+        val alto = abajo - BORDE - y
+        if (con.isNotEmpty() && alto > 230f) {
+            // Hasta seis fotos: en una fila si son tres o menos, o si no hay sitio para dos.
+            val n = minOf(con.size, if (alto > 520f) 6 else 3).let { if (it == 4 && alto <= 520f) 3 else it }
+            val filas = if (n <= 3) listOf(con.take(n)) else if (n == 4) listOf(con.take(2), con.drop(2).take(2)) else if (n == 5) listOf(con.take(2), con.drop(2).take(3)) else listOf(con.take(3), con.drop(3).take(3))
+            val h = (alto - (filas.size - 1) * SEPARA) / filas.size
+            for ((k, f) in filas.withIndex()) {
+                val a = (ANCHO - 2 * MARGEN - (f.size - 1) * SEPARA) / f.size
+                for ((i, x) in f.withIndex()) muestra(c, x, RectF(MARGEN + i * (a + SEPARA), y + k * (h + SEPARA), MARGEN + i * (a + SEPARA) + a, y + k * (h + SEPARA) + h))
+            }
+        } else if (productos.isNotEmpty() && alto > 120f) {
+            val r = RectF(MARGEN, y, ANCHO - MARGEN, abajo - BORDE)
+            redondo(c, RectF(r.left, r.top + 8f, r.right, r.bottom + 8f), 44f, 0x1F000000); redondo(c, r, 44f, color.carta)
+            val van = productos.take(12)
+            val todo = van.joinToString(" · ") { it.nombre.replace(' ', '\u00A0') } + if (productos.size > van.size) " y\u00A0más" else ""
+            val sitio = alto - 60f - 74f
+            var letra = 76f; var l: Pair<Float, List<String>>
+            while (true) { l = ajusta(todo, letras.fuerte, r.width() - 90f, 12, letra, letra); if (l.second.size * letra * 1.3f <= sitio && l.second.none { it.endsWith("…") } || letra < 30f) break; letra *= 0.94f }
+            val caben = l.second.take(maxOf(1, (sitio / (letra * 1.3f)).toInt()))
+            var z = r.top + 30f + (sitio - caben.size * letra * 1.3f) / 2 + 62f
+            texto(c, "Vamos a tener", medio, z - 10f, 44f, letras.texto, color.suave, Paint.Align.CENTER); z += 12f
+            for (t in caben) { z += letra * 1.3f; texto(c, t, medio, z - letra * 0.35f, letra, letras.fuerte, color.tinta, Paint.Align.CENTER) }
+        }
+        pie(c, true)
+    }
+
+    /** Una foto con su nombre encima y su precio. */
+    private fun muestra(c: Canvas, x: Producto, r: RectF) {
+        redondo(c, RectF(r.left, r.top + 8f, r.right, r.bottom + 8f), 32f, 0x1F000000); redondo(c, r, 32f, color.carta)
+        val (t, l) = ajusta(x.nombre, letras.fuerte, r.width() - 36f, 1, 36f, 22f)
+        val f = RectF(r.left, r.top, r.right, r.bottom - 66f)
+        c.save(); c.clipPath(Path().apply { addRoundRect(r, 32f, 32f, Path.Direction.CW) }); c.clipRect(f)
+        val b = foto(x); if (b != null) llena(c, b, f) else rect(c, f.left, f.top, f.right, f.bottom, mezcla(color.carta, color.fuerte, 0.16f))
+        c.restore()
+        texto(c, l[0], r.left + 18f, r.bottom - 22f, t, letras.fuerte, color.tinta)
+        val e = precio(x); if (e.isNotEmpty()) etiqueta(c, e, f.right - 12f, f.bottom - 8f, if (e.startsWith("D")) 34f else 48f)
     }
 
     /** El toldo de la tienda y el nombre. Con [c] nulo solo mide. */
@@ -247,10 +390,11 @@ class Cartel(
     private fun pie(c: Canvas?, primera: Boolean): Float {
         val hay = whatsapp.any { it.isDigit() }
         val lineas = (if (primera) datos else datos.filter { !hay }).map { (t, i) -> ajusta(t, letras.texto, ANCHO - 2 * MARGEN - 60f, 2, 34f, 28f) to i }
-        val alto = 30f + (if (hay) 92f else 66f) + (if (lineas.isEmpty()) 0f else 12f) + lineas.sumOf { (x, _) -> (x.second.size * x.first * 1.25f + 8f).toDouble() }.toFloat() + 34f
+        val alto = 30f + (if (hay) 92f else 66f) + (if (lineas.isEmpty()) 0f else 12f) + lineas.sumOf { (x, _) -> (x.second.size * x.first * 1.25f + 8f).toDouble() }.toFloat() + if (firma) 50f else 34f
         if (c == null) return alto
         var y = ALTO - alto
         rect(c, 0f, y, ANCHO, ALTO, color.pie); rect(c, 0f, y, ANCHO, y + 10f, color.acento)
+        if (firma) texto(c, "Hecho con Estrimea", ANCHO - MARGEN, ALTO - 20f, 25f, letras.texto, 0xB3FFFFFF.toInt(), Paint.Align.RIGHT)
         y += 30f
         if (hay) {
             texto(c, "Haz tu pedido", MARGEN, y + 40f, 38f, letras.fuerte, BLANCO); texto(c, "por WhatsApp", MARGEN, y + 82f, 38f, letras.fuerte, BLANCO)
@@ -300,7 +444,8 @@ class Cartel(
         while (true) {
             p.textSize = tam
             val l = ArrayList<String>(); var cabe = true; var va = ""
-            for (w in t.split(Regex("\\s+")).filter { it.isNotEmpty() }) {
+            // En Android «\s» también corta los espacios duros, y esos están para que «chica S/ 35» no se separe.
+            for (w in t.split(' ', '\n', '\t').filter { it.isNotEmpty() }) {
                 if (p.measureText(w) > ancho) cabe = false
                 val x = if (va.isEmpty()) w else "$va $w"
                 if (va.isEmpty() || p.measureText(x) <= ancho) va = x else { l.add(va); va = w }
@@ -319,6 +464,7 @@ class Cartel(
     private fun redondo(c: Canvas, r: RectF, radio: Float, k: Int) { pinta(k); c.drawRoundRect(r, radio, radio, p) }
     private fun circulo(c: Canvas, x: Float, y: Float, r: Float, k: Int) { pinta(k); c.drawCircle(x, y, r, p) }
     private fun relleno(c: Canvas, k: Int, vararg q: Float) { pinta(k); c.drawPath(Path().apply { moveTo(q[0], q[1]); for (i in 2 until q.size step 2) lineTo(q[i], q[i + 1]); close() }, p) }
+    private fun mide(t: String, f: Typeface, tam: Float): Float { p.typeface = f; p.textSize = tam; return p.measureText(t) }
     private fun texto(c: Canvas, t: String, x: Float, y: Float, tam: Float, f: Typeface, k: Int, a: Paint.Align = Paint.Align.LEFT) { pinta(k); p.typeface = f; p.textSize = tam; p.textAlign = a; c.drawText(t, x, y, p); p.textAlign = Paint.Align.LEFT }
 
     /** La foto cubre todo el recuadro, recortando lo que sobra por los lados. */
@@ -341,6 +487,7 @@ class Cartel(
         private const val LOGO = 230f
         private const val FRANJAS = 9
         private const val BLANCO = -1
+        private const val ROJO = 0xFFFF2D46.toInt()
         private const val OSCURO = 0xFF231815.toInt()
 
         val COLORES = listOf(

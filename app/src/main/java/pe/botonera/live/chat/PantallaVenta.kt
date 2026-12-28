@@ -58,7 +58,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         if (!hay) { c.pon(a.boton("Empezar", true) { ir("negocio") }, arriba = 12); c.rejilla(listOf(negocio, catalogo, ajustar), 4, 4, 10); return }
         c.rejilla(listOf(catalogo.insignia(tienda.productos.size), negocio, a.ficha(R.drawable.ic_jugar, "Probar", Tema.MENTA) { ir("probar") }, comercial), 4, 4, 10)
         c.rejilla(listOf(pedidos, dudas, oferta, ajustar), 4, 4, 6)
-        c.pon(a.boton("Catálogo para compartir", true) { ir("cartel") }, arriba = 12)
+        c.pon(a.boton("Carteles para compartir", true) { ir("cartel") }, arriba = 12)
         if (tienda.pedidos.isNotEmpty()) c.pon(a.boton("Cierre de ventas") { ir("cierre") }, arriba = 8)
         if (tienda.negocio.isEmpty()) c.pon(a.boton("Falta: el nombre de tu negocio") { ir("negocio") }, arriba = 8) else if (!listo()) c.pon(a.boton("Falta: lugar, pagos y envíos") { ir("negocio") }, arriba = 8)
     }
@@ -110,7 +110,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         c.pon(a.boton("Agregar producto", true) { editando = null; ir("producto") }, arriba = 14)
         c.pon(a.boton("Agregar varios de una vez") { ir("varios") }, arriba = 8)
         if (l.any { it.hay }) c.pon(a.boton("Probar como cliente") { ir("probar") }, arriba = 8)
-        if (l.any { it.hay }) c.pon(a.boton("Catálogo para compartir") { ir("cartel") }, arriba = 8)
+        if (l.any { it.hay }) c.pon(a.boton("Catálogo para compartir") { aCartel(Catalogos.TODO) }, arriba = 8)
     }
 
     /** Un cuadrito con la foto, o con la cámara si todavía no hay. */
@@ -135,48 +135,97 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         FotosTienda.borra(a, p.foto); tienda.ajusta(p.id) { it.conFoto(nombre) }
     }
 
-    // ---------- Catálogo para compartir ----------
+    // ---------- Carteles para compartir ----------
 
     private var armando = 0
+    private var pieza = Catalogos.TODO
+    private fun aCartel(cual: Int) { pieza = cual; ir("cartel") }
 
-    /** El catálogo como lo verá la gente, y los botones para mandarlo. */
+    /** El cartel como lo verá la gente, y los botones para mandarlo: la tienda entera, una oferta o el aviso del live. */
     private fun cartel(c: LinearLayout) {
         val n = tienda.productos.count { it.hay }
         if (n == 0) { c.pon(a.tarjeta()).pon(a.letra("Primero agrega un producto", 18f, Tema.TEXTO, true)); c.pon(a.boton("Agregar mis productos", true) { ir("catalogo") }, arriba = 12); return }
-        val botones = c.pon(a.fila())
-        botones.pon(a.boton("Enviar imagen", true) { crea("image/jpeg") { Catalogos.imagenes(a) } }, 0, -2, 1f)
-        botones.pon(a.boton("Enviar PDF", true) { crea("application/pdf") { listOf(Catalogos.pdf(a)) } }, 0, -2, 1f, izquierda = 8)
-        val colores = c.pon(a.fila(), arriba = 12)
+        val cual = pieza
+        c.pon(a.elige(listOf(Catalogos.TODO to "Catálogo", Catalogos.OFERTA to "Oferta", Catalogos.VIVO to "Hoy en vivo"), { pieza }) { if (it != pieza) { pieza = it; otraVez() } })
         val hojas = a.columna()
         val van = ArrayList<View>()
         fun marca() { for ((i, v) in van.withIndex()) v.background = Cartel.COLORES[i].let { k -> toque(android.graphics.drawable.GradientDrawable().apply { setShape(android.graphics.drawable.GradientDrawable.OVAL); setColor(k.fuerte); setStroke(a.dp(4), if (s.numeroLive("cartel_color") == i) Tema.TEXTO else k.acento) }, a.dp(26)) }.also { _ -> v.isSelected = s.numeroLive("cartel_color") == i } }
         fun pintaHojas() {
             val yo = ++armando
-            if (hojas.childCount == 0) hojas.pon(a.letra("Armando tu catálogo", 15f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 30)
+            if (hojas.childCount == 0) hojas.pon(a.letra("Armando tu cartel", 15f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 30)
             var l = emptyList<android.graphics.Bitmap>()
-            Puerta.aparte({ val k = Catalogos.cartel(a); l = (0 until minOf(k.cuantas, 12)).map { Catalogos.pagina(k, it, 620) } }, "No se pudo armar el catálogo.") { e ->
+            Puerta.aparte({ val k = Catalogos.cartel(a, cual); l = (0 until minOf(k.cuantas, 12)).map { Catalogos.pagina(k, it, 620) } }, "No se pudo armar el cartel.") { e ->
                 if (yo != armando || a.isDestroyed) return@aparte
                 hojas.removeAllViews()
                 if (e != null) hojas.pon(a.letra(e, 15f, Tema.AMBAR), arriba = 20)
-                for ((i, b) in l.withIndex()) hojas.pon(ImageView(a).apply { setImageBitmap(b); adjustViewBounds = true; background = forma(Tema.PIEZA, a.dp(16)); clipToOutline = true; contentDescription = "Página ${i + 1} del catálogo" }, arriba = 12)
+                for ((i, b) in l.withIndex()) hojas.pon(ImageView(a).apply { setImageBitmap(b); adjustViewBounds = true; background = forma(Tema.PIEZA, a.dp(16)); clipToOutline = true
+                    contentDescription = when (cual) { Catalogos.OFERTA -> "Cartel de oferta"; Catalogos.VIVO -> "Cartel del live"; else -> "Página ${i + 1} del catálogo" } }, arriba = 12)
             }
         }
+        // Al escribir se espera un momento, para no dibujar con cada letra.
+        val despues = Runnable { pintaHojas() }
+        fun luego() { hojas.removeCallbacks(despues); hojas.postDelayed(despues, 600) }
+        if (cual == Catalogos.OFERTA) datosOferta(c, ::luego)
+        if (cual == Catalogos.VIVO) datosVivo(c, ::luego)
+
+        val botones = c.pon(a.fila(), arriba = 12)
+        botones.pon(a.boton("Enviar imagen", true) { crea("image/jpeg") { Catalogos.imagenes(a, cual) } }, 0, -2, 1f)
+        botones.pon(a.boton("Enviar PDF", true) { crea("application/pdf") { listOf(Catalogos.pdf(a, cual)) } }, 0, -2, 1f, izquierda = 8)
+        val colores = c.pon(a.fila(), arriba = 12)
         for (i in Cartel.COLORES.indices) { val v = View(a); van.add(v); v.contentDescription = "Color ${Cartel.COLORES[i].nombre}"; v.setOnClickListener { s.ponNumeroLive("cartel_color", i); marca(); pintaHojas() }; colores.pon(v, 46, 46, izquierda = if (i > 0) 10 else 0) }
         marca()
         val falta = listOfNotNull("el nombre de tu negocio".takeIf { tienda.negocio.isEmpty() }, "tu WhatsApp".takeIf { s.texto("negocio_whatsapp").isBlank() })
         if (falta.isNotEmpty()) c.pon(a.boton("Falta: ${falta.joinToString(" y ")}") { ir("negocio") }, arriba = 12)
-        if (tienda.productos.none { it.foto.isNotEmpty() }) c.pon(a.boton("Ponerles foto a mis productos") { ir("catalogo") }, arriba = 8)
+        if (if (cual == Catalogos.OFERTA) Catalogos.rebajado()?.foto.isNullOrEmpty() else tienda.productos.none { it.foto.isNotEmpty() }) c.pon(a.boton(if (cual == Catalogos.OFERTA) "Ponerle foto a este producto" else "Ponerles foto a mis productos") { ir("catalogo") }, arriba = 8)
         c.pon(hojas); pintaHojas()
         if (android.os.Build.VERSION.SDK_INT >= 29) c.pon(a.boton("Guardar en mi galería") {
-            Puerta.aparte({ Catalogos.aLaGaleria(a, Catalogos.imagenes(a)) }, "No se pudo guardar. Revisa si queda espacio.") { a.aviso(it ?: "Guardado en tu galería") }
+            Puerta.aparte({ Catalogos.aLaGaleria(a, Catalogos.imagenes(a, cual)) }, "No se pudo guardar. Revisa si queda espacio.") { a.aviso(it ?: "Guardado en tu galería") }
         }, arriba = 14)
-        val fuera = tienda.productos.size - n
-        nota(c, if (fuera > 0) "Lleva todo lo disponible. Lo agotado no sale." else "Lleva todos tus productos. Si cambias un precio, se actualiza solo.", 10)
+        c.pon(a.interruptor("«Hecho con Estrimea»", "Pequeño, al pie del cartel. Ayuda a que más gente conozca la app.", s.numeroLive("cartel_firma") == 1) { s.ponNumeroLive("cartel_firma", if (it) 1 else 0); pintaHojas() }, arriba = 10)
+        if (cual == Catalogos.TODO) nota(c, if (tienda.productos.size > n) "Lleva todo lo disponible. Lo agotado no sale." else "Lleva todos tus productos. Si cambias un precio, se actualiza solo.", 10)
+    }
+
+    /** Qué producto, a cuánto y hasta cuándo. Es la misma oferta que se lanza en el live. */
+    private fun datosOferta(c: LinearLayout, luego: () -> Unit) {
+        val l = tienda.productos.filter { it.hay }
+        if (l.none { it.id == s.ofertaId }) { s.ofertaId = l[0].id; s.ofertaPrecio = 0 }
+        val t = c.pon(a.tarjeta(), arriba = 10)
+        if (l.size > 1) {
+            val f = a.fila()
+            for ((i, p) in l.withIndex()) f.pon(a.fichaProducto(p, p.id == s.ofertaId) { if (p.id != s.ofertaId) { s.ofertaId = p.id; s.ofertaPrecio = 0; otraVez() } }, 128, -1, izquierda = if (i > 0) 8 else 0)
+            val r = t.pon(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(f) })
+            l.indexOfFirst { it.id == s.ofertaId }.let { i -> r.post { r.scrollTo(a.dp(136 * i - 60), 0) } }
+        }
+        t.pon(a.letra("Precio de oferta en soles", 16f), arriba = if (l.size > 1) 14 else 0)
+        t.pon(a.campoTexto(if (s.ofertaPrecio > 0) Producto.monto(s.ofertaPrecio) else "", "0.80") { s.ofertaPrecio = Producto.centimos(it); luego() }.apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; contentDescription = "Precio de oferta" }, arriba = 6)
+        t.pon(a.campoTexto(s.texto("oferta_nota"), "Solo por hoy") { s.ponTexto("oferta_nota", Producto.limpio(it).take(40)); luego() }.apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; contentDescription = "Hasta cuándo" }, arriba = 8)
+    }
+
+    /** Cuándo es el live y en qué cuenta. */
+    private fun datosVivo(c: LinearLayout, luego: () -> Unit) {
+        val t = c.pon(a.tarjeta(), arriba = 10)
+        val d = s.texto("vivo_dia"); val dia = Catalogos.dia()
+        fun ponDia(x: String) { s.ponTexto("vivo_dia", x); otraVez() }
+        t.rejilla(listOf(chip("Hoy", dia == "Hoy") { ponDia(Catalogos.fecha(0)) }, chip("Mañana", dia == "Mañana") { ponDia(Catalogos.fecha(1)) },
+            chip(if (dia == "Hoy" || dia == "Mañana") "Otro día" else dia, dia != "Hoy" && dia != "Mañana") {
+                val k = java.util.Calendar.getInstance()
+                d.split('-').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 && dia != "Hoy" }?.let { (y, m, x) -> k.set(y, m - 1, x) }
+                android.app.DatePickerDialog(a, { _, y, m, x -> ponDia("%04d-%02d-%02d".format(java.util.Locale.US, y, m + 1, x)) }, k.get(java.util.Calendar.YEAR), k.get(java.util.Calendar.MONTH), k.get(java.util.Calendar.DAY_OF_MONTH))
+                    .apply { datePicker.minDate = System.currentTimeMillis() - 1000 }.show()
+            }), 3, 6, 0)
+        t.pon(a.boton(Catalogos.hora().let { if (it.isEmpty()) "¿A qué hora?" else "A las $it" }) {
+            val (h, m) = s.texto("vivo_hora").split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: listOf(20, 0)
+            android.app.TimePickerDialog(a, { _, x, y -> s.ponTexto("vivo_hora", "$x:$y"); otraVez() }, h, m, false).show()
+        }, arriba = 8)
+        t.pon(a.campoTexto(Catalogos.usuario(), "Tu usuario de TikTok") { s.ponTexto("vivo_usuario", Producto.limpio(it).removePrefix("@")); luego() }.apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; contentDescription = "Usuario de TikTok" }, arriba = 8)
     }
 
     private fun crea(tipo: String, como: () -> List<java.io.File>) {
         var l = emptyList<java.io.File>()
-        a.aviso("Preparando tu catálogo")
+        a.aviso("Preparando tu cartel")
         Puerta.aparte({ l = como() }, "No se pudo crear. Revisa si queda espacio.") { e ->
             if (e != null) a.aviso(e) else try { Catalogos.envia(a, l, tipo) } catch (_: Exception) { a.aviso("No se pudo compartir") }
         }
@@ -345,7 +394,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         w.pon(a.letra("¿Cómo te compran?", 17f, Tema.TEXTO, true))
         campo(w, "compra", "Escribe quiero y el producto, o mándame un mensaje")
 
-        c.pon(a.boton("Listo, ver mi catálogo", true) { ir("cartel") }, arriba = 14)
+        c.pon(a.boton("Listo, ver mi catálogo", true) { aCartel(Catalogos.TODO) }, arriba = 14)
         nota(c, "Se guarda solo. Lo que dejes vacío, la app no lo contesta.", 10)
     }
 
@@ -555,11 +604,12 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         t.pon(a.letra("Cuánto dura", 16f), arriba = 16)
         t.pon(a.elige(listOf(3 to "3 min", 5 to "5 min", 10 to "10 min"), { s.ofertaMin }) { s.ofertaMin = it }, arriba = 8)
         c.pon(a.boton("Lanzar la oferta", true) { Motor.lanza(Accion.OFERTA).let { e -> if (e != null) a.aviso(e) else otraVez() } }, arriba = 14)
+        c.pon(a.boton("Hacer su cartel") { aCartel(Catalogos.OFERTA) }, arriba = 8)
         if (!Motor.encendido) nota(c, "Déjala lista ahora y lánzala cuando estés en vivo.", 10)
     }
 
     companion object {
-        val PANTALLAS = mapOf("catalogo" to "Catálogo", "producto" to "Tu producto", "varios" to "Agregar varios", "cartel" to "Catálogo para compartir", "negocio" to "Mi negocio", "probar" to "Probar como cliente", "pedidos" to "Pedidos", "mostrar" to "En pantalla", "cierre" to "Cierre de ventas", "dudas" to "Preguntas sin responder", "oferta" to "Oferta relámpago")
+        val PANTALLAS = mapOf("catalogo" to "Catálogo", "producto" to "Tu producto", "varios" to "Agregar varios", "cartel" to "Carteles para compartir", "negocio" to "Mi negocio", "probar" to "Probar como cliente", "pedidos" to "Pedidos", "mostrar" to "En pantalla", "cierre" to "Cierre de ventas", "dudas" to "Preguntas sin responder", "oferta" to "Oferta relámpago")
         private val VIVAS = setOf("pedidos", "dudas", "oferta", "catalogo", "mostrar", "cierre")
     }
 }

@@ -62,13 +62,49 @@ object Catalogos {
     private const val AUTORIDAD = "pe.botonera.live.chat.catalogos"
     fun carpeta(c: Context) = File(c.cacheDir, "catalogos")
 
-    fun cartel(c: Context): Cartel {
+    const val TODO = 0
+    const val OFERTA = 1
+    const val VIVO = 2
+
+    /** El producto del cartel de oferta: el que se eligió, o el primero que haya. */
+    fun rebajado(): Producto? = Motor.tienda.productos.filter { it.hay }.let { l -> l.firstOrNull { it.id == Motor.ajustes.ofertaId } ?: l.firstOrNull() }
+
+    /** La fecha de dentro de [dias] días, como se guarda. */
+    fun fecha(dias: Int): String = ISO().format(java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, dias) }.time)
+    private fun ISO() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+
+    /** El día del aviso, en palabras. «Mañana» pasa a ser «Hoy» cuando llega, y una fecha pasada también. */
+    fun dia(): String {
+        val d = Motor.ajustes.texto("vivo_dia")
+        if (d <= fecha(0)) return "Hoy"
+        if (d == fecha(1)) return "Mañana"
+        val f = try { ISO().parse(d) } catch (_: Exception) { null } ?: return "Hoy"
+        return java.text.SimpleDateFormat("EEEE d 'de' MMMM", java.util.Locale("es", "PE")).format(f).replaceFirstChar { it.uppercase() }
+    }
+
+    /** «20:30» como «8:30 p. m.». Vacío si no se eligió hora. */
+    fun hora(): String {
+        val (h, m) = Motor.ajustes.texto("vivo_hora").split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return ""
+        return "${(h + 11) % 12 + 1}:${"%02d".format(m)} ${if (h < 12) "a. m." else "p. m."}"
+    }
+    fun usuario() = Motor.ajustes.texto("vivo_usuario").ifBlank { Motor.ajustes.usuario }.trim().removePrefix("@")
+
+    private fun pieza(tipo: Int): Pieza {
+        val s = Motor.ajustes
+        return when (tipo) {
+            OFERTA -> rebajado()?.let { Pieza.Oferta(it, if (it.id == s.ofertaId) s.ofertaPrecio else 0, s.texto("oferta_nota")) } ?: Pieza.Catalogo
+            VIVO -> Pieza.Vivo(usuario(), dia(), hora())
+            else -> Pieza.Catalogo
+        }
+    }
+
+    fun cartel(c: Context, tipo: Int = TODO): Cartel {
         val s = Motor.ajustes
         fun letra(n: String) = Typeface.createFromAsset(c.assets, "letras/$n.ttf")
         val dibujo = when (Tienda.Rubro.de(s.rubro)) { Tienda.Rubro.COMIDA -> R.drawable.ic_comida; Tienda.Rubro.ROPA -> R.drawable.ic_ropa; Tienda.Rubro.BELLEZA -> R.drawable.ic_belleza; else -> R.drawable.ic_tienda }
         return Cartel(s.textoLive("negocio_nombre"), s.textoLive("negocio_vende"), Motor.tienda.productos, FotosTienda.abre(c, s.texto("negocio_logo"), 460), s.texto("negocio_whatsapp"),
             s.textoLive("resp_lugar"), s.textoLive("resp_pago"), s.textoLive("resp_envio"), Cartel.COLORES[s.numeroLive("cartel_color").coerceIn(Cartel.COLORES.indices)],
-            Cartel.Letras(letra("titulo"), letra("texto"), letra("fuerte")), { FotosTienda.abre(c, it.foto, 900) }) { lienzo, r, color ->
+            Cartel.Letras(letra("titulo"), letra("texto"), letra("fuerte")), { FotosTienda.abre(c, it.foto, 900) }, pieza(tipo), s.numeroLive("cartel_firma") == 1) { lienzo, r, color ->
             c.getDrawable(dibujo)?.mutate()?.apply { setTint(color); bounds = Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()); draw(lienzo) }
         }
     }
@@ -81,25 +117,25 @@ object Catalogos {
         return b
     }
 
-    private fun nombre() = "Catalogo " + Producto.limpio(Motor.ajustes.textoLive("negocio_nombre")).map { if (it.isLetterOrDigit() || it == ' ' || it == '-') it else ' ' }.joinToString("").replace(Regex("\\s+"), " ").trim().ifEmpty { "de mi tienda" }
+    private fun nombre(tipo: Int) = listOf("Catalogo ", "Oferta ", "En vivo ")[tipo] + Producto.limpio(Motor.ajustes.textoLive("negocio_nombre")).map { if (it.isLetterOrDigit() || it == ' ' || it == '-') it else ' ' }.joinToString("").replace(Regex("\\s+"), " ").trim().ifEmpty { "de mi tienda" }
     private fun limpia(c: Context) = carpeta(c).apply { deleteRecursively(); mkdirs() }
 
-    fun imagenes(c: Context): List<File> {
-        val k = cartel(c); val d = limpia(c)
+    fun imagenes(c: Context, tipo: Int = TODO): List<File> {
+        val k = cartel(c, tipo); val d = limpia(c)
         return (0 until k.cuantas).map { i ->
             val b = pagina(k, i, Cartel.ANCHO.toInt())
-            File(d, nombre() + (if (k.cuantas > 1) " ${i + 1}" else "") + ".jpg").also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }; b.recycle() }
+            File(d, nombre(tipo) + (if (k.cuantas > 1) " ${i + 1}" else "") + ".jpg").also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }; b.recycle() }
         }
     }
 
-    fun pdf(c: Context): File {
-        val k = cartel(c); val d = PdfDocument()
+    fun pdf(c: Context, tipo: Int = TODO): File {
+        val k = cartel(c, tipo); val d = PdfDocument()
         try {
             for (i in 0 until k.cuantas) {
                 val g = d.startPage(PdfDocument.PageInfo.Builder((Cartel.ANCHO / 2).toInt(), (Cartel.ALTO / 2).toInt(), i + 1).create())
                 g.canvas.scale(0.5f, 0.5f); k.dibuja(g.canvas, i); d.finishPage(g)
             }
-            return File(limpia(c), nombre() + ".pdf").also { f -> f.outputStream().use { d.writeTo(it) } }
+            return File(limpia(c), nombre(tipo) + ".pdf").also { f -> f.outputStream().use { d.writeTo(it) } }
         } finally { d.close() }
     }
 
@@ -109,7 +145,7 @@ object Catalogos {
         i.type = tipo
         i.clipData = android.content.ClipData.newRawUri("", u[0]).apply { for (x in u.drop(1)) addItem(android.content.ClipData.Item(x)) }
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        c.startActivity(Intent.createChooser(i, "Enviar catálogo"))
+        c.startActivity(Intent.createChooser(i, "Enviar"))
     }
 
     /** Deja las imágenes en la galería. Desde Android 10 no pide permiso; antes, no se ofrece. */
