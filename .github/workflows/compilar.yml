@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   apk:
+    if: github.ref != 'refs/heads/build/play-api36-aab'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
