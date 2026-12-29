@@ -1,9 +1,13 @@
 name: Probar en un celular virtual
 # Se lanza a mano desde la pestaña Actions.
 on:
+  push:
+    branches: [prueba-emulador]
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  CAPTURAS_EN_REGISTRO: "1"
 jobs:
   prueba:
     runs-on: ubuntu-latest

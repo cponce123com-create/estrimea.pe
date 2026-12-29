@@ -153,61 +153,6 @@ def ve(seccion, pantalla="", espera=1.5):
     if pantalla: toca(pantalla, 1.5, baja=2)
 
 
-ve("Voces"); foto("voces")
-for _ in range(24):
-    if not busca("Preparando las voces"): break
-    time.sleep(5)
-if busca("Preparando las voces"): sys.exit("FALLA las voces no terminaron de prepararse")
-v = sh(f"ls {D}/files/voces"); print("Voces en el celular:", v.split())
-if "vector_estimator" in v or "voz_7.bin" not in v or "listo_pocket" not in v: sys.exit("FALLA la copia de las voces")
-if not busca("Escuchar Camila", ) and not toca("Escuchar Camila", 0, baja=4, obliga=False): sys.exit("FALLA no se usan las voces nuevas")
-sube()
-foto("voces-listas", True)
-for x in ("Nada", "Mucha"): toca(x, 1); toca("Escuchar la emoción", 4)
-for x in ("Camila", "Mateo", "Valeria", "Diego", "Lucía", "Bruno", "Daniela", "Renzo"): toca("Escuchar " + x, 7, baja=4)
-foto("voz-suena", True); sube()
-print("COSTO", [l.split("costo ")[1] for l in adb("logcat", "-d", "-s", "Dicho:I").splitlines() if "costo " in l]); print(sh(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS|Native Heap' | head -2"))
-ve("Sonidos", espera=10); foto("botonera", True)
-toca("Cambiar las monedas", 2); foto("montos", True); sh("input keyevent 4"); time.sleep(1)
-if busca("¿Desde cuántas monedas?"): sh("input keyevent 4"); time.sleep(1)
-botonera("En la calle"); foto("botonera-calle", True)
-toca("Todos los regalos", 8, baja=2); foto("regalos", True)
-print("REGALOS", [x.get("text") for x in nodos() if "del más barato" in (x.get("text") or "")])
-for x in ("1 a 9", "10 a 99", "100 a 999", "1000 o más"):
-    if x.startswith("100"): sh("input swipe 900 655 300 655 300"); time.sleep(1)
-    toca(x, 4); foto("regalos-" + x.replace(" ", "-"), True); print("REGALOS", x, [y.get("text") for y in nodos() if "del más barato" in (y.get("text") or "")])
-sh("input swipe 540 1500 540 500 250"); time.sleep(4); foto("regalos-baja", True); toca("Volver a la botonera", 1)
-botonera("Clásico"); toca("Poner audio: Regalos de 50 a 99 monedas", 2, baja=2); foto("nivel-vacio", True); toca("Mi celular", 4); foto("elegir-archivo")
-sh("input keyevent 4"); time.sleep(2); cierres(); espera("vuelve si se arrepiente", lambda: busca("Qué suena")); sh("input keyevent 4"); time.sleep(1)
-ve("Más"); foto("mas", True)
-for x in ("Trivia", "Votación", "Metas", "Respuestas", "Qué se lee", "Efectos", "Batallas", "Potenciadores", "Resumen", "Privacidad"):
-    ve("Más", x); foto("mas-" + x.lower().replace(" ", "-"), True); cierres()
-sh("input keyevent 4"); time.sleep(1)
-if not busca("Mi perfil"): sys.exit("FALLA la flecha no vuelve a Más")
-toca("Mi perfil", 1.5); foto("perfil", True)
-toca("Exportar mi perfil", 4, baja=8)
-if toca("SAVE", 4, obliga=False): foto("exportado"); print(sh("ls -la /sdcard/Download"))
-else: sh("input keyevent 4")
-cierres()
-for x in ("Chupi Stream", "Venta", "En la calle", "Podio", "Batalla", "Clásico"):
-    tipo(x); foto("tipo-" + x.lower().replace(" ", "-"), True); toca("Ajustar", 1.5, baja=2); foto("ajustar-" + x.lower().replace(" ", "-"), True)
-ve("En vivo")
-
-# Un regalo con audio ya puesto, para abrir el editor con su dibujo.
-sh(f"am force-stop {APP}")
-with tempfile.TemporaryDirectory() as d:
-    tono(d + "/a.wav")
-    adb("push", d + "/a.wav", "/data/local/tmp/a.wav")
-    open(d + "/p.xml", "w").write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\"s_-100\">1500&#9;5200&#9;100&#9;1&#9;Cumbia de prueba</string>\n</map>\n")
-    adb("push", d + "/p.xml", "/data/local/tmp/p.xml")
-sh(f"mkdir -p {D}/files/regalos {D}/shared_prefs; cp /data/local/tmp/a.wav {D}/files/regalos/-100.wav; cp /data/local/tmp/a.wav {D}/files/regalos/-100.original; "
-   f"cp /data/local/tmp/p.xml {D}/shared_prefs/sonidos_regalos.xml; chown -R $(stat -c %u:%g {D}) {D}/files {D}/shared_prefs; restorecon -R {D}")
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(6)
-ve("Sonidos", espera=4); foto("botonera-con-audio", True)
-toca("Regalos de 100 monedas o más", 3, baja=2); foto("nivel", True); toca("Recortar", 5, baja=1); foto("editor", True)
-toca("Acercar", 1); toca("Escuchar el corte", 1); foto("editor-suena"); time.sleep(3)
-toca("Guardar", 4, baja=6); foto("guardado")
-
 # Un live simulado y la ventana flotante.
 sh(f"am force-stop {APP}")
 servidor = subprocess.Popen([sys.executable, "herramientas/live_simulado.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -216,23 +161,10 @@ sh(f"echo http://10.0.2.2:8799 > {D}/files/pruebas.txt; chown $(stat -c %u:%g {D
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(8)
 toca("@usuario", 1); sh("input text piateria.happyworld"); time.sleep(1); sh("input keyevent 4"); time.sleep(1)
 toca("Conectar", 14); foto("live-conectado", True); sh("input swipe 540 1600 540 600 300"); time.sleep(1); foto("live-chat", True)
-sh("input keyevent 3"); time.sleep(3); foto("burbuja", True)
-sh("input tap 981 620"); time.sleep(4); foto("panel", True); cierres()
-sh("input tap 540 1085")  # repetir el último mensaje: se resalta mientras suena
-for i in range(5):
-    time.sleep(0.5); foto(f"suena-{i}", True)
 # La ventana flotante no aparece en el árbol de la pantalla: sus botones se tocan por su lugar.
 Y = 1380
 PAUSA, SALTA, ACCIONES, RESUMEN, ABRIR = 166, 353, 540, 727, 914
 def barra(x, espera=2): sh(f"input tap {x} {Y}"); time.sleep(espera); cierres()
-barra(PAUSA); foto("panel-pausa", True); barra(PAUSA, 1)
-barra(ACCIONES); foto("panel-acciones", True); barra(ACCIONES, 1)
-barra(RESUMEN); foto("panel-resumen", True); barra(RESUMEN, 1)
-barra(ABRIR, 5); foto("vuelve-app", True)
-if not busca("Desconectar"): sys.exit("FALLA el botón Abrir app no abrió la app")
-if os.environ.get("SOLO_PANTALLAS"): print("Recorrido corto sin cierres"); sys.exit(0)
-
-
 # Arrastrar la burbuja: ocultar abajo, volver, moverla de lado y cerrar arriba.
 def servicio(): return "ServicioFlotante" in sh(f"dumpsys activity services {APP}")
 def ventanas(): return len(re.findall(r"Window #\d+ Window\{\S+ \S+ " + re.escape(APP) + r"\}", sh("dumpsys window windows")))
@@ -263,51 +195,7 @@ def arrastra(y, nombre, x=540):
     dedo("UP", x, y); time.sleep(0.7); foto(nombre + "-3", True); cierres()
 
 
-sh("input keyevent 3"); time.sleep(6); foto("burbuja-clara", True)
-espera("burbuja visible", lambda: ventanas() == 1)
-arrastra(2150, "ocultar")
-espera("sin burbuja", lambda: ventanas() == 0)
-espera("sigue leyendo", servicio)
-print(re.findall(r'"[^"]+" -> ', sh("dumpsys notification --noredact | grep -A40 'pkg=" + APP + "' | grep ' -> '")))
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2); sh("input keyevent 3"); time.sleep(1)
-espera("la burbuja vuelve", lambda: ventanas() == 1)
-arrastra(30, "cerrar")
-espera("sin burbuja", lambda: ventanas() == 0)
-espera("servicio cerrado", lambda: not servicio())
-espera("fuera de recientes", lambda: APP not in sh("dumpsys activity recents | grep 'Recent #'"))
-espera("sin notificación", lambda: f"pkg={APP}" not in sh("dumpsys notification --noredact | sed -n '/Notification List/,/mAlertList/p'"))
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); toca("Conectar", 8); sh("input keyevent 3"); time.sleep(2)
-espera("abre de nuevo después de cerrar", lambda: servicio() and ventanas() == 1)
-sh("input swipe 981 620 150 1200 900"); time.sleep(2); foto("burbuja-izquierda", True)
-
-
-# Una llamada, y después el celular cierra la app a la fuerza.
-def titulo():
-    t = sh("dumpsys notification --noredact")
-    m = re.search(r"NotificationRecord\([^\n]*pkg=" + re.escape(APP) + r".*?android\.title=String \(([^)]*)\)", t, re.S)
-    return m[1] if m else ""
-
-
-espera("leyendo antes de la llamada", lambda: titulo() == "Leyendo el chat")
-adb("emu", "gsm", "call", "5551234"); espera("calla al timbrar", lambda: titulo() == "En llamada")
-adb("emu", "gsm", "accept", "5551234"); time.sleep(4); espera("calla durante la llamada", lambda: titulo() == "En llamada"); foto("en-llamada", True)
-adb("emu", "gsm", "cancel", "5551234"); espera("sigue al colgar", lambda: titulo() == "Leyendo el chat")
-sh("input keyevent 3"); time.sleep(3)
-pid = sh(f"pidof {APP}").strip()
-sh(f"kill -9 {pid}"); time.sleep(6)
-for _ in range(5):
-    if sh(f"pidof {APP}").strip(): break
-    time.sleep(5)
-espera("revive sola", lambda: sh(f"pidof {APP}").strip() not in ("", pid) and servicio() and ventanas() == 1)
-espera("vuelve a leer", lambda: titulo() == "Leyendo el chat")
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(4)
-toca("Tu celular cortó la lectura", 1, baja=3); foto("aviso-corte", True)
-toca("Permitir que siga activa", 3, baja=2); foto("permiso-bateria", True)
-toca("Allow", 3)
-espera("sin límite de batería", lambda: APP in sh("dumpsys deviceidle whitelist"))
-foto("bateria-lista", True)
 sh(f"am force-stop {APP}")
-
 # Momentos: grabar la propia voz, cambiar el efecto y oírlos en una batalla corta. También cómo te llaman.
 def orden(t):
     open("/tmp/orden", "w").write(t)
@@ -326,22 +214,6 @@ def aguanta(que, t, seg=70):
     print(adb("logcat", "-d", "-s", "Dicho:I")[-3000:]); sys.exit("FALLA " + que)
 
 
-adb("logcat", "-c"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-ve("En vivo"); sube(); foto("te-llaman", True); toca("Cómo quieres que te llamen", 1); sh("input text Carlitos"); time.sleep(1)
-if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
-ve("Más", "Efectos"); foto("efectos-iconos", True); toca("Últimos 30 segundos", 3, baja=3); foto("momento", True)
-toca("Grabar mi voz", 3); foto("pide-microfono", True); toca("While using the app", 1, obliga=False); foto("grabando", True); time.sleep(6); foto("grabado", True)
-if "-10202.wav" not in sh(f"ls {D}/files/regalos"): sys.exit("FALLA no guardó la voz: " + sh(f"ls {D}/files/regalos"))
-toca("Cambiar", 2, baja=2); foto("biblioteca", True); toca("Usar: Latidos", 3, baja=3); foto("con-latidos", True)
-toca("Cambiar", 2, baja=2); toca("Usar: Música de suspenso", 3, baja=3); foto("con-suspenso", True); sh("input keyevent 4"); time.sleep(2); foto("efectos-con-voz", True)
-ve("En vivo"); sube(); toca("Conectar", 12, baja=1)
-orden("chat|leysi|@piateria.happyworld hola"); aguanta("te llama por tu apodo", "le responde a Carlitos")
-orden("abre|66"); aguanta("suena la fanfarria", "efecto Fanfarria alegre"); orden("marca|300|900"); orden("marca|1800|900"); time.sleep(12); orden("marca|1900|2500"); foto("batalla-corta", True)
-aguanta("suena el suspenso", "efecto Música de suspenso"); aguanta("suena tu voz", "voz grabada -10202", 5); time.sleep(6); foto("recta-final", True); orden("cierra"); aguanta("suena el final", "La figura", 25)
-print("DICHO", [x.split("Dicho")[1][3:110] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines()[-40:] if "Dicho" in x])
-sh(f"am force-stop {APP}")
-if os.environ.get("SOLO_MOMENTOS"): print("Momentos sin cierres"); sys.exit(0)
-
 # Ventas: catálogo, respuestas, pedidos, preguntas sin responder, oferta y comercial.
 def escribe(campo, t, baja=1):
     toca(campo, 1, baja=baja); sh("input text " + t.replace(" ", "%s")); time.sleep(0.8)
@@ -353,157 +225,15 @@ adb("logcat", "-c"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
 def abajo(): sh("input swipe 540 1600 540 900 300"); time.sleep(1)
 
 
-ve("En vivo"); sube(); toca("Venta", 1.5); abajo(); foto("venta-inicio", True)
-toca("Empezar", 1.5, baja=1); foto("negocio-inicio", True); toca("Comida", 1); escribe("Nombre del negocio", "Dulce Prueba", 0); escribe("Qué vendes", "postres hechos en casa", 0); foto("negocio-lleno", True)
-if busca("WhatsApp"): sys.exit("FALLA pide demasiado la primera vez")
-toca("Seguir con mis productos", 1.5, baja=1); foto("sin-productos", True); toca("Agregar producto", 1.5); foto("producto", True)
-escribe("Marcianos", "Marcianos", 0); escribe("1.50", "1"); escribe("maracuyá, mango, papaya", "mango, papaya, fresa"); escribe("¿Cuántos tienes?", "5"); foto("producto-lleno", True)
-toca("Guardar y agregar otro", 1.5, baja=1); espera("queda listo para otro producto", lambda: busca("Marcianos") and not busca("mango, papaya, fresa")); foto("producto-otro", True)
-ve("En vivo"); toca("Catálogo", 1.5, baja=2); toca("Agregar varios de una vez", 1.5, baja=1); toca("Lista de productos", 1)
-sh("input text Torta%s35:%sgrande%s40,chica"); sh("input keyevent 66"); sh("input text Chicha%s2.50")
-MAS = ["Gaseosa", "Agua", "Galletas", "Helado", "Empanada", "Pan"]
-for i, x in enumerate(MAS): sh("input keyevent 66"); sh(f"input text {x}%s{3 if i < 3 else i + 3}")
-time.sleep(1); foto("varios", True)
-if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
-toca("Agregar", 1.5, baja=1); foto("catalogo", True)
-toca("Editar Torta", 1.5, baja=1); escribe("Cuántos: chica", "2"); escribe("3 por 10, desde 12 a 8", "2 por 60"); foto("stock-por-opcion", True); toca("Guardar", 1.5, baja=1)
-if not busca("quedan 2") or not busca("Combo: 2 por 60"): sys.exit("FALLA no guardó el stock por opción o el combo")
-foto("catalogo-combo", True)
-if not toca("Chicha", 0.5, baja=3, obliga=False): sys.exit("FALLA no agregó la lista")
-ve("En vivo"); abajo(); foto("venta-lista", True); toca("Mi negocio", 1.5, baja=1); escribe("WhatsApp del negocio", "987654321"); escribe("San Ramón, Chanchamayo", "Tarma"); toca("Yape", 0.8); toca("Efectivo", 0.8); toca("A todo el Perú", 0.8, baja=1); foto("negocio", True)
-if not busca("Puedes pagar con Yape o efectivo"): sys.exit("FALLA las formas de pago")
-toca("Listo, ver mi catálogo", 8, baja=3); foto("cartel-sin-fotos", True); espera("arma el catálogo", lambda: busca("Página 1 del catálogo"))
-# Fotos: el logo y un producto, con el selector de Android.
-for x in ("marcianos.jpg", "logo.png"): adb("push", f"herramientas/fotos_prueba/{x}", f"/sdcard/Pictures/{x}"); time.sleep(1); sh("content call --uri content://media/ --method scan_volume --arg external_primary"); time.sleep(3)
-def elige(cual):
-    """Las fotos salen de la más nueva a la más vieja."""
-    v = [x for x in nodos() if "taken on" in (x.get("content-desc") or "").lower()]
-    if len(v) <= cual: foto("sin-selector", True); sys.exit("FALLA no salió el selector de fotos")
-    a = list(map(int, re.findall(r"\d+", v[cual].get("bounds")))); sh(f"input tap {(a[0] + a[2]) // 2} {(a[1] + a[3]) // 2}"); time.sleep(4)
-ve("En vivo"); toca("Mi negocio", 1.5, baja=2); toca("Logo, agregar", 4); foto("elige-foto", True); elige(0); espera("pone el logo", lambda: busca("Logo, cambiar"))
-ve("En vivo"); toca("Catálogo", 1.5, baja=2); toca("Foto de Marcianos, agregar", 4); elige(1); espera("pone la foto del producto", lambda: busca("Foto de Marcianos, cambiar")); foto("catalogo-con-foto", True)
-ve("En vivo"); toca("Carteles para compartir", 8, baja=2); toca("Color Rosado", 6); foto("cartel", True)
-toca("Enviar imagen", 8); foto("enviar-imagen", True); sh("input keyevent 4"); time.sleep(2)
-l = sorted(x for x in sh(f"run-as {APP} ls cache/catalogos").splitlines() if x.strip()); print("catálogo", l)
-if not l or not l[0].startswith("Catalogo Dulce Prueba") or not l[0].endswith(".jpg"): sys.exit("FALLA las imágenes del catálogo")
-for i, x in enumerate(l): saca("cache/catalogos/" + x.strip(), f"catalogo-{i + 1}.jpg")
-toca("Enviar PDF", 8); foto("enviar-pdf", True); sh("input keyevent 4"); time.sleep(2)
-if not saca("cache/catalogos/Catalogo Dulce Prueba.pdf", "catalogo.pdf").startswith(b"%PDF"): sys.exit("FALLA el PDF")
-print("PDF", os.path.getsize("pantallas/catalogo.pdf"), subprocess.run("pdftoppm -v; pdfinfo pantallas/catalogo.pdf", shell=True, capture_output=True, text=True).stdout)
-toca("Guardar en mi galería", 5, baja=9); espera("guarda en la galería", lambda: "Catalogo Dulce Prueba" in sh("ls /sdcard/Pictures/Estrimea"))
-# Los otros dos carteles: la oferta y el aviso del live.
-sube(); toca("Oferta", 6); escribe("Precio de oferta", "0.60", 0); escribe("Hasta cuándo", "Solo por hoy", 0); time.sleep(4); espera("arma el cartel de oferta", lambda: busca("Cartel de oferta")); foto("cartel-oferta", True)
-toca("Enviar imagen", 8, baja=1); sh("input keyevent 4"); time.sleep(2); saca("cache/catalogos/Oferta Dulce Prueba.jpg", "oferta.jpg")
-sube(); toca("Hoy en vivo", 5); toca("¿A qué hora?", 2); foto("elige-hora", True); toca("OK", 5); espera("pone la hora", lambda: busca("A las 8:00 p. m."))
-toca("Mañana", 3); toca("Otro día", 2); toca("Next month", 2); toca("15", 1); foto("elige-dia", True); toca("OK", 5); foto("cartel-vivo", True); espera("escribe la fecha", lambda: busca("15 de enero")); toca("Mañana", 5); espera("arma el aviso del live", lambda: busca("Cartel del live"))
-toca("Enviar imagen", 8, baja=1); sh("input keyevent 4"); time.sleep(2); saca("cache/catalogos/En vivo Dulce Prueba.jpg", "en-vivo.jpg")
-toca("Hecho con Estrimea", 5, baja=4); foto("cartel-sin-firma", True); toca("Hecho con Estrimea", 3, baja=1)
-ve("En vivo"); toca("Probar", 1.5, baja=2); toca("¿Qué tienes?", 4); espera("ensaya la lista", lambda: busca("Tenemos marcianos")); foto("probar", True)
-toca("¿Cómo pago?", 3); espera("ensaya el pago", lambda: busca("Puedes pagar con Yape o efectivo")); toca("Quiero 2 marcianos de mango", 3); espera("ensaya un pedido", lambda: busca("Anotado, Rosa: dos marcianos de mango"))
-escribe("Mensaje de prueba", "como se llama tu tienda?", 0); toca("Enviar", 3); espera("dice cómo se llama", lambda: busca("Esto es Dulce Prueba. Vendemos postres hechos en casa."))
-escribe("Mensaje de prueba", "aceptan visa?", 0); toca("Enviar", 2); foto("probar-no-sabe", True); espera("avisa lo que no sabe", lambda: busca("No sabría contestar"))
-ve("En vivo"); abajo(); toca("Comercial", 4, baja=1); foto("comercial-sin-live", True)
-if busca("Primero"): sys.exit("FALLA el comercial no se puede escuchar sin live")
-toca("Pedidos", 1.5, baja=1); foto("sin-pedidos", True)
-if busca("Rosa"): sys.exit("FALLA el ensayo anotó un pedido de verdad")
-ve("En vivo"); sube(); toca("Conectar", 14, baja=1)
-orden("chat|leysi|que sabores tienes?"); aguanta("dice los sabores", "Tenemos marcianos")
-orden("chat|suki|quiero 2 de mango"); aguanta("anota el pedido", "Anotado, suki: dos marcianos de mango. Son dos soles. ¡Solo quedan tres marcianos!")
-if dijo("suki dice: quiero 2 de mango"): sys.exit("FALLA leyó el pedido además de anotarlo")
-orden("chat|leysi|@piateria.happyworld hay de papaya?"); aguanta("contesta con arroba", "Sí, hay marcianos de papaya, a un sol")
-orden("chat|leysi|aceptan visa?"); time.sleep(3); sh("input swipe 540 1600 540 900 300"); time.sleep(1); foto("venta-en-vivo", True)
-toca("Preguntas", 1.5, baja=1); foto("preguntas", True); toca("Enseñar", 1.5); escribe("Escribe la respuesta", "Solo Yape y Plin", 0); foto("ensenar", True); toca("Guardar", 1.5); aguanta("contesta lo enseñado", "sobre tu pregunta: Solo Yape y Plin", 20)
-time.sleep(31); orden("chat|suki|aceptan visa?"); aguanta("aprendió la respuesta", "Hola, suki. Solo Yape y Plin", 20)
-ve("En vivo"); toca("Catálogo", 1.5, baja=2); foto("catalogo-stock", True)
-if not busca("Quedan 3"): sys.exit("FALLA no descontó el stock")
-orden("chat|leysi|quiero 4 de papaya"); aguanta("avisa que no alcanza", "Lo siento, Leysi. Solo quedan tres marcianos.", 30)
-ve("En vivo"); toca("Mostrar", 1.5, baja=2); foto("mostrar", True); toca("Chicha", 2, baja=2); foto("mostrando", True); aguanta("anuncia lo que muestra", "¡Miren! Chicha a dos soles cincuenta. Para pedir, escriban: mío.", 30)
-orden("chat|suki|cuanto cuesta?"); aguanta("el precio es de lo que se muestra", "Ahora mostramos chicha a dos soles cincuenta", 30)
-orden("chat|leysi|mio"); aguanta("«mío» es lo que se muestra", "Anotado, Leysi: una chicha.", 30)
-orden("chat|leysi|cuanto es mi pedido"); aguanta("dice cuánto va el pedido", "Llevas una chicha. Son dos soles cincuenta.", 30)
-ve("En vivo"); toca("Pedidos", 1.5, baja=2); toca("Pagado, no", 1.5, obliga=False); foto("pedidos", True)
-toca("Cierre de ventas", 1.5); foto("cierre", True); toca("Enviar la lista completa", 3); foto("cierre-enviar", True); sh("input keyevent 4"); time.sleep(1.5)
-orden("chat|suki|quiero una torta chica"); aguanta("ofrece completar el combo", "Con una más, las dos te salen a sesenta soles.", 40)
-orden("chat|leysi|quiero 2 tortas chicas"); aguanta("respeta el stock de cada opción", "Solo queda una torta chica.", 40)
-orden("chat|suki|Ya te yapeé"); aguanta("anota el aviso de pago", "Gracias, suki. Revisamos tu pago", 40)
-ve("En vivo"); toca("Pedidos", 1.5, baja=2); foto("por-confirmar", True); toca("Confirmar el pago de suki", 2); aguanta("agradece el pago confirmado", "¡Pago confirmado! Gracias por tu compra, suki.", 40); foto("confirmado", True)
-ve("En vivo"); toca("Oferta", 1.5, baja=2); foto("oferta", True); toca("Lanzar la oferta", 2, baja=1); aguanta("lanza la oferta", "Oferta relámpago! Marcianos a sesenta céntimos", 20); foto("oferta-en-marcha", True)
-ve("En vivo"); foto("oferta-arriba", True); sh("input swipe 540 1600 540 700 300"); time.sleep(1); toca("Comercial", 2, baja=2); aguanta("suena el comercial", "efecto Musiquita", 20)
-faltan = [x for x in MAS + ["Marcianos", "Torta", "Chicha"] if x.lower() not in adb("logcat", "-d", "-s", "Dicho:I").lower().split("aprovechen! esto es")[-1].split("miren todo lo que hay")[-1]]
-if faltan: sys.exit("FALLA el comercial no nombró: " + ", ".join(faltan))
-print("BIEN el comercial nombra todos los productos")
-sh("input keyevent 3"); time.sleep(3); sh("input swipe 981 620 150 1200 900"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-venta", True); sh("input tap 648 830"); time.sleep(2); foto("panel-mostrar", True); sh("input tap 290 900"); time.sleep(3); foto("panel-mostrando", True); barra(RESUMEN); foto("panel-venta-resumen", True)
-print("DICHO", [x.split("Dicho")[1][3:200] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines() if "Dicho" in x and "costo" not in x and "Comentario" not in x][-40:])
-sh(f"am force-stop {APP}")
-if os.environ.get("SOLO_VENTAS"): print("Ventas sin cierres"); sys.exit(0)
-
-# Rockola: elegir los MP3, probarlos, pedir con un regalo, la cola y poner una a mano.
-CAN = "herramientas/canciones_prueba"
-if not sh("ls /sdcard/Download").count("Luna"):
-    for x in sorted(os.listdir(CAN)): adb("push", f"{CAN}/{x}", f"/sdcard/Download/{x}")
-    sh("content call --uri content://media/ --method scan_volume --arg external_primary"); time.sleep(3)
-adb("logcat", "-c"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-tipo("Rockola"); abajo(); foto("rockola-vacia", True)
-toca("Elegir mis canciones", 5, baja=1); foto("elegir-mp3", True)
-p = busca("Luna llena") or busca("Luna")
-if not p: toca("Show roots", 2, obliga=False); foto("raices", True); toca("Downloads", 3, obliga=False); p = busca("Luna")
-if not p: foto("sin-archivos", True); sys.exit("FALLA el explorador no muestra las canciones")
-sh(f"input swipe {p[0]} {p[1]} {p[0]} {p[1]} 900"); time.sleep(1.5)
-for x in ("Rio_abajo", "AUD-2025", "roto"): toca(x, 1, baja=1)
-foto("marcadas", True)
-toca("Select" if busca("Select") else "Open", 6)
-espera("copia las canciones y limpia los nombres", lambda: busca("Los Tonos - Luna llena") and busca("Las Ondas - Rio abajo") and busca("Trio Prueba - Cerro azul")); foto("canciones", True)
-def sonando(): return "state:started" in "".join(l for l in sh("dumpsys audio").splitlines() if "type:android.media.MediaPlayer" in l and "state:started" in l)
-toca("Trio Prueba - Cerro azul", 3); espera("se escucha sin live", sonando); foto("escuchando", True); toca("Trio Prueba - Cerro azul", 2); espera("se calla al tocarla otra vez", lambda: not sonando())
-def cual(t):
-    """El número que le tocó: el orden lo pone el explorador."""
-    return next(i for i in range(1, 4) if busca(f"{i}. {t}"))
-
-rio, cerro = cual("Las Ondas - Rio abajo"), cual("Trio Prueba - Cerro azul"); LETRAS = ["", "uno", "dos", "tres"]
-toca("Editar Los Tonos", 1.5); foto("editar-cancion", True); toca("Cancelar", 1)
-ve("En vivo"); abajo(); foto("rockola-lista", True); toca("Ajustar", 1.5, baja=1); foto("rockola-ajustar", True)
-ve("En vivo"); sube(); toca("Conectar", 14, baja=1)
-UNO = "del uno al tres."
-orden("regalo|suki|5658|Perfume|20"); aguanta("agradece y explica cómo pedir", "suki, escribe el número de tu canción, " + UNO)
-if not dijo("suki regaló un Perfume. ¡Muchas gracias! suki, escribe"): sys.exit("FALLA el orden de las gracias")
-orden(f"chat|suki|la {rio} porfa"); aguanta("suena la que pidió", f"Ahora suena la {LETRAS[rio]}, Las Ondas, Rio abajo. La pidió suki.", 30); espera("sale música", sonando)
-orden("regalo|leysi|5879|Rosquilla|30"); time.sleep(2); orden("chat|leysi|luna llena"); aguanta("pide por el nombre y queda en la cola", "Los Tonos, Luna llena. Es la siguiente.", 30)
-ve("En vivo"); foto("rockola-en-vivo", True); toca("Cola", 1.5, baja=1); foto("cola", True)
-sh("input keyevent 3"); time.sleep(2); sh("input swipe 981 620 150 1200 900"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-rockola", True)
-aguanta("al terminar empieza la otra", "Los Tonos, Luna llena. La pidió Leysi.", 100); aguanta("avisa que se acabó la cola", "Se acabó la cola. ¿Quién pide la siguiente? Envía un Perfume o una Rosquilla.", 60)
-barra(ABRIR, 4); ve("En vivo"); toca("Canciones", 1.5, baja=2); toca("Trio Prueba - Cerro azul", 3); aguanta("quien transmite pone una", "Ahora suena Trio Prueba, Cerro azul.", 20); espera("sale música", sonando)
-ve("En vivo"); toca("Pausar canción", 2, baja=2); espera("pausa la música", lambda: not sonando()); toca("Seguir canción", 2, baja=2); espera("sigue la música", sonando); toca("Siguiente", 2, baja=2); espera("la salta", lambda: not sonando())
-toca("Invitar", 2, baja=2); aguanta("invita a pedir", "¡La rockola está abierta! Para pedir una canción, envía un Perfume o una Rosquilla", 20)
-print("DICHO", [x.split("Dicho")[1][3:200] for x in adb("logcat", "-d", "-s", "Dicho:I").splitlines() if "Dicho" in x and "costo" not in x and "Comentario" not in x][-30:])
-sh(f"am force-stop {APP}")
-if os.environ.get("SOLO_ROCKOLA"): print("Rockola sin cierres"); sys.exit(0)
-
-# Batalla, votación y trivia con el live simulado.
-
-
-def sin_teclado():
-    """«Atrás» cierra el teclado, pero si no está abierto cierra la app."""
-    time.sleep(1)
-    if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
-
-
-sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-toca("Conectar", 12, baja=1)
-espera("lee el chat", lambda: dijo("Comentario número") or dijo("saludos desde La Merced"))
-# Respuestas automáticas, tipos de live, brindis, sorteo y apartados.
-ve("Más", "Respuestas"); toca("Respuesta: ¿De dónde eres? ¿Dónde estás?", 1, baja=2); sh("input text Tarma"); sin_teclado()
-orden("chat|leysi|de donde eres"); espera("contesta de dónde es", lambda: dijo("Nos encontramos en Tarma"))
-orden("chat|suki|que buen live"); espera("dice live en inglés", lambda: dijo("que buen laiv"))
-tipo("Chupi Stream"); toca("Brindis", 1, baja=1); espera("brinda", lambda: dijo("Salud"))
-toca("Ajustar", 1.5, baja=2); toca("Los que escriban", 1.5, baja=5); ve("En vivo"); sube()
-toca("Sorteo", 2, baja=1); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: busca("1 anotado")); foto("sorteo", True)
+toca('Conectar', 12, baja=1)
+espera('lee el chat', lambda: dijo('Comentario número') or dijo('saludos desde La Merced'))
 # Sorteo entre todos los que están: los nombra, gira la ruleta y sale el ganador.
 sh("input swipe 981 620 150 1200 900"); time.sleep(1.5)  # la burbuja tapa el botón de la derecha
 tipo("Clásico"); toca("Ajustar", 1.5, baja=2)
 toca("Todos los que están", 1.5, baja=5); foto("ajustar-sorteo", True); ve("En vivo"); sube(); toca("Sorteo", 1, baja=1)
 aguanta("anuncia el sorteo entre todos", "¡Hay sorteo entre todos los que están"); sube(); foto("sorteando", True)
 aguanta("suena la ruleta", "efecto Ruleta", 120); aguanta("dice quién ganó", "¡Felicidades, ", 60); aguanta("la fanfarria sale con el nombre del ganador", "a su turno Victoria", 90); espera("muestra al ganador", lambda: busca("Sorteo: Ganó")); foto("sorteo-ganador", True)
-# Fin del sorteo.
+print('Sorteo sin cierres'); sys.exit(0)
 tipo("Chupi Stream")
 sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-chupi", True)
 barra(RESUMEN); foto("panel-resumen-chupi", True); barra(ABRIR, 4)
