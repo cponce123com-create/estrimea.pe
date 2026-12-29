@@ -498,7 +498,9 @@ tipo("Chupi Stream"); toca("Brindis", 1, baja=1); espera("brinda", lambda: dijo(
 toca("Ajustar", 1.5, baja=2); toca("Los que escriban", 1.5, baja=5); ve("En vivo"); sube()
 toca("Sorteo", 2, baja=1); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: busca("1 anotado")); foto("sorteo", True)
 # Sorteo entre todos los que están: los nombra, gira la ruleta y sale el ganador.
-tipo("Clásico"); toca("Ajustar", 1.5, baja=2); toca("Todos los que están", 1.5, baja=5); foto("ajustar-sorteo", True); ve("En vivo"); sube(); toca("Sorteo", 1, baja=1)
+tipo("Clásico"); time.sleep(3); toca("Ajustar", 1.5, baja=2)
+if not busca("Volver"): toca("Ajustar", 1.5, baja=2)
+toca("Todos los que están", 1.5, baja=5); foto("ajustar-sorteo", True); ve("En vivo"); sube(); toca("Sorteo", 1, baja=1)
 aguanta("anuncia el sorteo entre todos", "¡Hay sorteo entre todos los que están en el live!"); sube(); foto("sorteando", True)
 aguanta("suena la ruleta", "efecto Ruleta", 120); aguanta("dice quién ganó", "¡Felicidades, ", 60); espera("muestra al ganador", lambda: busca("Sorteo: Ganó")); foto("sorteo-ganador", True)
 # Fin del sorteo.
