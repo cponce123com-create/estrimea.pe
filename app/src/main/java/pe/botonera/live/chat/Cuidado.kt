@@ -76,13 +76,14 @@ object Privacidad {
     const val CREDITO = "Se generan en tu celular con Pocket TTS, de Kyutai (CC BY 4.0), e imitan grabaciones de voluntarios peruanos publicadas por Google en OpenSLR 73 (CC BY-SA 4.0). Los nombres son inventados. No las uses para engañar ni para hacerte pasar por otra persona."
 
     private val PARTES = listOf(
-        "En tu celular" to "Los comentarios, los nombres y las fotos del chat se usan mientras lees el live y no se guardan ni se envían a nadie. " +
+        "En tu celular" to "La app procesa comentarios, nombres y fotos del chat para acompañar el live. Algunas preguntas, pedidos y datos de batallas pueden guardarse en tu dispositivo. " +
             "Tu tienda, sus pedidos, las fotos que elijas y tus canciones se guardan solo aquí; el catálogo sale cuando tú lo compartes. " +
             "Tus ajustes, tus audios y la lista de personas en silencio se quedan aquí, igual que los resultados de tus batallas y un registro técnico de las últimas, que solo sale si tú lo exportas. También los pedidos y las preguntas del modo Venta: solo salen si tú compartes la lista. El micrófono solo se enciende cuando lo tocas para grabar tu voz, y lo que grabas se queda en tu celular. Las voces naturales se generan sin internet; las del celular dependen de su propio motor de voz.",
         "Con quién se conecta" to "Con TikTok, para recibir el chat, los regalos y las fotos. Con Euler Stream, un servicio externo que firma la conexión: recibe el número de la sala del live y tu llave, si pusiste una. " +
             "Como en cualquier página web, ambos ven tu dirección de internet. No se pide tu contraseña de TikTok.",
         "Si entraste con PIN" to "Quien administra la app ve el usuario que escribiste, si tocaste «Seguir», el modelo de tu celular, la versión, y cuándo y cuántas veces la abriste. " +
             "Sirve para dar o pausar el acceso. Se guarda en un servidor alojado en Render y Neon. Puedes pedirle que borre tus datos; al hacerlo, pierdes el acceso.",
+        "Consultas de privacidad" to "Escríbenos a elcarloponce@gmail.com para consultas o solicitudes sobre tus datos. Los plazos de conservación de servicios externos dependen de sus políticas.",
         "Las voces" to CREDITO,
         "TikTok" to "Strimea.pe es independiente. No pertenece a TikTok ni está aprobada por ellos.")
 
