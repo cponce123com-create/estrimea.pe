@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   apk:
-    if: github.ref != 'refs/heads/build/play-api36-aab' && github.ref != 'refs/heads/play/strimea-nombre-031'
+    if: github.ref != 'refs/heads/build/play-api36-aab' && github.ref != 'refs/heads/play/strimea-nombre-031' && github.ref != 'refs/heads/play/capturas-strimea-031'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
