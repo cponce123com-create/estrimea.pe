@@ -13,6 +13,16 @@ PARA EMPEZAR
 MIENTRAS TRANSMITES
 Deja abierta la ventana negra. Al cerrarla, se apagan las alertas.
 
+BATALLAS, VENTAS Y RULETA
+Cada una tiene su pestaña en el panel.
+- Batallas: el marcador sale solo cuando entras a una. "Ver una de prueba" te
+  muestra cómo queda.
+- Ventas: agrega tus productos, activa "Vender en este live" y toca Mostrar en
+  lo que estás enseñando. Los pedidos que escriban en el chat se anotan solos.
+  Un pago solo cuenta cuando tú tocas Pagado.
+- Ruleta: escribe las opciones y gírala tú, o que gire con un regalo.
+Si ya tenías puesto el enlace en LIVE Studio u OBS, no hay que cambiarlo.
+
 TUS VIDEOS
 Lo que mejor funciona es WebM con fondo transparente. Si tienes un MP4 con fondo
 verde, súbelo y activa "Quitar el fondo verde del video".

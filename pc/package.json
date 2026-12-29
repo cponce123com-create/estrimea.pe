@@ -1,11 +1,11 @@
 {
   "name": "estrimea-pc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Estrimea para Windows: alertas con video, sonido y voz para TikTok LIVE Studio y OBS",
   "scripts": {
-    "test": "node --test pruebas/*.test.js",
+    "test": "node --test --test-force-exit --test-timeout=60000 pruebas/*.test.js",
     "armar": "node armar.mjs"
   },
   "devDependencies": {

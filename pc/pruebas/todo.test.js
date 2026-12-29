@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,11 +15,13 @@ import { paraVoz, tieneGroseria, nombreLimpio } from '../src/texto.js';
 const aqui = path.dirname(new URL(import.meta.url).pathname), espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function hasta(f, que, ms = 8000) { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) assert.fail('No pasó: ' + que); await espera(30); } }
 
+const abiertos = []; after(() => abiertos.forEach((p) => p.kill('SIGKILL')));
 /** Abre el programa de verdad, con su carpeta de datos aparte. */
 async function abre(tik, carpeta, puerto) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'base-'));
   fs.mkdirSync(path.join(base, 'efectos')); fs.writeFileSync(path.join(base, 'efectos', 'lista.txt'), 'brillo\tBrillo\t10\n'); fs.symlinkSync(path.join(aqui, '../web'), path.join(base, 'web'));
   const p = spawn(process.execPath, [path.join(aqui, '../src/principal.js')], { env: { ...process.env, ESTRIMEA_BASE: base, ESTRIMEA_DATOS: carpeta, ESTRIMEA_CALLADA: '1', ESTRIMEA_PUERTO: String(puerto), ESTRIMEA_CORTO: String(puerto + 1), ESTRIMEA_PRUEBA: JSON.stringify(tik.puntos) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  abiertos.push(p);
   const x = { p, dir: `http://127.0.0.1:${puerto}`, sale: '' }; p.stdout.on('data', (d) => x.sale += d); p.stderr.on('data', (d) => x.sale += d);
   x.pide = (r, c, h = {}) => fetch(x.dir + '/api/' + r, c === undefined ? { headers: h } : { method: 'POST', headers: { 'x-estrimea': '1', ...h }, body: typeof c === 'string' || Buffer.isBuffer(c) ? c : JSON.stringify(c) });
   await hasta(() => x.pide('hola').then((r) => r.ok, () => false), 'abrir');
@@ -122,5 +124,52 @@ test('si el motor de voz se cae, las alertas siguen', async () => {
   await x.pide('prueba', { id: 'n100' });
   const a = await hasta(() => c.find((e) => e.t === 'alerta'), 'alerta sin voz');
   assert.equal(a.animacion, 'corona'); assert.equal((await fetch(x.dir + '/voz/' + a.voz)).status, 404);
+  await x.cierra(); tik.cierra();
+});
+
+test('batalla, ruleta y ventas en un live', async () => {
+  const tik = await abreTikTok(), carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'datos-'));
+  let x = await abre(tik, carpeta, 23140);
+  const m = await x.capa(), p = await x.capa(''), de = (t) => m.filter((a) => a.t === t), dichos = () => de('dicho').map((d) => d.texto), negocio = () => p.findLast((e) => e.t === 'negocio');
+  await x.pide('ajustes', { venta: { activa: true, lugar: 'San Ramón', cada: 0 }, ruleta: { porRegalo: true, monedas: 50, opciones: 'Bailar\nCantar' } });
+  await x.pide('negocio', { negocio: 'Dulce Lu', rubro: 'comida' });
+  assert.equal((await (await x.pide('varios', { texto: 'Mini donas 1.50: chocolate, vainilla\nTorta 45' })).json()).cuantos, 2);
+  const donas = (await hasta(() => negocio()?.productos.length === 2 && negocio(), 'catálogo')).productos[0];
+  assert.deepEqual([donas.nombre, donas.precio, donas.opciones.map((o) => o.nombre)], ['Mini donas', 150, ['chocolate', 'vainilla']]);
+  await x.pide('producto', { id: donas.id, nombre: 'Mini donas', precio: '1.50', opciones: 'chocolate, vainilla', combos: '6 por 8', stocks: { chocolate: '10' } });
+  assert.equal((await x.pide('producto', { nombre: '...' })).status, 400);
+
+  const listo = new Promise((r) => { tik.alAbrir = r; }); await x.pide('conecta', { usuario: 'carlos.live' }); await listo;
+  await hasta(() => x.sale.includes('Conectado a @carlos.live'), 'conectar');
+  await x.pide('muestra', { id: donas.id });
+  await hasta(() => de('producto').at(-1).producto?.nombre === 'Mini donas', 'producto en pantalla');
+  tik.manda([tik.chat('ana', 'Ana', 'quiero 6 donas de chocolate'), tik.chat('beto', 'Beto', '¿de dónde son?'), tik.chat('ceci', 'Ceci', '¿aceptan dólares?')]);
+  await hasta(() => negocio().dudas.length && dichos().some((t) => t.includes('San Ramón')), 'respuestas');
+  assert.ok(dichos().includes('Anotado, Ana: seis mini donas de chocolate. Son ocho soles con el combo.'), dichos().join(' / '));
+  assert.deepEqual(negocio().dudas.map((d) => d.texto), ['¿aceptan dólares?']);
+  assert.equal(negocio().productos[0].opciones[0].stock, 4);
+  assert.equal(m.find((e) => e.t === 'chat' && e.texto.startsWith('quiero')).voz, '', 'un pedido no se lee dos veces');
+  assert.ok(!m.some((e) => e.t === 'negocio' || e.t === 'estado'), 'los pedidos no llegan a la pantalla del live');
+  const ped = negocio().pedidos[0];
+  tik.manda([tik.chat('ana', 'Ana', 'ya te yapee')]); await hasta(() => negocio().pedidos[0].avisado, 'aviso de pago'); assert.equal(negocio().pedidos[0].pagado, false);
+  await x.pide('pedido', { usuario: ped.usuario, hora: ped.hora, que: 'pagado' }); await hasta(() => negocio().pedidos[0].pagado, 'pagado');
+  assert.match((await (await x.pide('cierre')).json()).texto, /S\/ 8 en total[\s\S]*6 × Mini donas de chocolate/);
+  await x.pide('oferta', { id: donas.id, precio: '1', minutos: 5 });
+  await hasta(() => de('producto').at(-1).producto?.acaba > 0, 'oferta'); assert.equal(de('producto').at(-1).producto.antes, 150);
+  await x.pide('comercial', {}); assert.equal((await hasta(() => de('dicho').find((d) => d.que === 'comercial'), 'comercial')).productos.length, 2);
+
+  tik.manda([tik.regalo('leo', 'Leo', 'Rosa', 1, 1), tik.regalo('leo', 'Leo', 'Corazón', 50, 1)]);
+  const r = await hasta(() => de('ruleta')[0], 'ruleta por regalo'); assert.equal(r.quien, 'Leo'); assert.ok(r.opciones[r.sale]); await espera(100); assert.equal(de('ruleta').length, 1);
+
+  tik.manda([tik.empiezaBatalla(900)]);
+  await hasta(() => de('batalla').at(-1).activa, 'batalla'); assert.deepEqual([de('batalla').at(-1).yo, de('batalla').at(-1).rival], ['Carlos Ponce', 'La Rival']);
+  assert.ok(dichos().some((t) => t.startsWith('¡Empieza la batalla contra La Rival!')));
+  tik.manda([tik.marcador(900, 120, 80, [[5, 'Ana', 100], [6, 'Beto', 20]])]); await hasta(() => de('batalla').at(-1).nuestros === 120, 'marcador'); assert.equal(de('batalla').at(-1).figura, 'Ana');
+  tik.manda([tik.acabaBatalla(900, 500, 300)]);
+  const f = await hasta(() => de('dicho').find((d) => d.que === 'termina'), 'fin de la batalla'); assert.equal(f.gano, 1); assert.deepEqual(f.marcador, [500, 300]);
+  await hasta(() => !de('batalla').at(-1).activa && negocio().batallas.length === 1, 'historial');
+  await x.cierra();
+  // Al volver a abrir, el catálogo, los pedidos y las batallas siguen.
+  x = await abre(tik, carpeta, 23140); const q = await x.capa(''), n = await hasta(() => q.find((e) => e.t === 'negocio'), 'recordar'); assert.deepEqual([n.negocio, n.productos.length, n.pedidos.length, n.batallas.length], ['Dulce Lu', 2, 1, 1]);
   await x.cierra(); tik.cierra();
 });

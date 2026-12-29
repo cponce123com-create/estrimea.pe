@@ -10,7 +10,7 @@ export async function abreTikTok() {
     const u = new URL(a.url, 'http://x');
     if (u.pathname === '/api-live/user/room/') {
       if (u.searchParams.get('uniqueId') === 'nadie') return b.end('{"statusCode":19881007,"message":"user_not_found"}');
-      return b.end(JSON.stringify({ statusCode: 0, data: { user: { id: '1', roomId: t.vivo ? '7500000000000000123' : '' , uniqueId: 'x' }, liveRoom: { status: t.vivo ? 2 : 4, startTime: 1 } } }));
+      return b.end(JSON.stringify({ statusCode: 0, data: { user: { id: '11', nickname: 'Carlos Ponce', roomId: t.vivo ? '7500000000000000123' : '' , uniqueId: 'x' }, liveRoom: { status: t.vivo ? 2 : 4, startTime: 1 } } }));
     }
     if (u.pathname.startsWith('/webcast/rooms/')) {
       t.conexiones++;
@@ -39,6 +39,13 @@ export async function abreTikTok() {
   t.regalo = (u, n, r, monedas, veces = 1, { racha = false, termina = true, id = 5655n, foto } = {}) => ['WebcastGiftMessage', new Escribe().numero(2, id).numero(5, veces).bytes(7, persona(u, n, foto)).numero(9, termina ? 1 : 0).bytes(15, new Escribe().numero(5, id).numero(11, racha ? 1 : 0).numero(12, monedas).texto(16, r).listo()).listo()];
   t.sigue = (u, n) => ['WebcastSocialMessage', new Escribe().bytes(1, new Escribe().bytes(8, new Escribe().texto(1, 'pm_main_follow_message_viewer_2').listo()).listo()).bytes(2, persona(u, n)).listo()];
   t.taps = (u, n, total) => ['WebcastLikeMessage', new Escribe().numero(2, n).numero(3, total).bytes(5, persona(u, u)).listo()];
+  const sub = (f) => { const p = new Escribe(); f(p); return p.listo(); };
+  const quien = (i, n, u) => sub((e) => e.numero(1, i).bytes(2, sub((f) => f.bytes(1, sub((g) => g.numero(1, i).texto(2, n).texto(4, u))))));
+  const lado = (i, n, apoyos = []) => sub((e) => e.numero(1, i).bytes(2, sub((l) => { for (const [a, nombre, x] of apoyos) l.bytes(1, sub((z) => z.numero(1, a).numero(2, x).texto(3, nombre))); l.numero(2, n).texto(3, String(i)); })));
+  const reloj = (ini, dura, estado) => sub((m) => m.numero(2, ini).numero(3, dura).numero(5, estado));
+  t.empiezaBatalla = (id, dura = 300) => ['WebcastLinkMicBattle', sub((q) => q.numero(2, id).bytes(3, reloj(Date.now(), dura, 1)).numero(4, 4).bytes(10, quien(11, 'Carlos Ponce', 'carlos.live')).bytes(10, quien(21, 'La Rival', 'la.rival')))];
+  t.marcador = (id, n, r, apoyos) => ['WebcastLinkMicArmies', sub((q) => q.numero(2, id).bytes(3, lado(11, n, apoyos)).bytes(3, lado(21, r)))];
+  t.acabaBatalla = (id, n, r) => ['WebcastLinkMicBattle', sub((q) => q.numero(2, id).bytes(3, reloj(Date.now() - 1000, 1, 2)).numero(4, 5).bytes(9, lado(11, n)).bytes(9, lado(21, r)))];
   t.termina = () => ['WebcastControlMessage', new Escribe().numero(2, 3).listo()];
   t.cierra = () => { t.enchufe?.cierra(); s.close(); s.closeAllConnections(); };
   return t;

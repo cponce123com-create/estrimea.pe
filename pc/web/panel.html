@@ -20,15 +20,22 @@
       <details><summary>Enlaces separados, para mover cada cosa por su cuenta</summary><div id="sueltos"></div></details>
     </section>
     <p id="aviso" hidden role="alert"></p>
-    <section id="alertas">
+    <nav role="tablist" aria-label="Qué quieres preparar"></nav>
+    <section id="alertas" data-hoja="regalos">
       <div class="cabeza"><h2>Alertas por regalo</h2><button id="agrega">Elegir un regalo</button></div>
       <div id="escalera"></div>
       <div id="otras"></div>
       <div id="editor"></div>
     </section>
-    <section id="pantalla"><h2>También en pantalla</h2><div id="extras"></div></section>
+    <section data-hoja="batallas"><div class="cabeza"><h2>Batallas</h2><button id="prueba-batalla" class="lleno derecha">Ver una de prueba</button></div><div class="tarjetas"><div id="ajustes-batalla"></div><div><h3>Tus batallas</h3><div id="historial"></div></div></div></section>
+    <section data-hoja="ventas"><div class="cabeza"><h2>Ventas</h2><span id="venta-activa"></span><button id="comercial" class="derecha">Decir el comercial</button></div>
+      <div id="catalogo"></div><div id="ficha"></div>
+      <div class="tarjetas"><div><div class="cabeza junta"><h3>Pedidos</h3><button id="copia-cierre">Copiar todo</button></div><div id="pedidos"></div></div><div><h3>Preguntas sin responder</h3><div id="dudas"></div></div></div>
+      <div class="tarjetas"><div id="negocio"></div><div id="respuestas"></div></div></section>
+    <section data-hoja="ruleta"><div class="cabeza"><h2>Ruleta</h2><button id="gira" class="lleno derecha">Girar</button></div><div class="tarjetas"><div id="opciones-ruleta"></div><div id="ajustes-ruleta"></div></div></section>
+    <section id="pantalla" data-hoja="pantalla"><h2>Meta, ranking y chat</h2><div id="extras" class="tarjetas"></div></section>
   </div>
 </main>
 <dialog id="regalos"><div class="cabeza"><input id="busca" type="search" placeholder="Busca un regalo" aria-label="Busca un regalo"><button id="cierra-regalos">Cerrar</button></div><div id="lista-regalos"></div></dialog>
 <div id="nota" role="status"></div>
-<script src="/web/panel.js"></script></body></html>
+<script src="/web/panel.js"></script><script src="/web/panel-mas.js"></script></body></html>

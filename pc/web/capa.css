@@ -52,3 +52,48 @@ html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-fam
 .ancha #meta{top:3%;left:28%;right:28%}
 .ancha #ranking{top:4%}
 .ancha #chat{right:auto;width:62rem;bottom:4%}
+
+/* Batalla: una tira que empuja de un lado al otro. */
+#batalla{position:fixed;top:13%;left:4rem;right:4rem}
+#batalla .nombres{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:1.6rem;font-size:3.6rem;margin-bottom:.8rem}
+#batalla .nombres b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.2rem .8rem;-webkit-text-stroke:1.1rem #0B0D17;paint-order:stroke fill}
+#batalla .nombres b:last-child{text-align:right}
+#reloj{font:400 5.4rem/1 Anton;background:#0B0D17;border-radius:1.4rem;padding:.9rem 2rem 1rem;min-width:17rem;text-align:center;font-variant-numeric:tabular-nums}
+#batalla .tira{position:relative;height:8.6rem;border-radius:1.6rem;border:.7rem solid #0B0D17;background:#FF4D7E;overflow:hidden}
+#batalla .tira i{position:absolute;inset:0 auto 0 -4rem;width:50%;background:#3DE0B0;border-right:.8rem solid #fff;transform:skewX(-14deg);transition:width .7s cubic-bezier(.2,1.3,.4,1)}
+#batalla .tira em{position:absolute;top:0;bottom:0;display:flex;align-items:center;font:400 5.6rem/1 Anton;color:#0B0D17}
+#batalla .tira em:nth-child(2){left:2rem}#batalla .tira em:nth-child(3){right:2rem;color:#fff}
+#batalla p{font-size:2.9rem;margin:.7rem .6rem;-webkit-text-stroke:.9rem #0B0D17;paint-order:stroke fill}
+#batalla.recta #reloj{background:#FFC35C;color:#0B0D17;animation:late .5s ease-in-out infinite alternate}
+.en-batalla.todo #meta,.en-batalla.todo #ranking{display:none}
+#cartel{position:fixed;left:0;right:0;top:31%;text-align:center;display:grid;gap:.6rem}
+#cartel b{font:400 15rem/1.05 Anton;color:#3DE0B0;-webkit-text-stroke:2.6rem #0B0D17;paint-order:stroke fill;animation:cae .5s cubic-bezier(.2,1.5,.4,1) both}
+#cartel span{font:400 8rem/1.1 Anton;-webkit-text-stroke:2rem #0B0D17;paint-order:stroke fill}
+#cartel.pierde b{color:#FF8FAB}
+/* Ventas */
+#producto{position:fixed;left:4rem;bottom:36%;width:70rem}
+.tarjeta{display:grid;grid-template-columns:auto 1fr;background:#F3F4F8;color:#0B0D17;border-radius:3rem;overflow:hidden;box-shadow:0 1.2rem 3rem #0007;animation:sube .35s ease-out}
+.tarjeta img{width:25rem;height:100%;min-height:25rem;object-fit:cover;display:block}
+.tarjeta .datos{padding:2rem 2.6rem 1.8rem;display:grid;gap:.9rem;align-content:center;min-width:0}
+.tarjeta .casa{font-size:2.5rem;color:#4b5270}
+.tarjeta h2{font:700 4.6rem/1.08 Outfit;overflow-wrap:anywhere}
+.tarjeta .precio{font:400 8.4rem/1 Anton;display:flex;align-items:baseline;gap:1.6rem;flex-wrap:wrap}
+.tarjeta .precio small{font:500 3rem Outfit}
+.tarjeta .precio s{font:700 4rem Outfit;color:#7a8099}
+.tarjeta .oferta{color:#D61F55}
+.tarjeta .opciones{font-weight:500;font-size:2.9rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tarjeta .quedan{font-size:2.9rem;color:#D61F55}
+.tarjeta .pide{grid-column:1/-1;background:#3DE0B0;font-size:3.2rem;padding:1.2rem 2.6rem;display:flex;justify-content:space-between;gap:2rem}
+.tarjeta .pide.oferta{background:#D61F55;color:#fff}
+#aviso-pedido{position:fixed;left:4rem;bottom:calc(36% - 9rem);max-width:84rem;background:#0B0D17;color:#fff;border-radius:4rem;font-size:3.2rem;padding:1.4rem 3rem;animation:sube .3s ease-out}
+#aviso-pedido b{color:#3DE0B0}
+.vende.todo #chat{display:none}
+.ventas #producto{inset:auto 1rem 1rem;width:auto}.ventas #aviso-pedido{inset:1rem 1rem auto;max-width:none}
+.batalla #batalla{inset:1rem 1rem auto}.batalla #cartel{top:0;zoom:.55}
+/* Ruleta */
+#producto,#aviso-pedido{transition:opacity .25s}
+.girando #producto,.girando #aviso-pedido,.girando #ranking,.girando #chat{opacity:0}
+#ruleta{position:fixed;left:0;right:0;top:22%;display:grid;justify-items:center;gap:2rem}
+#ruleta canvas{width:86rem;height:86rem;animation:cae .5s cubic-bezier(.2,1.4,.4,1) both}
+#ruleta p{font:400 9.5rem/1.05 Anton;text-align:center;padding:0 5rem;min-height:10rem;color:#FFC35C;-webkit-text-stroke:2.2rem #0B0D17;paint-order:stroke fill;overflow-wrap:anywhere}
+.ancha #ruleta{top:8%}.ancha #ruleta canvas{width:66rem;height:66rem}.ancha #producto{bottom:5%}.ancha #aviso-pedido{bottom:auto;top:30%}.ancha #batalla{top:3%;left:22%;right:22%}

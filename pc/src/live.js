@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
 import { Proto, Escribe } from './proto.js';
 import { conecta } from './enchufe.js';
+import { leeBatalla } from './batalla.js';
 
 /** Direcciones de los servicios. Se pueden cambiar para hacer pruebas. */
 export const Puntos = { tiktok: 'https://www.tiktok.com', firma: 'https://api.eulerstream.com', chat: 'https://webcast.tiktok.com' };
@@ -76,7 +77,10 @@ function numeroEn(json, objeto, campo) {
   }
   return null;
 }
+const deTexto = (t) => { try { return JSON.parse('"' + t + '"'); } catch { return t; } };
 export const deSala = (t) => ({
+  // La cuenta que transmite: hace falta para saber cuál de los lados de una batalla es el nuestro.
+  cuenta: { numero: numeroEn(t, 'user', 'id') ?? '', nombre: deTexto(/"nickname"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t)?.[1] ?? '').trim() },
   estado: ((n) => n === null ? null : Number(n))(numeroEn(t, 'liveRoom', 'status')),
   sala: [...t.matchAll(/"roomId"\s*:\s*"?(\d+)/g)].map((m) => m[1]).find((n) => n.length > 5) ?? null,
 });
@@ -136,7 +140,8 @@ export class Live {
     if (api?.codigo === 200) {
       const t = api.texto();
       if (t.includes('user_not_found')) throw new Fallo(`No encuentro la cuenta @${this.usuario}. Revisa cómo está escrita.`, true);
-      const { estado, sala } = deSala(t);
+      const { estado, sala, cuenta } = deSala(t);
+      this.avisos.cuenta?.(cuenta);
       // 4 significa que el live terminó; 2, que está al aire.
       if (estado === 4) return null;
       if (sala && estado !== null) return sala;
@@ -146,7 +151,7 @@ export class Live {
     if (html?.codigo === 200) {
       const bloque = /<script id="SIGI_STATE" type="application\/json">(.*?)<\/script>/s.exec(html.texto())?.[1] ?? '';
       const i = bloque.indexOf('"liveRoomUserInfo"');
-      if (i >= 0) { const { estado, sala } = deSala(bloque.slice(i)); return estado === 4 ? null : sala; }
+      if (i >= 0) { const { estado, sala, cuenta } = deSala(bloque.slice(i)); this.avisos.cuenta?.(cuenta); return estado === 4 ? null : sala; }
     }
     throw new Fallo('TikTok no respondió a la búsqueda del live.');
   }
@@ -231,7 +236,8 @@ export class Live {
       this.#vistos.add(id);
       if (this.#vistos.size > 600) this.#vistos.delete(this.#vistos.values().next().value);
     }
-    if (!viejo && this.#activo) this.avisos.evento(e);
+    // De una batalla sí interesa lo anterior: así se sabe contra quién es si ya había empezado.
+    if ((!viejo || e.tipo === 'batalla') && this.#activo) this.avisos.evento(e);
     return false;
   }
 }
@@ -266,6 +272,7 @@ function imagen(p) {
 export function lee(metodo, datos) {
   const p = new Proto(datos);
   let q = { usuario: '', nombre: '', foto: '' };
+  if (/^WebcastLink[Mm]ic(Battle|Armies)/.test(metodo)) return leeBatalla(metodo, p);
   switch (metodo) {
     case 'WebcastChatMessage': {
       let texto = '';

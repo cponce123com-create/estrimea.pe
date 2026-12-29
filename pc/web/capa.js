@@ -5,7 +5,7 @@ let sonido = P.get('sonido') !== '0' && tiene('alertas'), ajenas = 0;
 document.body.classList.add(CAPA);
 
 function mide() {
-  const ancha = innerWidth > innerHeight, base = { meta: 900, ranking: 440, chat: 760 }[CAPA];
+  const ancha = innerWidth > innerHeight, base = { meta: 900, ranking: 440, chat: 760, batalla: 1000, ventas: 720 }[CAPA];
   document.body.classList.toggle('ancha', ancha && !base);
   document.documentElement.style.fontSize = (base ? innerWidth / base : Math.min(innerWidth, innerHeight) / 1080) * 10 + 'px';
 }
@@ -44,8 +44,9 @@ function habla(id) {
 
 // ---------- Alertas ----------
 
-const cola = []; let mostrando = false;
-const conSonido = (a) => VISTA ? a.prueba ? ajenas === 0 : sonido : sonido;
+const cola = []; let mostrando = false, envivo = false;
+/** La vista previa del panel suena al probar, si no hay otra pantalla que ya esté sonando. */
+const conSonido = (a) => VISTA ? sonido || (ajenas === 0 && (a.prueba || !envivo)) : sonido;
 
 /** Quita el fondo verde de un video, cuadro por cuadro. */
 function sinVerde(v) {
@@ -104,20 +105,19 @@ async function muestra(a) {
 }
 async function atiende() {
   if (mostrando) return; mostrando = true; document.body.classList.add('ocupada');
-  while (cola.length) try { await muestra(cola.shift()); } catch (e) { console.error(e); }
+  while (cola.length) try { const a = cola.shift(); await (a.t === 'ruleta' ? ruleta(a) : muestra(a)); } catch (e) { console.error(e); }
   mostrando = false; document.body.classList.remove('ocupada'); leeChat();
 }
 
 // ---------- Chat ----------
 
-const lecturas = []; let leyendo = false;
-async function leeChat() {
-  if (leyendo || mostrando) return; leyendo = true;
-  while (lecturas.length && !mostrando) await habla(lecturas.shift());
-  leyendo = false;
-}
 function chat(m) {
-  if (m.voz && sonido) { lecturas.push(m.voz); if (lecturas.length > 5) lecturas.shift(); leeChat(); }
+  if (m.voz && tiene('alertas') && conSonido(m)) {
+    lecturas.push({ voces: [m.voz], chat: true });
+    // Si se juntan muchos comentarios se saltan los más viejos, nunca una respuesta a un cliente.
+    const l = lecturas.filter((x) => x.chat); if (l.length > 5) lecturas.splice(lecturas.indexOf(l[0]), 1);
+    leeChat();
+  }
   const c = $('#chat'); if (!tiene('chat')) return;
   const d = nodo('div'), p = nodo('p'), b = nodo('b', '', m.nombre + ' ');
   d.style.setProperty('--color', m.color); p.append(b, m.texto); d.append(foto('foto', m.foto, m.nombre, m.color), p);
@@ -153,9 +153,13 @@ function une() {
     else if (m.t === 'chat') chat(m);
     else if (m.t === 'cuentas') cuentas(m);
     else if (m.t === 'cumplida') cumplida();
-    else if (m.t === 'estado') ajenas = m.sonando;
+    else if (m.t === 'ruleta' && tiene('alertas')) { if (cola.length < 40) cola.push(m); atiende(); }
+    else if (m.t === 'dicho') dicho(m);
+    else if (m.t === 'batalla') batalla(m);
+    else if (m.t === 'producto') producto(m);
+    else if (m.t === 'sonando') { ajenas = m.n; envivo = m.envivo; }
   };
 }
-une();
+addEventListener('load', une);
 // El panel prende o apaga el sonido de la vista previa.
 if (VISTA) addEventListener('message', (e) => { if (e.origin === location.origin && typeof e.data?.sonido === 'boolean') sonido = e.data.sonido; });

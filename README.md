@@ -41,6 +41,8 @@ Programa de Windows, en Node y sin librerías, que muestra alertas con video, so
 | --- | --- |
 | `live.js`, `enchufe.js`, `proto.js` | Conexión con TikTok, igual que `TikTokLive.kt` |
 | `cerebro.js` | Qué alerta le toca a cada regalo, meta, ranking y chat |
+| `batalla.js` | Mensajes de batalla y narrador, igual que `Batalla.kt` |
+| `tienda.js`, `listas-tienda.js` | Catálogo, pedidos y respuestas, igual que `Tienda.kt` y `Contesta.kt` |
 | `texto.js`, `listas.js` | Insultos, nombres y pronunciación, igual que en la app |
 | `voz.js` | Las ocho voces, en un proceso aparte para que un fallo no apague las alertas |
 | `servidor.js`, `datos.js` | Panel, enlaces y ajustes |

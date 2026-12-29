@@ -1,4 +1,5 @@
 import { INSULTOS, ELLA, EL } from './listas.js';
+import { antes as enPalabras, solo, cifraSola } from './numeros.js';
 
 // ---------- Insultos ----------
 
@@ -76,25 +77,13 @@ export function diRegalo(nombre, n) {
 
 // ---------- Pronunciación ----------
 
-const HASTA_29 = 'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve'.split(' ');
-const DECENAS = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
-const CIENTOS = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
-const menosDeMil = (n) => n === 100 ? 'cien' : [CIENTOS[Math.floor(n / 100)], ((r) => !r ? '' : r === 1 ? 'un' : r === 21 ? 'veintiún' : r < 30 ? HASTA_29[r] : DECENAS[Math.floor(r / 10)] + (r % 10 ? ' y ' + (r % 10 === 1 ? 'un' : HASTA_29[r % 10]) : ''))(n % 100)].filter(Boolean).join(' ');
-/** Para poner delante de una palabra: «veintiún regalos». */
-export function enPalabras(n) {
-  if (n === 0) return 'cero';
-  const m = Math.floor(n / 1e6), k = Math.floor(n % 1e6 / 1000), r = n % 1000;
-  return [m === 1 ? 'un millón' : m ? enPalabras(m) + ' millones' : '', k === 1 ? 'mil' : k ? menosDeMil(k) + ' mil' : '', r ? menosDeMil(r) : ''].filter(Boolean).join(' ');
-}
-const solo = (n) => enPalabras(n).replace(/veintiún$/, 'veintiuno').replace(/(^| )un$/, '$1uno');
-const FEMENINO = (n) => enPalabras(n).replace(/veintiún$/, 'veintiuna').replace(/(^| )un$/, '$1una');
-const numeros = (t) => !/\d/.test(t) ? t : t.replace(/(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])/g, (_, h, m) => FEMENINO(Number(h)) + (m === '00' ? ' en punto' : ' y ' + solo(Number(m))))
+const numeros = (t) => !/\d/.test(t) ? t : t.replace(/(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])/g, (_, h, m) => enPalabras(Number(h), true) + (m === '00' ? ' en punto' : ' y ' + solo(Number(m))))
   .replace(/(?<![\d.,])\d{1,3}(?:[.,]\d{3})+(?![\d.,]*\d)/g, (x) => x.replace(/[.,]/g, ''))
   .replace(/(\d{1,9})[.,](\d{1,2})(?!\d)/g, '$1 con $2')
   .replace(/\d+/g, (n, i, todo) => {
     const antes = todo[i - 1] ?? '', despues = todo[i + n.length] ?? '', palabra = /^\s*(\p{L}*)/u.exec(todo.slice(i + n.length))[1];
     // Un número largo o que empieza en cero se dice cifra por cifra, como un teléfono.
-    const dicho = n.length > 8 || (n.length > 1 && n[0] === '0') ? [...n].map((c) => HASTA_29[c]).join(' ')
+    const dicho = n.length > 8 || (n.length > 1 && n[0] === '0') ? [...n].map((c) => cifraSola(c)).join(' ')
       : palabra && !['con', 'y', 'a'].includes(palabra) && despues === ' ' ? enPalabras(Number(n)) : solo(Number(n));
     return (LETRA.test(antes) ? ' ' : '') + dicho + (LETRA.test(despues) ? ' ' : '');
   })
@@ -153,3 +142,6 @@ export function numeroDe(usuario, tope) {
   h = (h ^ (h >>> 15)) >>> 0;
   return h % tope;
 }
+
+/** Solo letras y números, sin tildes ni signos: para comparar lo que escribe la gente. */
+export const enLlano = (t) => t.toLowerCase().normalize('NFKD').replace(/\p{Mn}/gu, '').replace(/[^\p{L}\p{Nd}]/gu, ' ').split(' ').filter(Boolean).join(' ');

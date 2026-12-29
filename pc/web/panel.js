@@ -17,7 +17,7 @@ const COMPARTE = icono('<path d="M14 4l8 7-8 7v-4C8 14 4.500 16 2 20c.5-6 4-11 1
 const ANIM = { corazones: 'Corazones', petalos: 'Pétalos', confeti: 'Confeti', estrellas: 'Estrellas', fuego: 'Fuego', fuegos: 'Fuegos artificiales', corona: 'Corona y monedas', ninguna: 'Ninguna' };
 const TONOS = ['#7FE0E8', '#5AA9FF', '#9C9BFF', '#C78BFF', '#FF7AC6', '#FF8A5C', '#FFC35C'];
 const METAS = { seguidores: ['Seguidores nuevos', 'Meta de seguidores'], taps: ['Taps', 'Meta de taps'], compartidos: ['Compartidos', 'Meta de compartidos'], regalos: ['Regalos', 'Meta de regalos'], monedas: ['Monedas', 'Meta de monedas'] };
-const CAPAS = { alertas: 'Alertas', meta: 'Meta', ranking: 'Ranking', chat: 'Chat' };
+const CAPAS = { alertas: 'Alertas', batalla: 'Batalla', ventas: 'Ventas', meta: 'Meta', ranking: 'Ranking', chat: 'Chat' };
 
 let E = null, elegida = 'n1', donde = 'studio', oye = false, regalos = [];
 
@@ -35,18 +35,19 @@ async function pide(ruta, cuerpo, crudo) {
 let reloj;
 /** Guarda poco después del último cambio. */
 function guarda(pinta = true) { clearTimeout(reloj); reloj = setTimeout(ya, 350); if (pinta) pintaAlertas(); }
-function ya() { clearTimeout(reloj); reloj = 0; const { alertas, meta, ranking, chat } = E.ajustes; return pide('ajustes', { alertas, meta, ranking, chat }); }
+function ya() { clearTimeout(reloj); reloj = 0; const { alertas, meta, ranking, chat, batalla, ruleta, venta, narra } = E.ajustes, antes = metaAntes; metaAntes = JSON.stringify(meta); return pide('ajustes', { alertas, ranking, chat, batalla, ruleta, venta, narra, ...(antes !== metaAntes ? { meta } : {}) }); }
 
 let metaAntes = '';
 function une() {
   const ws = new WebSocket(`ws://${location.host}/ws`);
   ws.onclose = () => { $('#fase').className = 'error'; $('#fase').textContent = 'Estrimea PC está cerrado. Vuelve a abrirlo.'; setTimeout(une, 1500); };
-  ws.onmessage = (x) => { const m = JSON.parse(x.data); if (m.t === 'estado') llega(m); if (m.t === 'regalos') traeRegalos(); };
+  ws.onmessage = (x) => { const m = JSON.parse(x.data); if (m.t === 'estado') llega(m); if (m.t === 'regalos') traeRegalos(); if (m.t === 'negocio') llegaNegocio(m); };
 }
 /** Pone al día los ajustes sin cambiar los objetos que el editor ya tiene en la mano. Lo que se está escribiendo manda sobre lo que llega. */
 function junta(mios, llegan) {
-  if (reloj || document.activeElement?.matches('#editor input,#extras input')) return mios;
-  for (const k of ['meta', 'ranking', 'chat']) Object.assign(mios[k], llegan[k]);
+  if (reloj || document.activeElement?.matches('#editor input,.tarjetas input,.tarjetas textarea')) return mios;
+  for (const k of ['meta', 'ranking', 'chat', 'batalla', 'ruleta', 'venta']) Object.assign(mios[k], llegan[k]);
+  mios.narra = llegan.narra;
   mios.alertas = llegan.alertas.map((a) => { const x = mios.alertas.find((y) => y.id === a.id); return x ? Object.assign(x, a) : a; });
   return mios;
 }
@@ -56,11 +57,11 @@ function llega(m) {
   E = m;
   const f = $('#fase'), malas = E.voz.estado === 'fallo';
   f.className = E.fase; f.textContent = E.texto || 'Escribe tu usuario y conecta. Si aún no estás en vivo, espero.';
-  if (primera) { $('#usuario').value = E.ajustes.usuario; $('#vista').src = '/capa/todo?vista=1&sonido=1'; pintaTodo(); }
+  if (primera) { $('#usuario').value = E.ajustes.usuario; metaAntes = JSON.stringify(E.ajustes.meta); $('#vista').src = '/capa/todo?vista=1&sonido=1'; pintaTodo(); }
   $('#conecta').textContent = E.fase === 'apagado' || E.fase === 'error' ? 'Conectar' : 'Desconectar';
   $('#conecta').className = E.fase === 'apagado' || E.fase === 'error' ? 'lleno' : '';
   const p = $('#pantallas'); p.className = E.pantallas ? 'hay' : ''; p.textContent = E.pantallas ? (E.pantallas === 1 ? 'Conectado a tu live' : `${E.pantallas} fuentes conectadas`) : 'Aún sin conectar';
-  pintaEnlace();
+  pintaEnlace(); $('#pasos').hidden = E.pantallas > 0;
   const a = $('#aviso'), t = E.falla ? `Tu programa de transmisión no pudo mostrar «${E.falla}». Conviértelo a WebM y súbelo de nuevo.` : malas ? 'Las voces no pudieron cargar. Las alertas y los sonidos sí funcionan.' : '';
   a.hidden = !t; a.textContent = t;
   if (archivos || vozAntes !== E.voz.estado) { if (!document.activeElement?.closest('#editor input')) pintaEditor(); }
@@ -142,7 +143,8 @@ function pintaExtras() {
       campo('Título', texto(m, 'titulo', { maxLength: 40 })), sino('Al cumplirse, subir la meta', m.sube, (v) => { m.sube = v; g(); })),
     el('div', {}, el('h3', {}, sino('Ranking de donadores', r.activo, (v) => { r.activo = v; g(); })), el('p', { className: 'pie' }, 'Muestra a las tres personas que más regalan.'), sino('Mostrar cuántas monedas', r.monedas, (v) => { r.monedas = v; g(); })),
     el('div', {}, el('h3', {}, sino('Leer el chat en voz alta', c.lee, (v) => { c.lee = v; g(); })), sino('Mostrar el chat en pantalla', c.activo, (v) => { c.activo = v; g(); }),
-      campo('Más palabras que no quieres', texto(c, 'groserias', { placeholder: 'separadas por comas' })), campo('Cuentas silenciadas', texto(c, 'silenciados', { placeholder: '@usuario, @otro' })), el('p', { className: 'pie' }, 'Los insultos comunes ya se saltan.')));
+      campo('Más palabras que no quieres', texto(c, 'groserias', { placeholder: 'separadas por comas' })), campo('Cuentas silenciadas', texto(c, 'silenciados', { placeholder: '@usuario, @otro' })), el('p', { className: 'pie' }, 'Los insultos comunes ya se saltan.'),
+      campo('Voz que narra batallas, ventas y ruleta', el('select', { onchange: (e) => { E.ajustes.narra = Number(e.target.value); g(); } }, ...E.voces.map((n, i) => el('option', { value: i, selected: i === E.ajustes.narra }, n))))));
 }
 
 // ---------- Regalos ----------
@@ -167,7 +169,7 @@ function agrega(r) {
 
 // ---------- Botones ----------
 
-function pintaTodo() { pintaAlertas(); pintaEditor(); pintaExtras(); }
+function pintaTodo() { pintaAlertas(); pintaEditor(); pintaExtras(); pintaMas(); }
 function pintaOye() { const b = $('#oye'); b.setAttribute('aria-pressed', oye); b.textContent = oye ? 'Se oye aquí' : 'Oír el live aquí'; $('#vista').contentWindow?.postMessage({ sonido: oye }, location.origin); }
 $('#vista').onload = pintaOye;
 $('#oye').onclick = () => { oye = !oye; pintaOye(); };
@@ -178,4 +180,4 @@ for (const b of document.querySelectorAll('[data-donde]')) b.onclick = () => { d
 $('#agrega').onclick = () => { $('#busca').value = ''; $('#regalos').showModal(); pintaRegalos(true); traeRegalos(); };
 $('#busca').oninput = () => pintaRegalos();
 $('#cierra-regalos').onclick = () => $('#regalos').close();
-une(); pintaOye();
+addEventListener('load', () => { une(); pintaOye(); });

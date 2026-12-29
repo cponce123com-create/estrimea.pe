@@ -13,10 +13,15 @@ export const DE_SERIE = {
   ],
   meta: { activa: true, tipo: 'seguidores', objetivo: 20, titulo: 'Meta de seguidores', sube: true },
   ranking: { activo: true, monedas: false },
+  batalla: { activa: true, voz: true, apodo: '' },
+  ruleta: { opciones: 'Bailar\nCantar una canción\nContar un chiste\nImitar a un famoso\nSaludar a un desconocido\nHacer diez sentadillas', porRegalo: false, monedas: 30 },
+  venta: { activa: false, responde: true, cada: 15, pago: '', envio: '', lugar: '', hora: '' },
+  narra: 2,
   chat: { activo: false, lee: true, groserias: '', maximo: 120, silenciados: '' },
 };
 
 const TEXTO = (max) => (v) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, max) : undefined;
+const LINEAS = (max) => (v) => typeof v === 'string' ? v.replace(/[^\S\n]|[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, max) : undefined;
 const SINO = (v) => typeof v === 'boolean' ? v : undefined;
 const NUMERO = (a, b) => (v) => Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.min(b, Math.max(a, Math.round(Number(v)))) : undefined;
 const UNO = (...l) => (v) => l.includes(v) ? v : undefined;
@@ -30,6 +35,10 @@ const FORMA = {
   usuario: TEXTO(40), llave: TEXTO(200),
   meta: { activa: SINO, tipo: UNO(...METAS), objetivo: NUMERO(1, 1e9), titulo: TEXTO(40), sube: SINO },
   ranking: { activo: SINO, monedas: SINO },
+  batalla: { activa: SINO, voz: SINO, apodo: TEXTO(30) },
+  ruleta: { opciones: LINEAS(1000), porRegalo: SINO, monedas: NUMERO(1, 1e6) },
+  venta: { activa: SINO, responde: SINO, cada: NUMERO(0, 180), pago: TEXTO(200), envio: TEXTO(200), lugar: TEXTO(120), hora: TEXTO(120) },
+  narra: NUMERO(0, 7),
   chat: { activo: SINO, lee: SINO, groserias: TEXTO(2000), maximo: NUMERO(20, 300), silenciados: TEXTO(2000) },
 };
 /** Copia solo lo conocido y con valores válidos: lo demás se queda como estaba. */

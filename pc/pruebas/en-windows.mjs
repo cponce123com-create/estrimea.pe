@@ -29,6 +29,13 @@ for (const id of ['n1', 'n100', 'sigue']) {
   dice(`${id}: «${a?.texto}» voz ${w?.status}, ${((b.length - 44) / 48000).toFixed(1)} s de audio generados en ${((Date.now() - t) / 1000).toFixed(1)} s`);
   if (w?.status !== 200 || b.length < 20000) falla('Sin voz en ' + id);
 }
+const pon = async (r2, c2) => { const r = await fetch(D + '/api/' + r2, { method: 'POST', headers: H, body: JSON.stringify(c2) }); if (!r.ok) falla(`${r2}: ${r.status}`); };
+await pon('ajustes', { venta: { activa: true } }); await pon('negocio', { negocio: 'Dulce Lu', rubro: 'comida' }); await pon('varios', { texto: 'Mini donas 1.50: chocolate, vainilla' }); await pon('muestra', { id: 1 }); await pon('ruleta', {}); await pon('batalla', {});
+await z(17000);
+const vistos = m.filter((x) => ['dicho', 'ruleta'].includes(x.t)); let segundos = 0;
+for (const v of vistos.flatMap((x) => x.voces)) { const r = await fetch(D + '/voz/' + v); if (r.ok) segundos += (await r.arrayBuffer()).byteLength / 48000; else falla('Sin voz en una frase del programa'); }
+dice(`${vistos.length} frases de venta, ruleta y batalla, ${segundos.toFixed(1)} s de voz; producto en pantalla: ${m.findLast((x) => x.t === 'producto')?.producto?.nombre}; marcador: ${m.filter((x) => x.t === 'batalla' && x.activa).length} cambios`);
+if (vistos.length < 4 || segundos < 6) falla('Faltan frases');
 const g = await (await fetch(D + '/api/regalos')).json(); dice(`TikTok entregó ${g.regalos.length} regalos`);
 await fetch(D + '/api/cierra', { method: 'POST', headers: H, body: '{}' });
 const cerro = await Promise.race([new Promise((r) => p.once('exit', () => r(true))), z(8000)]); if (!cerro) { falla('No se cerró'); p.kill(); }

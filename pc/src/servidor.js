@@ -7,7 +7,7 @@ import { atiende } from './enchufe.js';
 const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', ttf: 'font/ttf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', webm: 'video/webm', mp4: 'video/mp4', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4' };
 export const SUBIBLES = { video: ['webm', 'mp4', 'gif', 'png', 'webp', 'jpg', 'jpeg'], audio: ['mp3', 'ogg', 'wav', 'm4a'] };
 const TOPE_ARCHIVO = 150 * 1024 * 1024;
-export const CAPAS = ['todo', 'alertas', 'meta', 'ranking', 'chat'];
+export const CAPAS = ['todo', 'alertas', 'batalla', 'ventas', 'meta', 'ranking', 'chat'];
 
 /** LIVE Studio no acepta «localhost» ni números: se usa un nombre público que siempre apunta a la propia PC. */
 const NOMBRES = ['localtest.me', 'lvh.me', '127.0.0.1.nip.io'];
@@ -50,6 +50,8 @@ export class Servidor {
   }
 
   emite(m) { const t = JSON.stringify(m); for (const c of this.#clientes) if (!c.e.atrasado) c.e.envia(t); }
+  /** Los ajustes y los pedidos solo van al panel, nunca a lo que se ve en el live. */
+  alPanel(m) { const t = JSON.stringify(m); for (const c of this.#clientes) if (c.panel && !c.e.atrasado) c.e.envia(t); }
   /** Cuántas pantallas hay puestas en LIVE Studio u OBS, sin contar la vista previa del panel. */
   pantallas() { return [...this.#clientes].filter((c) => c.capa && !c.vista).length; }
   conSonido() { return [...this.#clientes].filter((c) => c.capa && !c.vista && c.sonido).length; }
