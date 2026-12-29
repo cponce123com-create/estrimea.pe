@@ -37,6 +37,7 @@ jobs:
             adb shell wm size 1080x1920
             adb shell wm density 420
             adb shell settings put system screen_off_timeout 1800000
+            adb shell settings put global hide_error_dialogs 1
             adb install -g app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -W -n pe.botonera.live.chat/.MainActivity
             sleep 25
@@ -44,7 +45,7 @@ jobs:
             sleep 2
             adb shell am start -W -n pe.botonera.live.chat/.MainActivity
             sleep 8
-            adb exec-out screencap -p > pantallas/01-inicio.png
+            python3 herramientas/capturas-play.py --inicio
             adb shell uiautomator dump /sdcard/pantalla.xml
             adb shell cat /sdcard/pantalla.xml > pantallas/inicio.xml
             python3 herramientas/capturas-play.py

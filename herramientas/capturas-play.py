@@ -1,4 +1,4 @@
-import subprocess, time, xml.etree.ElementTree as ET, re, os
+import subprocess, time, xml.etree.ElementTree as ET, re, os, sys
 app="pe.botonera.live.chat"
 def adb(*args):
     return subprocess.run(["adb",*args],capture_output=True,check=True).stdout
@@ -17,6 +17,14 @@ def tap(text):
                 time.sleep(5)
                 return True
     return False
+for _ in range(5):
+    if tap("Close app") or tap("Wait"):
+        time.sleep(3)
+    else:
+        break
+if "--inicio" in sys.argv:
+    snap("01-inicio")
+    sys.exit(0)
 for index,name in enumerate(["Sonidos","Voces","Más"]):
     adb("shell","am","force-stop",app)
     adb("shell","am","start","-W","-n",app+"/.MainActivity")
