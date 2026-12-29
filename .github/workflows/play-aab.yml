@@ -1,0 +1,30 @@
+name: Preparar AAB para Play
+on:
+  push:
+    branches:
+      - build/play-api36-aab
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Preparar modelos verificados
+        run: python3 herramientas/preparar_voces.py
+      - name: Compilar paquete sin firmar
+        run: gradle :app:bundleRelease --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Estrimea-0.30-Play-sin-firmar
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
