@@ -185,7 +185,7 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
         return Dicho("¡Miren! ${mayus(conOpciones(p))}.${enCombo(p)}${pocos(p)}" + if (p.hay) " Para pedir, escriban: mío${if (o != null) decirTallas(" ${nexo(o)}${minus(o.nombre)}") else ""}." else "")
     }
 
-    private fun ella(p: Producto) = plural(minus(p.nombre)).substringBefore(' ').endsWith("as")
+    private fun ella(p: Producto) = primera(plural(minus(p.nombre))).endsWith("as")
     private fun quedan(p: Producto, o: Producto.Opcion? = null): String = p.queda(o).let { n -> (if (n == 1) "queda " else "quedan ") + hablado(cosa(p, o.takeIf { p.porOpcion }, n)) }
     private fun pocos(p: Producto, o: Producto.Opcion? = null, tope: Int = 5) = if (p.hay && p.queda(o) in 1..tope) " ¡Solo ${quedan(p, o)}!" else ""
     /** «De blusas quedan tres en talla ese y una en talla eme». */
@@ -555,10 +555,10 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
 
     private fun hablado(c: Pedido.Cosa): String {
         val q = decirTallas(minus(c.que))
-        return if (c.cuanto == 1) singular(q).let { articulo(it) + it } else plural(q).let { Numeros.antes(c.cuanto.toLong(), it.substringBefore(' ').endsWith("as")) + " " + it }
+        return if (c.cuanto == 1) singular(q).let { articulo(it) + it } else plural(q).let { Numeros.antes(c.cuanto.toLong(), primera(it).endsWith("as")) + " " + it }
     }
 
-    private fun articulo(t: String) = if (t.substringBefore(' ').let { it.endsWith("a") || it.endsWith("ión") }) "una " else "un "
+    private fun articulo(t: String) = if (primera(t).let { it.endsWith("a") || it.endsWith("ión") }) "una " else "un "
 
     private fun cuantos(parte: String, x: Hallado): Int {
         // El número de una talla no es una cantidad: «quiero el pantalón 32».
@@ -709,9 +709,12 @@ class Tienda(private val lee: (String) -> String, private val guarda: (String, S
             return maxOf(a.length, b.length) - i - j <= 1 && i > 0
         }
 
+        /** «Mini donas»: estas palabras no cambian, y el género lo da la que sigue. */
+        private val FIJAS = setOf("mini", "maxi", "super", "súper", "extra")
+        private fun primera(t: String): String { val p = t.split(' '); return if (p.size > 1 && p[0].lowercase() in FIJAS) p[1] else p[0] }
         private fun porPalabra(t: String, f: (String) -> String): String {
             val p = t.split(' ').toMutableList()
-            for (i in p.indices) { if (p[i] in setOf("de", "con", "para", "en", "talla", "sin", "a")) break; p[i] = f(p[i]) }
+            for (i in p.indices) { if (p[i] in setOf("de", "con", "para", "en", "talla", "sin", "a")) break; if (p[i].lowercase() !in FIJAS || i == p.lastIndex) p[i] = f(p[i]) }
             return p.joinToString(" ")
         }
         private fun vocal(c: Char) = c.lowercaseChar() in "aeiouáéíóú"
