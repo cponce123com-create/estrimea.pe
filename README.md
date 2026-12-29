@@ -67,6 +67,10 @@ En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el 
 
 `Rockola.kt` lleva el repertorio, los pedidos y la cola, y `Tocador.kt` reproduce los MP3 y baja la música cuando habla la voz. Un regalo dentro del rango elegido (de 20 a 30 monedas al principio) da derecho a una canción; la persona escribe el número o el nombre, y si no elige en un minuto se le pone una al azar. Las canciones se copian a la app y no van en el perfil. Las monedas nunca se dicen en voz alta: la app nombra los regalos que valen eso.
 
+## Sorteo
+
+Dentro de `Animador` (`TipoLive.kt`). Puede ser entre quienes escriban una palabra o entre todos los que están en el live. TikTok avisa cuando alguien entra, pero no da la lista completa ni avisa cuando se va: por eso cuentan los que entraron, escribieron, dieron taps o mandaron regalos en los últimos minutos (`vio`, `sorteo_min`). Se nombra hasta a 30, y quien gana no vuelve a entrar en ese live. `Dicho.aSuTurno` hace que la fanfarria suene con el nombre del ganador y no al empezar.
+
 ## Hinchas, karaoke, trivia, consultas y aventura
 
 - `Hinchas.kt`: dos equipos (`assets/equipos.txt`, solo nombres, colores y apodos; los escudos son de cada club), para quién es cada regalo, goles cada tantas monedas, partido con reloj y la barra cuando alguien alienta o saluda en el chat.

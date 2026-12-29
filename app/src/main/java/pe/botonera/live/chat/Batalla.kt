@@ -190,7 +190,8 @@ class DatoBatalla(
 
 /** Algo que la app va a decir, con el sonido que lo acompaña. */
 /** [resto] es lo que cambia cada vez, como nombres y puntos: se dice después cuando la frase fija ya la grabó la persona. */
-class Dicho(val texto: String, val sonido: Long = 0, val que: Que = Que.NADA, val resto: String = "") { enum class Que { NADA, EMPIEZA, TERMINA } }
+/** [aSuTurno]: el efecto espera a que toque decir la frase, para cuando van varias seguidas. */
+class Dicho(val texto: String, val sonido: Long = 0, val que: Que = Que.NADA, val resto: String = "", val aSuTurno: Boolean = false) { enum class Que { NADA, EMPIEZA, TERMINA } }
 
 /** Cómo acabó una batalla. [gano]: 1 ganamos, 0 empate, -1 perdimos. */
 class FinBatalla(val rival: String, val rivalUsuario: String, val gano: Int, val nuestros: Long, val suyos: Long)

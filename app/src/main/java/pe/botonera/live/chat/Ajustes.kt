@@ -196,7 +196,7 @@ class Ajustes(c: Context) {
             "hincha_pais" to "Perú", "hincha_mio" to "", "hincha_rival" to "", "hincha_regalos" to "1 rosa=0\n1 quiéreme=1", "ruta_paradas" to "", "ruta_lugar" to "", "ruta_rumbos" to "izquierda\nderecha\nde frente",
             "ruleta" to "bailar\ncantar una canción\ncontar un chiste\nimitar a un famoso\nsaludar a un desconocido\nhacer diez sentadillas"
 )
-        val NUMEROS = mapOf("brindis_tope" to (6 to 1..12), "turno_min" to (3 to 1..30), "sorteo_seg" to (60 to 20..300),
+        val NUMEROS = mapOf("brindis_tope" to (6 to 1..12), "turno_min" to (3 to 1..30), "sorteo_seg" to (60 to 20..300), "sorteo_modo" to (0 to 0..1), "sorteo_min" to (30 to 0..240),
             "rock_min" to (20 to 1..100_000), "rock_max" to (30 to 1..100_000), "rock_volumen" to (80 to 10..100), "rock_lee" to (1 to 0..1), "rock_sola" to (0 to 0..1), "cartel_color" to (0 to 0..4), "cartel_firma" to (1 to 0..1),
             "hincha_gol" to (20 to 1..1000), "hincha_min" to (10 to 1..90), "kara_min" to (10 to 1..100_000), "kara_gratis" to (1 to 0..1), "consulta_min" to (10 to 1..100_000), "ruta_min" to (20 to 1..100_000), "trivia_tema" to (0 to 0..4), "regalos_todos" to (0 to 0..1))
         private val POR_TIPO = Regex("t[0-9]{1,2}_[a-z]{3,12}")
