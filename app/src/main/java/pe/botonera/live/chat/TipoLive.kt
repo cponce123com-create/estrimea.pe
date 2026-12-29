@@ -5,7 +5,7 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
     CLASICO(0, "Clásico", "Conversar con tu comunidad, con regalos y concursos."),
     BATALLA(1, "Batallas", "Marcador narrado, predicciones y castigos. Entre batalla y batalla, reconoce a quien da más taps."),
     PODIO(2, "Podio", "Subes invitados a conversar: turnos con cronómetro y temas de charla."),
-    CHUPI(3, "Chupi Stream", "Saludos con cronómetro, pedidos musicales y efectos de regalo."),
+    CHUPI(3, "Celebración", "Saludos con cronómetro, pedidos musicales y efectos de regalo."),
     VENTA(4, "Venta", "Contesta con tu catálogo, anota los pedidos y lanza el comercial."),
     CALLE(5, "En la calle", "El público te hace pasar roche: cada regalo dispara un sonido."),
     ROCKOLA(6, "Rockola", "Tu público pide canciones de tu repertorio con un regalo, y suenan una tras otra."),
@@ -61,7 +61,7 @@ class Reloj(val accion: Accion, val clave: String, val nombre: String, val nota:
 }
 
 /**
- * Anima el live según su tipo: cronómetros, brindis, pedidos, turnos, retos, ruleta, sorteos y ventas.
+ * Anima el live según su tipo: cronómetros, saludos, pedidos, turnos, retos, ruleta, sorteos y ventas.
  * No depende de Android. Se usa desde el hilo principal.
  */
 class Animador(

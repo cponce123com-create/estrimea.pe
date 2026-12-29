@@ -192,7 +192,7 @@ class Ajustes(c: Context) {
             "solo_mias" to 'b', "vota_pregunta" to 's', "vota_opciones" to 's', "vota_seg" to 'i', "meta_seguidores" to 'i', "meta_taps" to 'i', "meta_compartidos" to 'i',
             "meta_publico" to 'i', "meta_premio" to 's', "meta_sube" to 'b', "expresion" to 'i', "potenciadores" to 's')
         /** Lo que traen al principio los textos de los tipos de live. */
-        val TEXTOS = mapOf("negocio_nombre" to "", "negocio_vende" to "", "brindis" to "un sorbo", "anuncio" to "", "trato" to "", "sorteo_palabra" to "yo", "sorteo_premio" to "",
+        val TEXTOS = mapOf("negocio_nombre" to "", "negocio_vende" to "", "brindis" to "un saludo", "anuncio" to "", "trato" to "", "sorteo_palabra" to "yo", "sorteo_premio" to "",
             "hincha_pais" to "Perú", "hincha_mio" to "", "hincha_rival" to "", "hincha_regalos" to "1 rosa=0\n1 quiéreme=1", "ruta_paradas" to "", "ruta_lugar" to "", "ruta_rumbos" to "izquierda\nderecha\nde frente",
             "ruleta" to "bailar\ncantar una canción\ncontar un chiste\nimitar a un famoso\nsaludar a un desconocido\nhacer diez sentadillas"
 )

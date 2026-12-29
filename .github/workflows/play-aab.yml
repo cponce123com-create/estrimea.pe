@@ -2,7 +2,7 @@ name: Preparar AAB para Play
 on:
   push:
     branches:
-      - play/strimea-nombre-031
+      - play/strimea-saludos-032
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,6 @@ jobs:
         run: gradle :app:bundleRelease --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: Strimea-0.31-Play-sin-firmar
+          name: Strimea-0.32-Play-sin-firmar
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
