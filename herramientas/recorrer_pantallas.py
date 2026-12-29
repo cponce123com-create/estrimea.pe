@@ -495,7 +495,14 @@ ve("Más", "Respuestas"); toca("Respuesta: ¿De dónde eres? ¿Dónde estás?", 
 orden("chat|leysi|de donde eres"); espera("contesta de dónde es", lambda: dijo("Nos encontramos en Tarma"))
 orden("chat|suki|que buen live"); espera("dice live en inglés", lambda: dijo("que buen laiv"))
 tipo("Chupi Stream"); toca("Brindis", 1, baja=1); espera("brinda", lambda: dijo("Salud"))
-toca("Sorteo", 2); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: busca("1 anotado")); foto("sorteo", True)
+toca("Ajustar", 1.5, baja=2); toca("Los que escriban", 1.5, baja=5); ve("En vivo"); sube()
+toca("Sorteo", 2, baja=1); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: busca("1 anotado")); foto("sorteo", True)
+# Sorteo entre todos los que están: los nombra, gira la ruleta y sale el ganador.
+tipo("Clásico"); toca("Ajustar", 1.5, baja=2); toca("Todos los que están", 1.5, baja=5); foto("ajustar-sorteo", True); ve("En vivo"); sube(); toca("Sorteo", 1, baja=1)
+aguanta("anuncia el sorteo entre todos", "¡Hay sorteo entre todos los que están en el live!"); sube(); foto("sorteando", True)
+aguanta("suena la ruleta", "efecto Ruleta", 120); aguanta("dice quién ganó", "¡Felicidades, ", 60); espera("muestra al ganador", lambda: busca("Sorteo: Ganó")); foto("sorteo-ganador", True)
+# Fin del sorteo.
+tipo("Chupi Stream")
 sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-chupi", True)
 barra(RESUMEN); foto("panel-resumen-chupi", True); barra(ABRIR, 4)
 ve("Más", "Resumen"); espera("el tablero", lambda: busca("Viéndote ahora") or busca("Monedas")); foto("tablero", True)

@@ -215,7 +215,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
         /** El efecto que trae cada momento. El nombre es el del archivo. */
         val DE_SERIE = mapOf(Narrador.INICIO to "fanfarria", Narrador.MINUTO to "reloj", Narrador.RECTA to "suspenso", Narrador.VICTORIA to "victoria", Narrador.DERROTA to "trombon",
             Narrador.ADELANTE to "subida", Narrador.ATRAS to "alerta", Narrador.GOLPE to "bocina", Potenciadores.GUANTES to "golpe", Potenciadores.NEBLINA to "viento", Potenciadores.TIEMPO to "reloj",
-            Animador.PEDIDO to "jingle", Animador.APLAUSO to "aplausos", Animador.TURNO to "pelea", Animador.RULETA to "ruleta", Animador.SORTEO to "redoble", Animador.APARTADO to "registradora", Tienda.COMERCIAL to "jingle", Tienda.OFERTA to "bocina", Tienda.PEDIDO to "registradora",
+            Animador.PEDIDO to "jingle", Animador.APLAUSO to "aplausos", Animador.TURNO to "pelea", Animador.RULETA to "ruleta", Animador.SORTEO to "victoria", Animador.GIRA to "ruleta", Animador.APARTADO to "registradora", Tienda.COMERCIAL to "jingle", Tienda.OFERTA to "bocina", Tienda.PEDIDO to "registradora",
             Metas.CUMPLIDA to "brillo", Juegos.ACIERTO to "acierto",
             Hinchas.CANTO_MIO to "barra", Hinchas.CANTO_RIVAL to "silbatina", Hinchas.GOL_MIO to "gol", Hinchas.GOL_RIVAL to "silbatina", Hinchas.ALIENTO_MIO to "palmas", Hinchas.ALIENTO_RIVAL to "palmas",
             Hinchas.SALUDO to "palmas", Hinchas.PITAZO to "pitazo", Hinchas.GANA to "victoria", Hinchas.PIERDE to "trombon",
@@ -247,6 +247,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
             Momento(Animador.APLAUSO, "Juegos", "Más taps", "¡Un aplauso, por favor!", "María es quien más taps dio en este rato. ¡Muchas gracias!"),
             Momento(Animador.TURNO, "Juegos", "Fin del turno", "¡Se acabó el turno! Que pase el siguiente."),
             Momento(Animador.RULETA, "Juegos", "Ruleta", "¡Gira la ruleta!", "Toca: ¡bailar!"),
+            Momento(Animador.GIRA, "Juegos", "Gira el sorteo", "Y la suerte elige a"),
             Momento(Animador.SORTEO, "Juegos", "Sorteo", "¡Ya tenemos ganador!", "Ganó María. ¡Felicidades!"),
             Momento(Metas.CUMPLIDA, "Juegos", "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!", "Llegamos a mil taps."),
             Momento(Juegos.ACIERTO, "Juegos", "Respuesta correcta", "¡Respuesta correcta!", "Fue María."),
@@ -276,7 +277,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
     // ---------- Momentos: el efecto y la voz de la persona ----------
 
     /** Cómo suena el efecto: antes de la voz, por debajo de ella o sin voz. */
-    fun modo(id: Long): Int = p.getString("f_$id", null)?.substringBefore(',')?.toIntOrNull() ?: if (de(id)?.gracias == false) SOLO else if (id == Animador.RULETA) ANTES else FONDO
+    fun modo(id: Long): Int = p.getString("f_$id", null)?.substringBefore(',')?.toIntOrNull() ?: if (de(id)?.gracias == false) SOLO else if (id == Animador.RULETA || id == Animador.GIRA) ANTES else FONDO
     /** Después de su voz grabada, la app dice los nombres y los puntos. */
     fun completa(id: Long): Boolean = p.getString("f_$id", null)?.substringAfter(',', "1") != "0"
     fun ponModo(id: Long, modo: Int = modo(id), completa: Boolean = completa(id)) { p.edit().putString("f_$id", "$modo,${if (completa) 1 else 0}").apply() }

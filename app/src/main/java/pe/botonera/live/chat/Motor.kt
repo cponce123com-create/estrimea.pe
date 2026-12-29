@@ -591,6 +591,8 @@ object Motor {
             return
         }
         datos?.anota(llegado)
+        // Quién está en el live, para el sorteo entre todos. No entran quien transmite ni los silenciados.
+        if (llegado.usuario.isNotEmpty() && !llegado.usuario.equals(cuenta, true)) { if (llegado.usuario.lowercase() in ajustes.silenciados) animador.seFue(llegado.usuario) else animador.vio(llegado.usuario, llegado.nombre, System.currentTimeMillis()) }
         if (foto.isEmpty() && llegado.foto.isNotEmpty() && llegado.usuario.equals(cuenta, true)) foto = llegado.foto
         if (llegado.tipo == Tipo.TAP || llegado.tipo == Tipo.PUBLICO || llegado.tipo == Tipo.ENTRA) {
             // Llegan muchos por segundo: la pantalla se actualiza como máximo una vez por segundo.

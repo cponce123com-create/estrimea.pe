@@ -85,8 +85,17 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
         if (Accion.RULETA in tipo.acciones) campo("Opciones de la ruleta", "ruleta", "Una por línea", 3)
         if (Accion.SORTEO in tipo.acciones) {
             campo("Qué se sortea", "sorteo_premio", "un saludo especial")
+            t.pon(a.letra("Quiénes participan", 16f), arriba = 16)
+            opciones(t, listOf(0 to "Todos los que están", 1 to "Los que escriban"), { s.numeroLive("sorteo_modo") }) { s.ponNumeroLive("sorteo_modo", it); ir("tipo") }
+            if (s.numeroLive("sorteo_modo") == 0) {
+                t.pon(a.letra("Cuentan los vistos en", 16f), arriba = 16)
+                opciones(t, listOf(10 to "10 min", 30 to "30 min", 0 to "Todo el live"), { s.numeroLive("sorteo_min") }) { s.ponNumeroLive("sorteo_min", it); ir("tipo") }
+                nota(t, "Son los que entraron, escribieron, dieron taps o mandaron regalos." + if (Motor.encendido) " Ahora participarían ${Motor.animador.cuantosParticipan(System.currentTimeMillis())}." else "", 8)
+                nota(t, "Se nombra hasta a ${Animador.NOMBRA}, gira la ruleta y sale el ganador. Quien gana no se repite en el mismo live.")
+            } else {
             campo("Palabra para participar", "sorteo_palabra", "yo")
             opciones(t, listOf(30 to "30 s", 60 to "1 min", 180 to "3 min"), { s.numeroLive("sorteo_seg") }) { s.ponNumeroLive("sorteo_seg", it) }
+            }
         }
         t.pon(a.letra("Mándale desde tu chat", 16f), arriba = 18)
         nota(t, PantallaTipos.ordenes(tipo))

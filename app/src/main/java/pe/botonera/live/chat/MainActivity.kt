@@ -91,7 +91,7 @@ class MainActivity : Activity() {
             fotoPara = para
             pideFoto()
         }
-        juegos = PantallaJuegos(this, { edita(it, false) }, { ve(cual, it) }, { rockola.ajustes(it) }, { tipos.ajustes(it) }) {
+        juegos = PantallaJuegos(this, { edita(it, false) }, { val y = rollo.scrollY; val aqui = it == dentro; ve(cual, it); if (aqui) rollo.post { rollo.scrollTo(0, y) } }, { rockola.ajustes(it) }, { tipos.ajustes(it) }) {
             val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
             pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Estrimea $hoy.txt"), EXPORTA_BATALLAS)
         }

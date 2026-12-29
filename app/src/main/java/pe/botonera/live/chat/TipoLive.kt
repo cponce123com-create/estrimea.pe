@@ -105,12 +105,36 @@ class Animador(
     private var sorteoApuro = false
     private val anotados = LinkedHashMap<String, String>()
     var ganador = ""; private set
+    /** Cuándo se puede ver en la pantalla quién ganó: no antes de que se diga. */
+    private var girandoHasta = 0L
+    private var girando = 0
+
+    /** Quién está en el live: la última vez que se supo de cada persona. TikTok avisa cuando alguien entra, pero no cuando se va. */
+    private class Presente(val nombre: String, val ms: Long)
+    private val presentes = LinkedHashMap<String, Presente>()
+    private val yaGanaron = HashSet<String>()
+
+    /** Se supo de alguien: entró, escribió, dio taps o mandó un regalo. */
+    fun vio(usuario: String, nombre: String, ahora: Long) {
+        val u = usuario.lowercase()
+        val antes = presentes.remove(u)
+        if (presentes.size >= 20_000) presentes.remove(presentes.keys.first())
+        presentes[u] = Presente(nombre.ifBlank { antes?.nombre.orEmpty() }, ahora)
+    }
+    fun seFue(usuario: String) { presentes.remove(usuario.lowercase()) }
+
+    /** Los que entrarían ahora a un sorteo entre todos. Quien ya ganó en este live no vuelve a entrar. */
+    private fun participan(ahora: Long): List<Pair<String, String>> {
+        val m = numero("sorteo_min")
+        return presentes.entries.filter { it.key !in yaGanaron && (m == 0 || ahora - it.value.ms <= m * 60_000L) }.map { it.key to it.value.nombre }
+    }
+    fun cuantosParticipan(ahora: Long) = participan(ahora).size
 
     private var producto = 0
     private var ventaHasta = 0L
     val apartados = ArrayList<Apartado>()
 
-    val sorteando: Boolean get() = sorteoFin > 0
+    val sorteando: Boolean get() = sorteoFin > 0 || girandoHasta > 0
     val vendiendo: Boolean get() = ventaHasta > 0
     val enTurno: Boolean get() = turnoFin > 0
     val ocupado: Boolean get() = sorteando || vendiendo || enTurno
@@ -118,7 +142,7 @@ class Animador(
     /** Empieza otro live: nada de lo anterior vale. */
     fun olvida() {
         proximos.clear(); bases.clear(); pedidos.clear(); apartados.clear(); usados.clear()
-        brindis = 0; producto = 0; elige = null; ganador = ""; dichoMs = 0
+        brindis = 0; producto = 0; elige = null; ganador = ""; dichoMs = 0; presentes.clear(); yaGanaron.clear()
         corta()
     }
 
@@ -128,7 +152,7 @@ class Animador(
     /** Otro tipo de live: se corta lo que hubiera y se limpian los avisos. Los apartados quedan para el resumen. */
     fun cambia() { reprograma(); corta(); ganador = ""; elige = null }
 
-    fun corta() { turnoFin = 0; sorteoFin = 0; anotados.clear(); ventaHasta = 0 }
+    fun corta() { turnoFin = 0; sorteoFin = 0; girandoHasta = 0; anotados.clear(); ventaHasta = 0 }
 
     /** Una vez por segundo. [libre]: no hay batalla, juego ni pausa que lo impida. */
     fun tic(ahora: Long, d: Estadisticas?, libre: Boolean) {
@@ -136,8 +160,9 @@ class Animador(
             if (ahora >= turnoFin) { turnoFin = 0; di(Dicho("¡Se acabó el turno! Que pase el siguiente.", TURNO)) }
             else if (!turnoAviso && turnoFin - ahora <= 60_000) { turnoAviso = true; di(Dicho("Queda un minuto de este turno.")) }
         }
+        if (girandoHasta in 1..ahora) girandoHasta = 0
         if (sorteoFin > 0) {
-            if (ahora >= sorteoFin) sortea()
+            if (ahora >= sorteoFin) sortea(ahora)
             else if (!sorteoApuro && sorteoFin - ahora <= 15_000) { sorteoApuro = true; di(Dicho("Quedan quince segundos para entrar al sorteo. Escriban $palabra.")) }
         }
         if (ventaHasta in 1..ahora) { ventaHasta = 0; if (apartados.none { it.producto == producto }) di(Dicho("El producto ${Numeros.solo(producto.toLong())} sigue disponible.")) }
@@ -192,7 +217,11 @@ class Animador(
             Accion.MARCADOR -> return "Todavía no hay batalla"
             Accion.ELIGE -> if (!vota(opciones().shuffled().take(3))) return "Escribe al menos dos opciones para la ruleta"
             Accion.RULETA -> { val g = gira() ?: return "Escribe al menos dos opciones para la ruleta"; di(Dicho("Gira la ruleta, y toca: ¡$g!", RULETA, resto = "Toca: ¡$g!")) }
-            Accion.SORTEO -> {
+            Accion.SORTEO -> if (girandoHasta > ahora) return "Ya se está sorteando" else if (numero("sorteo_modo") == 0) {
+                val l = participan(ahora)
+                if (l.isEmpty()) return if (yaGanaron.isEmpty()) "Todavía no se sabe quién está en el live" else "Ya ganaron todos los que están"
+                sorteaEntre(l, ahora)
+            } else {
                 palabra = texto("sorteo_palabra").trim().ifEmpty { "yo" }
                 val s = numero("sorteo_seg").coerceIn(20, 300)
                 val premio = texto("sorteo_premio").trim().trimEnd('.')
@@ -268,14 +297,47 @@ class Animador(
         return false
     }
 
-    private fun sortea() {
+    /** Cierra el sorteo de la palabra. */
+    private fun sortea(ahora: Long) {
         sorteoFin = 0
         if (anotados.isEmpty()) { ganador = "Nadie participó"; di(Dicho("Se cerró el sorteo y nadie participó.")); return }
-        val x = anotados.entries.toList()[azar(anotados.size)]
-        val n = decir(x.value, x.key)
-        ganador = "Ganó ${Filtro.nombreEscrito(n, x.key)}, entre ${Numeros.cifra(anotados.size.toLong())}"
-        di(Dicho("Se cerró el sorteo con ${Numeros.cosa(anotados.size.toLong(), "participante", "participantes", false)}. Y la suerte dice que ganó: ¡$n! ¡Felicidades!", SORTEO, resto = "Ganó $n. ¡Felicidades!"))
+        val t = "Se cerró el sorteo con ${Numeros.cosa(anotados.size.toLong(), "participante", "participantes", false)}."
+        di(Dicho(t))
+        gira(anotados.map { it.key to it.value }, ahora + t.length * 70)
         anotados.clear()
+    }
+
+    /** El sorteo entre todos los que están: los nombra, gira la ruleta y dice quién ganó. */
+    private fun sorteaEntre(l: List<Pair<String, String>>, ahora: Long) {
+        val premio = texto("sorteo_premio").trim().trimEnd('.')
+        var letras = 0
+        fun habla(t: String) { letras += t.length; di(Dicho(t)) }
+        habla("¡Hay sorteo entre todos los que están en el live!" + if (premio.isEmpty()) "" else " Se sortea: $premio.")
+        // Con mucha gente se nombra a una parte, elegida al azar, pero participan todos.
+        val mezcla = l.toMutableList().also { for (i in it.indices.reversed()) { val k = azar(i + 1); val x = it[i]; it[i] = it[k]; it[k] = x } }
+        val nombres = mezcla.asSequence().map { decir(it.second, it.first) }.filter { it != Filtro.SIN_NOMBRE && it != "Alguien" }.distinct().take(NOMBRA).toList()
+        val otros = l.size - nombres.size
+        habla(if (l.size == 1) "Participa una sola persona." else "Participan ${Numeros.cosa(l.size.toLong(), "persona", "personas", true)}.")
+        val tandas = nombres.chunked(6)
+        for ((i, x) in tandas.withIndex()) {
+            val fin = i == tandas.size - 1
+            habla(if (!fin || otros > 0) x.joinToString(", ") + if (fin) ", y ${Numeros.cosa(otros.toLong(), "persona", "personas", true)} más." else "," else if (x.size == 1) (if (i > 0) "y " else "") + "${x[0]}." else x.dropLast(1).joinToString(", ") + " y ${x.last()}.")
+        }
+        habla("¿Quién será? ¡Que gire la ruleta!")
+        gira(l, ahora + letras * 75L + (tandas.size + 3) * 400L)
+    }
+
+    /** Suena la ruleta y sale quien gana. [desde]: cuándo termina, más o menos, lo que se está diciendo. */
+    private fun gira(l: List<Pair<String, String>>, desde: Long) {
+        val (u, nombre) = l[azar(l.size)]
+        yaGanaron.add(u)
+        val n = decir(nombre, u)
+        ganador = "Ganó ${Filtro.nombreEscrito(n, u)}, entre ${Numeros.cifra(l.size.toLong())}"
+        girando = l.size
+        girandoHasta = desde + 7_000
+        val dice = if (n == Filtro.SIN_NOMBRE || n == "Alguien") "¡Ganó alguien con un nombre que no puedo leer! Su usuario está en la pantalla." else "¡$n! ¡Felicidades, $n!"
+        di(Dicho("Y la suerte elige a", GIRA))
+        di(Dicho(dice, SORTEO, resto = dice))
     }
 
     /** Lo que está pasando y lo que viene, para la pantalla. */
@@ -283,7 +345,7 @@ class Animador(
         val r = ArrayList<String>()
         vendiendoAhora(ahora).let { if (it.isNotEmpty()) r.add(it) }
         if (turnoFin > ahora) r.add("Turno: quedan ${reloj(turnoFin - ahora)}")
-        if (sorteoFin > ahora) r.add("Sorteo con «$palabra»: ${anotados.size} ${if (anotados.size == 1) "anotado" else "anotados"}, cierra en ${reloj(sorteoFin - ahora)}") else if (ganador.isNotEmpty()) r.add("Sorteo: $ganador")
+        if (sorteoFin > ahora) r.add("Sorteo con «$palabra»: ${anotados.size} ${if (anotados.size == 1) "anotado" else "anotados"}, cierra en ${reloj(sorteoFin - ahora)}") else if (girandoHasta > ahora) r.add("Sorteando entre $girando ${if (girando == 1) "persona" else "personas"}") else if (ganador.isNotEmpty()) r.add("Sorteo: $ganador")
         if (ventaHasta > 0) r.add("Producto $producto abierto: esperando «mío»")
         if (tipo() == TipoLive.VENTA) apartados.lastOrNull { !it.espera }?.let { a -> r.add("Producto ${a.producto}: ${Filtro.nombreEscrito(a.quien, a.usuario)}" + apartados.count { it.producto == a.producto && it.espera }.let { if (it > 0) " y $it en espera" else "" }) }
         elige?.let { if (it.second > ahora) r.add("Esperando la canción de @${it.first}") }
@@ -300,6 +362,9 @@ class Animador(
         const val TURNO = -213L
         const val RULETA = -214L
         const val SORTEO = -215L
+        const val GIRA = -247L
+        /** Hasta cuántos nombres se dicen en un sorteo entre todos. */
+        const val NOMBRA = 30
         const val APARTADO = -216L
 
         private val MIO = listOf(" mio ", " mia ", " lo quiero ", " la quiero ", " me lo llevo ", " me la llevo ", " apartame ", " apartamelo ", " apartamela ", " separame ", " separamelo ", " separamela ", " lo compro ", " la compro ")
