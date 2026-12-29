@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "pe.botonera.live.chat"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "pe.botonera.live.chat"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 29
-        versionName = "0.29"
+        targetSdk = 36
+        versionCode = 30
+        versionName = "0.30-play"
     }
 
     buildTypes {
