@@ -86,11 +86,12 @@ class MainActivity : Activity() {
         rockola = PantallaRockola(this, { ve(VIVO, it) }, { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }) {
             pideArchivo(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), CANCIONES)
         }
+        tipos = PantallaTipos(this, { ve(VIVO, it) }, { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }, { para -> fotoPara = para; pideFoto() }) { ve(SONIDOS); regalos.abre(TipoLive.HINCHAS) { ve(VIVO, "hinchas") } }
         venta = PantallaVenta(this, { ve(VIVO, it) }, { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }) { para ->
             fotoPara = para
-            pideArchivo(if (android.os.Build.VERSION.SDK_INT >= 33) Intent("android.provider.action.PICK_IMAGES").setType("image/*") else Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), FOTO)
+            pideFoto()
         }
-        juegos = PantallaJuegos(this, { edita(it, false) }, { ve(cual, it) }, { rockola.ajustes(it) }) {
+        juegos = PantallaJuegos(this, { edita(it, false) }, { ve(cual, it) }, { rockola.ajustes(it) }, { tipos.ajustes(it) }) {
             val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
             pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Estrimea $hoy.txt"), EXPORTA_BATALLAS)
         }
@@ -125,6 +126,10 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("cual", cual); b.putString("dentro", dentro); b.putString("fotoPara", fotoPara) }
 
+    private fun pideFoto() = pideArchivo(if (android.os.Build.VERSION.SDK_INT >= 33) Intent("android.provider.action.PICK_IMAGES").setType("image/*") else Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), FOTO)
+    private lateinit var tipos: PantallaTipos
+    /** Se ven todos los tipos de live, no solo los que usas. */
+    private var verTipos = false
     private lateinit var venta: PantallaVenta
     /** De qué es la foto que se está eligiendo: el logo o un producto. */
     private var fotoPara = ""
@@ -192,6 +197,7 @@ class MainActivity : Activity() {
             dentro == "privacidad" -> privacidad()
             dentro in PantallaVenta.PANTALLAS -> venta.arma(cuerpo, dentro)
             dentro in PantallaRockola.PANTALLAS -> rockola.arma(cuerpo, dentro)
+            dentro in PantallaTipos.PANTALLAS -> tipos.arma(cuerpo, dentro)
             dentro.isNotEmpty() -> juegos.arma(cuerpo, dentro)
             cual == VIVO -> live()
             cual == SONIDOS -> Motor.catalogo.actualiza()
@@ -206,7 +212,7 @@ class MainActivity : Activity() {
         cabeza.removeAllViews()
         if (dentro.isNotEmpty()) {
             cabeza.pon(icono(R.drawable.ic_volver, "Volver") { vuelve() }, 44, 44)
-            val n = PantallaVenta.PANTALLAS[dentro] ?: PantallaRockola.PANTALLAS[dentro] ?: if (dentro == "tipo") Motor.ajustes.tipoLive.nombre else MENU.firstOrNull { it.clave == dentro }?.nombre.orEmpty()
+            val n = PantallaVenta.PANTALLAS[dentro] ?: PantallaRockola.PANTALLAS[dentro] ?: PantallaTipos.PANTALLAS[dentro] ?: if (dentro == "tipo") Motor.ajustes.tipoLive.nombre else MENU.firstOrNull { it.clave == dentro }?.nombre.orEmpty()
             cabeza.pon(letra(n, 22f, Tema.TEXTO, true), 0, -2, 1f, izquierda = 6)
         } else cabeza.pon(letra(listOf(getString(R.string.app_name), "Botonera", "Voces", "Más")[cual], 26f, Tema.TEXTO, true), 0, -2, 1f)
     }
@@ -289,7 +295,10 @@ class MainActivity : Activity() {
     /** Un toque y cambian los cronómetros, los botones de la ventana flotante y los sonidos. */
     private fun tipoDeLive() {
         val t = Motor.ajustes.tipoLive
-        val tipos = TipoLive.values().map { x -> tarjetaTipo(x, x == t, 92, 15f) { if (x != t) { Motor.ponTipo(x); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } } } }
+        // Se ven los que más usas; los demás, con un toque.
+        val todos = TipoLive.values().toList()
+        val cerca = (listOf(t) + Motor.ajustes.tiposUsados + listOf(TipoLive.HINCHAS, TipoLive.CLASICO, TipoLive.BATALLA, TipoLive.VENTA, TipoLive.ROCKOLA, TipoLive.KARAOKE)).distinct().take(6)
+        val dibujos = (if (verTipos) todos else todos.filter { it in cerca }).map { x -> tarjetaTipo(x, x == t, 92, 15f) { if (x != t) { Motor.ponTipo(x); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } } } }
         // En pleno live se usan los botones, no se cambia de tipo: van primero.
         val vivo = Motor.encendido
         val c = tarjeta()
@@ -304,19 +313,20 @@ class MainActivity : Activity() {
             setOnClickListener { val y = rollo.scrollY; ve(SONIDOS); this@MainActivity.regalos.abre(t) { ve(VIVO); rollo.post { rollo.scrollTo(0, y) } } }
         }, arriba = 12)
         if (vivo) { cuerpo.pon(c, arriba = 14); regalos() }
-        cuerpo.rejilla(tipos.dropLast(1), 2, 10, 14)
-        cuerpo.pon(tipos.last(), arriba = 10)
+        cuerpo.rejilla(dibujos, 2, 10, 14)
+        cuerpo.pon(boton(if (verTipos) "Ver menos" else "Ver los ${todos.size} tipos de live") { verTipos = !verTipos; val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }, arriba = 10)
         if (!vivo) { regalos(); cuerpo.pon(c, arriba = 12) }
         accesosDe = cuentaVentas()
         if (t == TipoLive.VENTA) { venta.principal(c); return }
         if (t == TipoLive.ROCKOLA) { rockola.principal(c); return }
+        if (t in PantallaTipos.TIPOS) { this.tipos.principal(c); return }
         val cosas = t.acciones.map { x -> ficha(x.dibujo, x.nombre, t.color) { Motor.lanza(x).let { e -> if (e != null) aviso(e) } } } +
             ficha(R.drawable.ic_ajustes, "Ajustar", Tema.SUAVE) { ve(VIVO, "tipo") }
         c.rejilla(cosas, if (cosas.size > 4) 5 else 4, 4, 0)
     }
 
     private var accesosDe = ""
-    private fun cuentaVentas() = Motor.ajustes.tipoLive.name + if (Motor.ajustes.tipoLive == TipoLive.ROCKOLA) rockola.clave() else if (Motor.ajustes.tipoLive != TipoLive.VENTA) "${Motor.encendido}" else "${Motor.tienda.pedidos.count { !it.entregado }}:${Motor.tienda.dudas.size}:${Motor.encendido}"
+    private fun cuentaVentas() = Motor.ajustes.tipoLive.name + if (Motor.ajustes.tipoLive == TipoLive.ROCKOLA) rockola.clave() else if (Motor.ajustes.tipoLive in PantallaTipos.TIPOS) tipos.clave() else if (Motor.ajustes.tipoLive != TipoLive.VENTA) "${Motor.encendido}" else "${Motor.tienda.pedidos.count { !it.entregado }}:${Motor.tienda.dudas.size}:${Motor.encendido}"
 
     /** Aparece la primera vez que se lee un live, y de nuevo si el celular llegó a cortar una lectura. */
     private fun pintaBateria() {
@@ -383,12 +393,14 @@ class MainActivity : Activity() {
         if (dentro == "resumen") { pintaTablero(); return }
         if (dentro in PantallaVenta.PANTALLAS) { venta.pinta(dentro); return }
         if (dentro in PantallaRockola.PANTALLAS) { rockola.pinta(); return }
+        if (dentro in PantallaTipos.PANTALLAS) { tipos.pinta(dentro); return }
         if (dentro.isNotEmpty()) { juegos.pinta(); return }
         if (cual == VOCES) { if (estadoVoz != comoVoz()) arma(); return }
         if (cual == SONIDOS) { regalos.refresca(); return }
         if (cual != VIVO) return
         // Llegó un pedido o una pregunta: se actualizan los números de los botones.
         if (accesosDe != cuentaVentas()) { accesosDe = cuentaVentas(); val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) }; return }
+        tipos.pintaVivo()
         val color = Motor.color()
         foto?.apply { pon(Motor.cuenta, Motor.cuenta, Motor.foto); aro(color) }
         sinAbrir?.muestra(Motor.ajustes.noAbre)
@@ -644,8 +656,8 @@ class MainActivity : Activity() {
         if (pedido == FOTO) {
             val para = fotoPara; var nombre = ""
             Puerta.aparte({ nombre = FotosTienda.guarda(this, u) }, "No se pudo abrir esa foto.") { e ->
-                if (e != null) aviso(e) else venta.ponFoto(para, nombre)
-                if (!isDestroyed && dentro in PantallaVenta.PANTALLAS) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
+                if (e != null) aviso(e) else if (para.startsWith("insignia")) tipos.ponFoto(para.last() - '0', nombre) else venta.ponFoto(para, nombre)
+                if (!isDestroyed && (dentro in PantallaVenta.PANTALLAS || dentro == "hinchas")) { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }
             }
             return
         }

@@ -1,0 +1,52 @@
+# país, nombre, cómo se dice, dos colores y apodos, separados con tabuladores. Solo nombres y colores: los escudos son de cada club.
+Perú	Universitario	la U	F3E9CF	9B1B30	la u,universitario de deportes,cremas,crema,merengue,merengues,dale u,y dale u
+Perú	Alianza Lima	Alianza	16316F	FFFFFF	alianza,aliancista,aliancistas,blanquiazul,blanquiazules,intimos,arriba alianza
+Perú	Sporting Cristal	Cristal	6EC1E4	FFFFFF	cristal,celeste,celestes,rimense,rimenses,cervecero,cerveceros,fuerza cristal,sc
+Perú	Melgar	Melgar	B5121B	111111	rojinegro,rojinegros,domino,fbc melgar
+Perú	Cienciano	Cienciano	D8232A	FFFFFF	cienciano del cusco,cuna de campeones
+Perú	Sport Boys	el Boys	F48FB1	111111	boys,rosado,rosados,chalaco,chalacos,vamos boys
+Argentina	Boca Juniors	Boca	103F79	F3B229	boca,bostero,bosteros,xeneize,xeneizes
+Argentina	River Plate	River	FFFFFF	E2001A	river,millonario,millonarios,riverplatense
+Argentina	Racing	Racing	75AADB	FFFFFF	racing club,academia,la academia
+Argentina	Independiente	Independiente	D2122E	FFFFFF	rojo,el rojo,diablo rojo,diablos rojos
+Argentina	San Lorenzo	San Lorenzo	1D3C78	C8102E	ciclon,cuervo,cuervos
+Bolivia	Bolívar	Bolívar	7EC8E3	FFFFFF	bolivar,celeste,academia
+Bolivia	The Strongest	el Tigre	F7D117	111111	strongest,tigre,tigres,atigrado
+Chile	Colo-Colo	Colo Colo	FFFFFF	111111	colo colo,colocolo,cacique,albo,albos
+Chile	Universidad de Chile	la U	1B3C8C	E4002B	la u,u de chile,azul,azules,bulla
+Chile	Universidad Católica	la Católica	FFFFFF	1F4E9E	catolica,uc,cruzado,cruzados
+Colombia	Atlético Nacional	Nacional	1E8B4C	FFFFFF	nacional,verdolaga,verdolagas,verde
+Colombia	Millonarios	Millonarios	1C4FA0	FFFFFF	millos,embajador,embajadores,azul
+Colombia	América de Cali	América	D61F26	FFFFFF	america,escarlata,escarlatas,la mechita
+Colombia	Deportivo Cali	el Cali	1B7F3B	FFFFFF	cali,azucarero,azucareros
+Colombia	Junior	Junior	D2122E	FFFFFF	junior de barranquilla,tiburon,tiburones
+Ecuador	Barcelona SC	Barcelona	F9D616	111111	barcelona,torero,toreros,amarillo
+Ecuador	Emelec	Emelec	1D4F9E	A9B4C2	bombillo,electrico,electricos
+Ecuador	Liga de Quito	Liga	FFFFFF	1F3F8F	liga,ldu,albos,albo
+España	Real Madrid	el Madrid	FFFFFF	D4AF37	madrid,madridista,madridistas,merengue,hala madrid
+España	Barcelona	el Barça	A50044	004D98	barca,barza,cule,cules,visca barca
+España	Atlético de Madrid	el Atleti	CB3524	FFFFFF	atleti,atletico,colchonero,colchoneros
+México	América	el América	F7E03C	1B2A57	america,aguilas,aguila,azulcrema
+México	Chivas	Chivas	CD1F2D	FFFFFF	chivas,guadalajara,rebano,chiverio
+México	Cruz Azul	Cruz Azul	1D4FA3	FFFFFF	cruz azul,maquina,la maquina,cementeros
+México	Pumas	Pumas	C5A46D	16274D	pumas,universidad,auriazul
+México	Tigres	Tigres	F6B221	1C4DA1	tigres uanl,felinos
+México	Monterrey	Monterrey	1D3C78	FFFFFF	rayados,rayado
+Paraguay	Olimpia	Olimpia	FFFFFF	111111	olimpia,franjeado,franjeados,decano
+Paraguay	Cerro Porteño	Cerro	1F3F8F	C8102E	cerro,ciclon,azulgrana
+Uruguay	Peñarol	Peñarol	F7D117	111111	penarol,carbonero,carboneros,manya,manyas
+Uruguay	Nacional	Nacional	FFFFFF	1D3C78	nacional,bolso,bolsos,tricolor
+Venezuela	Caracas	Caracas	D2122E	FFFFFF	caracas fc,rojo,rojos
+Venezuela	Deportivo Táchira	el Táchira	F6D31A	111111	tachira,aurinegro,aurinegros
+Selecciones	Perú	Perú	D91023	FFFFFF	peru,blanquirroja,bicolor,arriba peru
+Selecciones	Chile	Chile	D52B1E	0039A6	la roja
+Selecciones	Argentina	Argentina	75AADB	FFFFFF	albiceleste,scaloneta
+Selecciones	Brasil	Brasil	F7DF1E	009739	canarinha,verdeamarela
+Selecciones	Colombia	Colombia	FCD116	003893	cafetera,cafeteros
+Selecciones	Ecuador	Ecuador	FFDD00	034EA2	la tri,tricolor
+Selecciones	México	México	006847	FFFFFF	mexico,el tri
+Selecciones	Uruguay	Uruguay	6CB4EE	FFFFFF	charrua,charruas,celeste
+Selecciones	Venezuela	Venezuela	7B1E3A	F2C75C	vinotinto
+Selecciones	Bolivia	Bolivia	007934	F9E300	la verde
+Selecciones	Paraguay	Paraguay	D52B1E	FFFFFF	albirroja,guaranies
+Selecciones	España	España	C60B1E	FFC400	la roja,espana

@@ -170,14 +170,14 @@ print("COSTO", [l.split("costo ")[1] for l in adb("logcat", "-d", "-s", "Dicho:I
 ve("Sonidos", espera=10); foto("botonera", True)
 toca("Cambiar las monedas", 2); foto("montos", True); sh("input keyevent 4"); time.sleep(1)
 if busca("¿Desde cuántas monedas?"): sh("input keyevent 4"); time.sleep(1)
-toca("Botonera: En la calle", 1); foto("botonera-calle", True)
+botonera("En la calle"); foto("botonera-calle", True)
 toca("Todos los regalos", 8, baja=2); foto("regalos", True)
 print("REGALOS", [x.get("text") for x in nodos() if "del más barato" in (x.get("text") or "")])
 for x in ("1 a 9", "10 a 99", "100 a 999", "1000 o más"):
     if x.startswith("100"): sh("input swipe 900 655 300 655 300"); time.sleep(1)
     toca(x, 4); foto("regalos-" + x.replace(" ", "-"), True); print("REGALOS", x, [y.get("text") for y in nodos() if "del más barato" in (y.get("text") or "")])
 sh("input swipe 540 1500 540 500 250"); time.sleep(4); foto("regalos-baja", True); toca("Volver a la botonera", 1)
-toca("Botonera: Clásico", 1); toca("Poner audio: Regalos de 50 a 99 monedas", 2, baja=2); foto("nivel-vacio", True); toca("Mi celular", 4); foto("elegir-archivo")
+botonera("Clásico"); toca("Poner audio: Regalos de 50 a 99 monedas", 2, baja=2); foto("nivel-vacio", True); toca("Mi celular", 4); foto("elegir-archivo")
 sh("input keyevent 4"); time.sleep(2); cierres(); espera("vuelve si se arrepiente", lambda: busca("Qué suena")); sh("input keyevent 4"); time.sleep(1)
 ve("Más"); foto("mas", True)
 for x in ("Trivia", "Votación", "Metas", "Respuestas", "Qué se lee", "Efectos", "Batallas", "Potenciadores", "Resumen", "Privacidad"):
@@ -190,7 +190,7 @@ if toca("SAVE", 4, obliga=False): foto("exportado"); print(sh("ls -la /sdcard/Do
 else: sh("input keyevent 4")
 cierres()
 for x in ("Chupi Stream", "Venta", "En la calle", "Podio", "Batalla", "Clásico"):
-    ve("En vivo"); toca(x, 1); foto("tipo-" + x.lower().replace(" ", "-"), True); toca("Ajustar", 1.5, baja=2); foto("ajustar-" + x.lower().replace(" ", "-"), True)
+    tipo(x); foto("tipo-" + x.lower().replace(" ", "-"), True); toca("Ajustar", 1.5, baja=2); foto("ajustar-" + x.lower().replace(" ", "-"), True)
 ve("En vivo")
 
 # Un regalo con audio ya puesto, para abrir el editor con su dibujo.
@@ -237,6 +237,26 @@ if os.environ.get("SOLO_PANTALLAS"): print("Recorrido corto sin cierres"); sys.e
 def servicio(): return "ServicioFlotante" in sh(f"dumpsys activity services {APP}")
 def ventanas(): return len(re.findall(r"Window #\d+ Window\{\S+ \S+ " + re.escape(APP) + r"\}", sh("dumpsys window windows")))
 def dedo(que, x, y): sh(f"input motionevent {que} {x} {y}"); time.sleep(0.15)
+def tipo(x):
+    """Cambia de tipo de live. Los que no se usan mucho están plegados."""
+    ve("En vivo"); sube()
+    for _ in range(6):
+        if busca(x): break
+        if toca("Ver los 12 tipos de live", 1.5, obliga=False): sube()
+        else: sh("input swipe 540 1600 540 800 250"); time.sleep(0.8)
+    toca(x, 1.5, baja=1)
+    sube()
+
+
+def botonera(x):
+    """Elige el tipo de live en la fila de arriba de Sonidos, que se desliza."""
+    for ida in (True, False):
+        for _ in range(4):
+            if busca("Botonera: " + x): toca("Botonera: " + x, 1); return
+            sh("input swipe 900 340 250 340 250" if ida else "input swipe 250 340 900 340 250"); time.sleep(0.8)
+    sys.exit("FALLA no está la botonera de " + x)
+
+
 def arrastra(y, nombre, x=540):
     dedo("DOWN", 981, 620); dedo("MOVE", 900, 700); dedo("MOVE", 700, 900); time.sleep(0.8); foto(nombre + "-1", True)
     dedo("MOVE", x, (y + 900) // 2); dedo("MOVE", x, y); time.sleep(0.5); foto(nombre + "-2", True)
@@ -423,7 +443,7 @@ if not sh("ls /sdcard/Download").count("Luna"):
     for x in sorted(os.listdir(CAN)): adb("push", f"{CAN}/{x}", f"/sdcard/Download/{x}")
     sh("content call --uri content://media/ --method scan_volume --arg external_primary"); time.sleep(3)
 adb("logcat", "-c"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-ve("En vivo"); sube(); abajo(); toca("Rockola", 1.5, baja=1); abajo(); foto("rockola-vacia", True)
+tipo("Rockola"); abajo(); foto("rockola-vacia", True)
 toca("Elegir mis canciones", 5, baja=1); foto("elegir-mp3", True)
 p = busca("Luna llena") or busca("Luna")
 if not p: toca("Show roots", 2, obliga=False); foto("raices", True); toca("Downloads", 3, obliga=False); p = busca("Luna")
@@ -474,14 +494,38 @@ espera("lee el chat", lambda: dijo("Comentario número") or dijo("saludos desde 
 ve("Más", "Respuestas"); toca("Respuesta: ¿De dónde eres? ¿Dónde estás?", 1, baja=2); sh("input text Tarma"); sin_teclado()
 orden("chat|leysi|de donde eres"); espera("contesta de dónde es", lambda: dijo("Nos encontramos en Tarma"))
 orden("chat|suki|que buen live"); espera("dice live en inglés", lambda: dijo("que buen laiv"))
-ve("En vivo"); sube(); toca("Chupi Stream", 1, baja=2); sube(); toca("Brindis", 1, baja=1); espera("brinda", lambda: dijo("Salud"))
+tipo("Chupi Stream"); toca("Brindis", 1, baja=1); espera("brinda", lambda: dijo("Salud"))
 toca("Sorteo", 2); orden("chat|suki|yo"); espera("anota en el sorteo", lambda: busca("1 anotado")); foto("sorteo", True)
 sh("input keyevent 3"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-chupi", True)
 barra(RESUMEN); foto("panel-resumen-chupi", True); barra(ABRIR, 4)
 ve("Más", "Resumen"); espera("el tablero", lambda: busca("Viéndote ahora") or busca("Monedas")); foto("tablero", True)
-ve("En vivo"); sube(); toca("Venta", 1, baja=2); sube(); toca("Mostrar", 1.5, baja=2); toca("Torta", 1.5); orden("chat|leysi|mio"); espera("pide la opción de lo que se muestra", lambda: dijo("de cuál?")); foto("venta", True)
-ve("En vivo"); sube(); toca("En la calle", 1, baja=2); sube(); toca("Ruleta", 1, baja=1); espera("gira la ruleta", lambda: dijo("Gira la ruleta"))
-sube(); toca("Clásico", 1, baja=2)
+tipo("Venta"); toca("Mostrar", 1.5, baja=2); toca("Torta", 1.5); orden("chat|leysi|mio"); espera("pide la opción de lo que se muestra", lambda: dijo("de cuál?")); foto("venta", True)
+tipo("En la calle"); toca("Ruleta", 1, baja=1); espera("gira la ruleta", lambda: dijo("Gira la ruleta"))
+# Tipos nuevos: hinchas, karaoke, trivia, consultas y aventura.
+tipo("Hinchas"); foto("hinchas-vacio", True); toca("Elegir equipos", 1.5, baja=2); foto("equipos", True)
+toca("Mi equipo: Universitario", 1.5, baja=2); toca("Rival: Alianza Lima", 1.5, baja=3); foto("equipos-elegidos", True); toca("Elegir regalos y canciones", 2.5, baja=6); foto("regalos-hinchas", True)
+toca("Volver a la botonera", 1.5); espera("vuelve a los equipos", lambda: busca("Tu equipo") or busca("El rival"))
+orden("chat|leysi|arriba alianza"); espera("suena la barra cuando alientan", lambda: dijo("efecto Palmas de estadio"))
+ve("En vivo"); sube(); toca("Partido", 2, baja=2); aguanta("empieza el partido", "La U contra Alianza")
+orden("regalo|suki|5658|Perfume|20"); aguanta("gol de mi equipo", "¡Gol de la U! Lo hizo suki")
+orden("regalo|leysi|5658|Perfume|20"); aguanta("gol del rival", "¡Gol de Alianza! Lo hizo Leysi"); sube(); foto("hinchas-marcador", True)
+orden("chat|suki|marcador"); time.sleep(6)
+if dijo("Así va el marcador"): sys.exit("FALLA le hizo caso a otra persona")
+orden("chat|piateria.happyworld|marcador"); aguanta("solo obedece a quien transmite", "Así va el marcador"); toca("La barra", 2, baja=2); aguanta("llama a la barra", "¡Que se escuche la barra!")
+sh("input keyevent 3"); time.sleep(2); sh("input swipe 981 620 150 1200 900"); time.sleep(1.5); sh("input tap 97 1210"); time.sleep(3); barra(ACCIONES); foto("panel-hinchas", True); barra(ABRIR, 4)
+ve("En vivo"); sube(); toca("Ajustar", 1.5, baja=2); foto("ajustar-hinchas", True)
+tipo("Karaoke"); orden("chat|leysi|canta la flor de la canela"); aguanta("anota la canción", "pide la flor de la canela")
+orden("regalo|suki|5658|Perfume|20"); aguanta("el regalo da derecho a pedir", "escribe la canción que quieres que cante"); orden("chat|suki|tu cariñito"); aguanta("anota al que mandó regalo", "suki pide tu cariñito")
+toca("Cola", 1.5, baja=2); foto("cola-karaoke", True); orden("chat|piateria.happyworld|siguiente canción"); aguanta("va primero quien mandó regalo", "¡Ahora toca cantar! tu cariñito. La pide suki")
+ve("En vivo"); sube(); toca("Jurado", 2, baja=2); aguanta("vota el jurado", "Escriban su nota del uno al diez"); orden("chat|leysi|9"); aguanta("da la nota", "La nota del público es: nueve", 90); sube(); foto("karaoke", True)
+tipo("Trivia"); toca("Cálculo", 1.5, baja=1); toca("Pregunta", 2, baja=1); aguanta("pregunta de cálculo", "¿Cuánto es "); sube(); foto("trivia-tipo", True)
+tipo("Consultas"); orden("chat|leysi|me irá bien en el trabajo?"); aguanta("anota la pregunta", "ya anoté tu pregunta"); toca("Siguiente", 2, baja=2); aguanta("atiende por turno", "Es el turno de Leysi"); sube(); foto("consultas", True)
+tipo("Aventura"); toca("Ajustar", 1.5, baja=2); escribe("Las paradas, en orden, para escribir", "El mirador", 3); foto("ajustar-aventura", True)
+ve("En vivo"); sube(); toca("Llegamos", 2, baja=2); aguanta("llega a la parada", "Estamos en El mirador"); toca("¿Por dónde?", 2, baja=2); aguanta("vota el rumbo", "¿Por dónde vamos?"); sube(); foto("aventura", True)
+for _ in range(3): sh("input swipe 540 1600 540 800 250")
+time.sleep(1); foto("todos-los-tipos", True); toca("Ver menos", 1.5, baja=4); foto("tipos-plegados", True)
+# Fin de los tipos nuevos.
+tipo("Clásico")
 if dijo("monedas"): sys.exit("FALLA dijo las monedas en voz alta")
 ve("Más", "Batallas")
 orden("abre"); espera("empieza la batalla", lambda: busca("Empate 0 a 0")); time.sleep(2)
@@ -551,10 +595,10 @@ sh(f"am force-stop {APP}")
 # Regalo por regalo: el acceso está en cada tipo de live y lo elegido vale solo ahí o en todos.
 def guardados(): return sh(f"ls {D}/files/regalos").split()
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
-for x in ("Chupi Stream", "Podio", "Venta", "En la calle", "Rockola", "Clásico", "Batalla"):
-    ve("En vivo"); sube(); toca(x, 1.5, baja=1); toca("Sonido por regalo", 2, baja=4)
+for x in ("Chupi Stream", "Podio", "Venta", "En la calle", "Rockola", "Clásico", "Hinchas", "Batalla"):
+    tipo(x); toca("Sonido por regalo", 2, baja=4)
     if not busca("Buscar regalo"): sys.exit("FALLA no abre los regalos en " + x)
-print("BIEN los siete tipos abren la lista"); foto("regalos-batalla", True)
+print("BIEN todos los tipos abren la lista"); foto("regalos-batalla", True); toca("Ver todos los regalos", 2); foto("regalos-todos", True); print("REGALOS", [y.get("text") for y in nodos() if "del más barato" in (y.get("text") or "")]); toca("Ver todos los regalos", 1)
 sh("input keyevent 4"); time.sleep(1.5); espera("vuelve al live", lambda: busca("Sonido por regalo")); toca("Sonido por regalo", 2, baja=4)
 toca("Buscar regalo", 1); sh("input text Rosa"); time.sleep(1); sh("input keyevent 4"); time.sleep(2); foto("busca-rosa", True)
 toca("Rosa, 1 moneda", 2); foto("regalo", True); toca("Solo en Batallas", 1.5, baja=1); toca("Efectos", 2, baja=1); foto("regalo-efectos", True)
@@ -568,7 +612,7 @@ toca("Que vuelva a sonar", 2, baja=1); toca("Mi voz", 1.5); toca("Grabar mi voz"
 espera("guarda la voz", lambda: "5655.wav" in guardados()); sube(); espera("dice que es su voz", lambda: busca("En todos tus lives"))
 sh("input keyevent 4"); time.sleep(1.5); espera("la lista lo muestra", lambda: busca("Rosa, 1 moneda, Mi voz")); toca("Con sonido", 1.5); foto("regalos-con-sonido", True)
 toca("Perfume, 20 monedas", 2, obliga=False)
-ve("Sonidos"); toca("Botonera: Batallas", 1); toca("Poner audio: Regalos de 5 a 9 monedas", 2, baja=2); toca("Efectos", 2); toca("Usar: Golpe", 4, baja=4); sube(); espera("el botón por monedas también usa efectos", lambda: busca("Golpe")); foto("nivel-con-efecto", True)
+ve("Sonidos"); botonera("Batallas"); toca("Poner audio: Regalos de 5 a 9 monedas", 2, baja=2); toca("Efectos", 2); toca("Usar: Golpe", 4, baja=4); sube(); espera("el botón por monedas también usa efectos", lambda: busca("Golpe")); foto("nivel-con-efecto", True)
 espera("guarda el botón de Batallas", lambda: "-1000000000005.wav" in guardados())
 sh(f"am force-stop {APP}")
 

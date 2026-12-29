@@ -61,11 +61,21 @@ En **Sonidos** se elige para qué tipo de live es cada audio. Se guardan con el 
 
 ## Efectos y grabadora
 
-`herramientas/efectos.py` crea los 24 efectos de `assets/efectos` desde cero, sin grabaciones ajenas. Cada momento (`Sonidos.DE_JUEGOS`) tiene un efecto de serie (`Sonidos.DE_SERIE`) y hasta tres grabaciones de la persona, que se guardan como otro audio más (`Sonidos.voz`). `Dicho.resto` es lo que la app agrega después de su voz: nombres y puntos.
+`herramientas/efectos.py` crea los 29 efectos de `assets/efectos` desde cero, sin grabaciones ajenas. Cada momento (`Sonidos.DE_JUEGOS`) tiene un efecto de serie (`Sonidos.DE_SERIE`) y hasta tres grabaciones de la persona, que se guardan como otro audio más (`Sonidos.voz`). `Dicho.resto` es lo que la app agrega después de su voz: nombres y puntos.
 
 ## Rockola
 
 `Rockola.kt` lleva el repertorio, los pedidos y la cola, y `Tocador.kt` reproduce los MP3 y baja la música cuando habla la voz. Un regalo dentro del rango elegido (de 20 a 30 monedas al principio) da derecho a una canción; la persona escribe el número o el nombre, y si no elige en un minuto se le pone una al azar. Las canciones se copian a la app y no van en el perfil. Las monedas nunca se dicen en voz alta: la app nombra los regalos que valen eso.
+
+## Hinchas, karaoke, trivia, consultas y aventura
+
+- `Hinchas.kt`: dos equipos (`assets/equipos.txt`, solo nombres, colores y apodos; los escudos son de cada club), para quién es cada regalo, goles cada tantas monedas, partido con reloj y la barra cuando alguien alienta o saluda en el chat.
+- `Cola` (`Dinamicas.kt`): la fila de karaoke y de consultas, con los regalos primero, y la nota del público.
+- `Ruta` (`Dinamicas.kt`): paradas del paseo, votación del rumbo y dónde van.
+- `Ordenes` (`Dinamicas.kt`): lo que quien transmite escribe en su chat («siguiente canción», «lanza la publicidad»). Solo cuenta si llega del usuario que transmite.
+- `PantallaTipos.kt`: sus pantallas y ajustes.
+
+La trivia separa los temas en `assets/trivia.txt` con líneas `##tema`; el cálculo se inventa en el momento.
 
 ## Modo Venta
 
@@ -113,6 +123,7 @@ Están en `app/src/main/java/pe/botonera/live/chat/`.
 | `Batalla.kt`, `Registro.kt` | Narrador de batallas y registro de lo que envía TikTok durante cada una |
 | `Juegos.kt`, `PantallaJuegos.kt` | Trivia, votación y metas |
 | `TipoLive.kt` | Tipos de live, cronómetros, brindis, sorteo, ruleta, turnos y apartados |
+| `Hinchas.kt`, `Dinamicas.kt`, `PantallaTipos.kt` | Hinchas, karaoke, consultas, aventura y órdenes por el chat |
 | `Contesta.kt` | Respuestas automáticas |
 | `Rockola.kt`, `Tocador.kt`, `PantallaRockola.kt` | Repertorio, pedidos por regalo, cola y reproductor |
 | `Tienda.kt`, `PantallaVenta.kt` | Catálogo, pedidos, preguntas, oferta y comercial |

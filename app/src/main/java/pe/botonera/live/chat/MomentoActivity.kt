@@ -80,7 +80,8 @@ class MomentoActivity : Activity() {
         val s = Motor.sonidos
         val t = cuerpo.pon(tarjeta(), arriba = 14)
         t.pon(letra("La voz", 14f, Tema.SUAVE, true))
-        t.pon(letra("«${m.fijo}»", 19f, Tema.TEXTO, true).apply { setLineSpacing(0f, 1.1f) }, arriba = 6)
+        if (m.fijo.isEmpty()) t.pon(letra("Aquí la app no habla: solo suena lo que pongas.", 15f, Tema.SUAVE), arriba = 6)
+        else t.pon(letra("«${m.fijo}»", 19f, Tema.TEXTO, true).apply { setLineSpacing(0f, 1.1f) }, arriba = 6)
         val tomas = s.tomas(m.id)
         for ((i, id) in tomas.withIndex()) {
             val f = t.pon(fila().apply { background = forma(Tema.PIEZA_ALTA, dp(16)) }, arriba = if (i == 0) 14 else 8)

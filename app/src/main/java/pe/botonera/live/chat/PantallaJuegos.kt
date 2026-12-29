@@ -7,7 +7,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** La pestaña Juegos: batallas, trivia, votación y metas. */
-class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Unit, private val ir: (String) -> Unit, private val rockola: (LinearLayout) -> Unit, private val exporta: () -> Unit) {
+class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Unit, private val ir: (String) -> Unit, private val rockola: (LinearLayout) -> Unit, private val tipos: (LinearLayout) -> Unit, private val exporta: () -> Unit) {
     private val s get() = Motor.ajustes
     private var marcador: TextView? = null
     private var trivia: TextView? = null
@@ -81,12 +81,15 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
                 a.ficha(R.drawable.ic_respuestas, "Pagos, envíos y lugar", Tema.AMBAR) { ir("respuestas") }), 3, 4, 12)
         }
         if (tipo == TipoLive.ROCKOLA) rockola(t)
+        if (tipo in PantallaTipos.TIPOS) tipos(t)
         if (Accion.RULETA in tipo.acciones) campo("Opciones de la ruleta", "ruleta", "Una por línea", 3)
         if (Accion.SORTEO in tipo.acciones) {
             campo("Qué se sortea", "sorteo_premio", "un saludo especial")
             campo("Palabra para participar", "sorteo_palabra", "yo")
             opciones(t, listOf(30 to "30 s", 60 to "1 min", 180 to "3 min"), { s.numeroLive("sorteo_seg") }) { s.ponNumeroLive("sorteo_seg", it) }
         }
+        t.pon(a.letra("Mándale desde tu chat", 16f), arriba = 18)
+        nota(t, PantallaTipos.ordenes(tipo))
     }
 
     private fun preguntas(t: LinearLayout) {

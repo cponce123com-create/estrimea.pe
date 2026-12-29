@@ -34,7 +34,8 @@ object Motor {
     lateinit var contesta: Contesta; private set
     lateinit var tienda: Tienda; private set
     private var temas: List<String> = emptyList()
-    private var banco: List<Pregunta> = emptyList()
+    private var banco: Map<String, List<Pregunta>> = emptyMap()
+    private val TEMAS_TRIVIA = listOf("peru", "cultura", "ingles")
     private var proximaTrivia = 0L
     private var frases = 0
 
@@ -85,7 +86,7 @@ object Motor {
         lector = Lector(c.applicationContext, ajustes) { avisa() }
         historial = Historial({ ajustes.batallas }) { ajustes.batallas = it }
         registro = Registro(c.applicationContext.filesDir)
-        banco = try { c.applicationContext.assets.open("trivia.txt").use { Pregunta.lista(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: java.io.IOException) { emptyList() }
+        banco = try { c.applicationContext.assets.open("trivia.txt").use { Pregunta.temas("\n" + String(it.readBytes(), Charsets.UTF_8)) } } catch (_: java.io.IOException) { emptyMap() }
         nombresDelPanel = Puerta(c.applicationContext).potenciadores
         temas = try { c.applicationContext.assets.open("temas.txt").use { String(it.readBytes(), Charsets.UTF_8) }.split('\n').map { it.trim() }.filter { it.isNotEmpty() } } catch (_: java.io.IOException) { emptyList() }
         contesta = Contesta({ k -> (if (k == "cancion" && ajustes.tipoLive == TipoLive.ROCKOLA) rockola.suena?.let { "Suena ${Rockola.voz(it.nombre)}" }.orEmpty() else "").ifEmpty { ajustes.textoLive("resp_$k") }.ifBlank { if (k == "compra" && ajustes.tipoLive == TipoLive.VENTA && tienda.productos.any { it.hay }) "Escribe aquí quiero, y el producto, y te lo anoto" else "" } }) { ajustes.textoLive("respuestas_mias") }
@@ -98,8 +99,14 @@ object Motor {
             oferta = { ahora -> tienda.producto(ajustes.ofertaId)?.takeIf { it.hay && ajustes.ofertaPrecio > 0 }?.let { tienda.ofrece(it, ajustes.ofertaPrecio, ajustes.ofertaMin, ahora) } },
             alApartar = { u, n, p -> tienda.anota(u, n, listOf(Pedido.Cosa(1, "Producto $p", 0)), System.currentTimeMillis()) },
             vendiendoAhora = { ahora -> listOfNotNull(tienda.enPantalla?.takeIf { ajustes.tipoLive == TipoLive.VENTA }?.let { p -> "Mostrando: ${p.nombre}" + p.queda().let { if (it >= 0) ", quedan $it" else "" } },
-                if (tienda.ofertaHasta > ahora) "Oferta: ${tienda.producto(tienda.ofertaId)?.nombre.orEmpty()} a S/ ${Producto.monto(tienda.ofertaPrecio)}, quedan ${Animador.reloj(tienda.ofertaHasta - ahora)}" else null, comoVaLaRockola(true).takeIf { ajustes.tipoLive == TipoLive.ROCKOLA }).joinToString("\n") },
-            rockola = { rockola.anuncio()?.let { Dicho(it) } })
+                if (tienda.ofertaHasta > ahora) "Oferta: ${tienda.producto(tienda.ofertaId)?.nombre.orEmpty()} a S/ ${Producto.monto(tienda.ofertaPrecio)}, quedan ${Animador.reloj(tienda.ofertaHasta - ahora)}" else null, comoVaLaRockola(true).takeIf { ajustes.tipoLive == TipoLive.ROCKOLA }, comoVaLoPropio(ahora).takeIf { it.isNotEmpty() }).joinToString("\n") },
+            rockola = { rockola.anuncio()?.let { Dicho(it) } }, otra = { hace(it) })
+        val equipos = try { c.applicationContext.assets.open("equipos.txt").use { Equipo.lista(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: java.io.IOException) { emptyList() }
+        hinchas = Hinchas({ ajustes.textoLive(it) }, { ajustes.numeroLive(it) }, equipos, { n, u -> llama(n, u) }, { dice(it, "hinchas${frases++}") }, { id -> if (!golpe.ocupado) dice(Dicho("", id), "barra") }) {
+            juegos.termina(); juegos.vota("El público elige el castigo.", ajustes.castigos.split('\n'), 40, System.currentTimeMillis(), Votacion.Clase.CASTIGO) }
+        val apta = { t: String -> val r = ajustes.reglas(); if (Filtro.tieneGroseria(t, r.groserias)) null else Filtro.habla(Filtro.limpia(t, 140)).takeIf { it.any { c -> c.isLetterOrDigit() } } }
+        turnos = Cola({ ajustes.tipoLive }, { ajustes.numeroLive(it) }, { n, u -> llama(n, u) }, apta) { dice(it, "turnos${frases++}") }
+        ruta = Ruta({ ajustes.textoLive(it) }, { ajustes.numeroLive(it) }, { n, u -> llama(n, u) }, { dice(it, "ruta${frases++}") }) { juegos.vota("¿Por dónde vamos?", it, 45, System.currentTimeMillis()) }
         carpeta = java.io.File(c.applicationContext.filesDir, "rockola")
         archivos.clear(); carpeta.list()?.mapNotNullTo(archivos) { it.toIntOrNull() }
         rockola = Rockola({ ajustes.texto(it) }, { k, v -> ajustes.ponTexto(k, v) }, { ajustes.numeroLive("rock_min").let { it..maxOf(it, ajustes.numeroLive("rock_max")) } }, { ajustes.numeroLive("rock_sola") == 1 },
@@ -161,7 +168,7 @@ object Motor {
         animador.olvida()
         contesta.olvida()
         tienda.olvida(mismo)
-        if (!mismo) rockola.olvida()
+        if (!mismo) { rockola.olvida(); turnos.cambia(ajustes.tipoLive); hinchas.olvida(); turnos.olvida(); ruta.olvida() }
         juegos.borraPuntos()
         proximaTrivia = ahora + ajustes.triviaCada * 60_000L
         proximoInforme = ahora + ajustes.cadaMin * 60_000L
@@ -264,6 +271,7 @@ object Motor {
         if (lector.callado || (musicaDeBatalla && !narrador.activa)) callaEfectos()
         for (d in narrador.tic(ahora)) narra(d)
         juegos.tic(ahora)
+        if (fase == Fase.EN_VIVO) when (ajustes.tipoLive) { TipoLive.HINCHAS -> hinchas.tic(ahora); TipoLive.KARAOKE, TipoLive.CONSULTAS -> turnos.tic(ahora); else -> {} }
         if (ajustes.tipoLive == TipoLive.ROCKOLA && encendido) {
             tocador.pausada = musicaEnPausa || lector.enLlamada || lector.grabando
             if (!tocador.pausada && ajustes.ultimaSala.isNotEmpty() && datos != null) rockola.tic(ahora)
@@ -272,8 +280,8 @@ object Motor {
         // El comercial espera a que termine de leer y contestar, pero no más de dos minutos.
         if (lector.tranquilo) calmaMs = ahora
         val calma = ajustes.tipoLive != TipoLive.VENTA || lector.tranquilo || ahora - calmaMs > 120_000
-        animador.tic(ahora, datos, fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa && calma)
-        if (ajustes.triviaCada > 0 && ahora >= proximaTrivia && fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa && !animador.ocupado) {
+        animador.tic(ahora, datos, fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa && calma && !turnos.calificando)
+        if (ajustes.triviaCada > 0 && ajustes.tipoLive != TipoLive.TRIVIA && ahora >= proximaTrivia && fase == Fase.EN_VIVO && !lector.callado && !juegos.activo && !narrador.activa && !animador.ocupado) {
             proximaTrivia = ahora + ajustes.triviaCada * 60_000L
             juegos.trivia(ahora, 1)
         }
@@ -408,7 +416,10 @@ object Motor {
 
     private fun sacaPregunta(): Pregunta? {
         val mias = Pregunta.lista(ajustes.preguntas)
-        val todas = if (ajustes.soloMias && mias.isNotEmpty()) mias else mias + banco
+        val tema = if (ajustes.tipoLive == TipoLive.TRIVIA) ajustes.numeroLive("trivia_tema") else 0
+        if (tema == 4) return Pregunta.calculo()
+        val trae = if (tema > 0) banco[TEMAS_TRIVIA[tema - 1]].orEmpty() else if (ajustes.tipoLive == TipoLive.TRIVIA) banco.values.flatten() else banco.filterKeys { it != "ingles" }.values.flatten()
+        val todas = if (ajustes.soloMias && mias.isNotEmpty()) mias else (if (tema == 0) mias else emptyList()) + trae
         if (todas.isEmpty()) return null
         val usadas = ajustes.triviaUsadas
         val clave = { p: Pregunta -> enLlano(p.texto).hashCode().toString() }
@@ -430,7 +441,46 @@ object Motor {
         if (juegos.trivia(System.currentTimeMillis(), cuantas)) { avisa(); null } else "No hay preguntas"
     }
 
-    fun lanza(a: Accion): String? = if (a == Accion.MARCADOR) diceComoVamos() else noSePuede() ?: animador.lanza(a, System.currentTimeMillis(), datos).also { avisa() }
+    lateinit var hinchas: Hinchas; private set
+    /** La cola de canciones por cantar o de consultas por responder. */
+    lateinit var turnos: Cola; private set
+    lateinit var ruta: Ruta; private set
+
+    /** Lo que hace cada tipo de live con lo suyo. Nulo si salió bien. */
+    private fun hace(a: Accion): String? {
+        val ahora = System.currentTimeMillis()
+        return when (a) {
+            Accion.PARTIDO -> hinchas.partido(ahora)
+            Accion.BARRA -> hinchas.alienten(ahora)
+            Accion.ATIENDE -> turnos.siguiente()
+            Accion.CALIFICA -> turnos.califica(ahora)
+            Accion.PREGUNTA, Accion.RONDA -> { juegos.cierraVotacion(); juegos.termina(); if (juegos.trivia(ahora, if (a == Accion.RONDA) 5 else 1)) null else "No hay preguntas" }
+            Accion.RUMBO -> ruta.rumbo()
+            Accion.PARADA -> ruta.llega()
+            Accion.DONDE -> ruta.donde(datos?.let { ahora - it.dura(ahora) } ?: 0, ahora)
+            else -> "No está en este tipo de live"
+        }
+    }
+
+    fun comoVaLoPropio(ahora: Long): String = when (ajustes.tipoLive) { TipoLive.HINCHAS -> hinchas.estado(ahora); TipoLive.KARAOKE, TipoLive.CONSULTAS -> turnos.estado(ahora); TipoLive.AVENTURA -> ruta.estado(); else -> "" }
+
+    fun atiende(p: Cola.Puesto): String? = noSePuede() ?: turnos.atiende(p).also { avisa() }
+
+    /** Quien transmite escribió una orden en su chat. Verdadero si lo era, aunque no se pudiera cumplir. */
+    private fun ordena(mensaje: String): Boolean {
+        val o = Ordenes.lee(mensaje) ?: return false
+        val rock = ajustes.tipoLive == TipoLive.ROCKOLA
+        when (o.orden) {
+            Ordenes.Orden.SIGUIENTE -> if (rock) siguienteCancion() else if (ajustes.tipoLive == TipoLive.KARAOKE || ajustes.tipoLive == TipoLive.CONSULTAS) lanza(Accion.ATIENDE) else return false
+            Ordenes.Orden.PAUSA -> if (rock) musicaEnPausa = true else return false
+            Ordenes.Orden.SIGUE -> if (rock) musicaEnPausa = false else return false
+            Ordenes.Orden.HAZ -> lanza(o.accion!!)
+        }
+        Puntos.oye?.invoke("orden $mensaje")
+        return true
+    }
+
+    fun lanza(a: Accion): String? = if (a == Accion.MARCADOR && ajustes.tipoLive == TipoLive.HINCHAS) noSePuede() ?: hinchas.comoVamos() else if (a == Accion.MARCADOR) diceComoVamos() else noSePuede() ?: animador.lanza(a, System.currentTimeMillis(), datos).also { avisa() }
 
     /** Enseña un producto en el live, o deja de enseñarlo si ya era ese. */
     fun muestra(p: Producto): String? = noSePuede() ?: run {
@@ -442,8 +492,10 @@ object Motor {
     fun ponTipo(t: TipoLive) {
         if (t == ajustes.tipoLive) return
         if (ajustes.tipoLive == TipoLive.ROCKOLA) { rockola.corta(); musicaEnPausa = false }
+        if (ajustes.tipoLive == TipoLive.TRIVIA) juegos.termina()
         ajustes.tipoLive = t
-        animador.cambia()
+        ajustes.usaTipo(t)
+        animador.cambia(); hinchas.corta(); turnos.cambia(t); ruta.corta()
         version++
         avisa()
     }
@@ -558,8 +610,10 @@ object Motor {
         if (e.tipo == Tipo.ENTRA && frase == null) return
         if (e.tipo == Tipo.CHAT) {
             val ahora = System.currentTimeMillis()
+            // Solo manda la cuenta que transmite, por su usuario: nadie puede hacerse pasar por ella con el nombre.
+            if (e.usuario.equals(cuenta, true) && ordena(llegado.texto)) frase = null
             // Las respuestas y los votos se cuentan, pero no se leen uno por uno. Quien transmite no juega en su propio live.
-            val juega = !e.usuario.equals(cuenta, true) && (juegos.llega(e.usuario, e.nombre, llegado.texto, ahora) || animador.chat(e.usuario, e.nombre, llegado.texto, ahora))
+            val juega = !e.usuario.equals(cuenta, true) && (juegos.llega(e.usuario, e.nombre, llegado.texto, ahora) || animador.chat(e.usuario, e.nombre, llegado.texto, ahora) || propio(e, llegado.texto, ahora))
             // Cuenta lo que le escriben a quien vende, con su arroba o sin ella; no lo que se dicen entre ellos.
             val vendio = !juega && ajustes.tipoLive == TipoLive.VENTA && !e.usuario.equals(cuenta, true) && e.respondeA.all { ajustes.alMencionar(it) != null } &&
                 !Filtro.tieneGroseria(e.texto, ajustes.reglas().groserias) && vende(e, ahora)
@@ -573,10 +627,19 @@ object Motor {
         while (lineas.size > 40) lineas.removeFirst()
         version++
         if (e.tipo == Tipo.REGALO) {
-            val s = sonidoDe(e)
+            val r = regalo(e)
+            anotaRegalo(r)
+            val monedas = ((if (r.monedas > 0) r.monedas else e.monedas).toLong() * maxOf(1, e.cantidad)).coerceAtMost(1_000_000).toInt()
+            val lado = if (ajustes.tipoLive == TipoLive.HINCHAS && !e.usuario.equals(cuenta, true)) hinchas.regalo(e.usuario, e.nombre, r, monedas) else -1
+            // La canción que se le puso a ese regalo o, si no tiene, la de su equipo.
+            val s = if (lado >= 0 && sonidos.elegido(r, catalogo, ajustes.tipoLive) == null) sonidos.de(if (lado == 0) Hinchas.CANTO_MIO else Hinchas.CANTO_RIVAL) ?: sonidoDe(e) else sonidoDe(e)
             // Primero las gracias y después qué hacer para pedir la canción, todo junto.
             val pide = StringBuilder()
             if (ajustes.tipoLive == TipoLive.ROCKOLA) { juntando = pide; rockola.regalo(e.usuario, llama(e.nombre, e.usuario), regalo(e).monedas.let { if (it > 0) it else e.monedas }, e.cantidad, System.currentTimeMillis()); juntando = null }
+            else if (!e.usuario.equals(cuenta, true)) {
+                val ahora = System.currentTimeMillis()
+                when (ajustes.tipoLive) { TipoLive.KARAOKE, TipoLive.CONSULTAS -> pide.append(turnos.regalo(e.usuario, e.nombre, monedas, ahora)); TipoLive.AVENTURA -> pide.append(ruta.regalo(e.usuario, e.nombre, monedas, ahora)); TipoLive.TRIVIA -> juegos.adelantaPista(ahora); else -> {} }
+            }
             lector.regalo(((if (s == null || s.gracias) frase.orEmpty() else "") + pide).trim(), e.usuario, s?.let { audio(it) }, e)
         } else if (frase != null) {
             lector.di(frase, e.usuario, false, e)
@@ -586,6 +649,17 @@ object Motor {
         if (porDecir.isNotEmpty()) { lector.contesta(porDecir); porDecir = "" }
         avisa()
     }
+
+    /** Lo que se escribe para la barra, la cola o el camino, según el tipo de live. */
+    private fun propio(e: Evento, texto: String, ahora: Long): Boolean = when (ajustes.tipoLive) {
+        TipoLive.HINCHAS -> hinchas.chat(e.usuario, texto, ahora)
+        TipoLive.KARAOKE, TipoLive.CONSULTAS -> e.respondeA.all { ajustes.alMencionar(it) != null } && turnos.chat(e.usuario, e.nombre, e.texto, ahora)
+        TipoLive.AVENTURA -> ruta.chat(e.usuario, e.nombre, texto, ahora)
+        else -> false
+    }
+
+    /** Los que ya te mandaron alguna vez salen entre los principales. */
+    private fun anotaRegalo(r: Regalo) { val id = "${r.id}"; if (r.id > 0 && id !in ajustes.regalosVistos) ajustes.regalosVistos = (ajustes.regalosVistos.toList().takeLast(199) + id).toSet() }
 
     /** Averigua a quién se le responde y cómo se llama el regalo en español. */
     private fun completa(e: Evento): Evento = when (e.tipo) {

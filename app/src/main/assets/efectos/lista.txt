@@ -22,3 +22,8 @@ acierto	Acierto	1300
 error	Error	1100
 registradora	Caja registradora	1900
 copas	Copas	2299
+barra	Barra con bombos	7520
+palmas	Palmas de estadio	3900
+silbatina	Silbatina	3200
+gol	¡Gol!	6000
+pitazo	Pitazo	2600

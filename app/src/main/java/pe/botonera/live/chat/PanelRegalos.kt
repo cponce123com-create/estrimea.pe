@@ -27,6 +27,7 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
     /** Para qué tipo de live son los audios que se ven. */
     var tipo = TipoLive.CLASICO; private set
     private val tipos = ArrayList<ImageView>()
+    private val cinta = android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false }
     private var texto = ""
     private var pintada: List<Regalo>? = null
 
@@ -72,10 +73,11 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
             val nombre = Motor.comoSeDice(r)
             f.nombre.text = nombre
             f.monedas.text = "${r.monedas}"
-            f.suena.text = vale ?: ""
+            val lado = if (tipo == TipoLive.HINCHAS) Motor.hinchas.ladoDe(r) else -1
+            f.suena.text = listOfNotNull(if (lado >= 0) Motor.hinchas.equipo(lado)?.nombre ?: if (lado == 0) "Mi equipo" else "El rival" else null, vale).joinToString(" · ")
             f.suena.setTextColor(if (suyo != null) Tema.MENTA else Tema.SUAVE)
-            v.background = toque(forma(Tema.PIEZA, a.dp(16), if (suyo != null) Tema.MENTA else if (vale != null) Tema.SUAVE else Tema.PIEZA, a.dp(2)), a.dp(16))
-            v.contentDescription = "$nombre, ${if (r.monedas == 1) "1 moneda" else "${r.monedas} monedas"}" + if (vale != null) ", $vale" else ""
+            v.background = toque(forma(Tema.PIEZA, a.dp(16), if (lado == 0) TipoLive.HINCHAS.color else if (lado == 1) TipoLive.BATALLA.color else if (suyo != null) Tema.MENTA else if (vale != null) Tema.SUAVE else Tema.PIEZA, a.dp(2)), a.dp(16))
+            v.contentDescription = "$nombre, ${if (r.monedas == 1) "1 moneda" else "${r.monedas} monedas"}" + (if (lado >= 0) ", ${if (lado == 0) "mi equipo" else "el rival"}" else "") + if (vale != null) ", $vale" else ""
             v.setOnClickListener { edita(r) }
             return v
         }
@@ -84,7 +86,8 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
     private fun suyo(id: Long): Sonido? = if (tipo == TipoLive.CLASICO) Motor.sonidos.de(id) else Motor.sonidos.solo(id, tipo)
 
     /** Muestra los audios de otro tipo de live. */
-    fun muestra(t: TipoLive) { tipo = t; olvida(); marca() }
+    fun muestra(t: TipoLive) { tipo = t; olvida(); marca(); acerca() }
+    private fun acerca() { cinta.post { cinta.smoothScrollTo(a.dp(64) * tipo.ordinal - a.dp(130), 0) } }
 
     private fun marca() { for ((i, v) in tipos.withIndex()) { val t = TipoLive.values()[i]; val si = t == tipo; v.isSelected = si; v.alpha = if (si) 1f else 0.6f
         v.background = toque(forma(t.fondo, a.dp(16), if (si) t.color else t.fondo, a.dp(3)), a.dp(16)) } }
@@ -98,8 +101,8 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
             setImageResource(t.dibujo); scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3))
             contentDescription = "Botonera: ${t.nombre}"
             setOnClickListener { muestra(t); refresca() }
-        }, 0, 54, 1f, izquierda = if (tipos.isEmpty()) 0 else 6))
-        vista.pon(cuales)
+        }, 58, 54, izquierda = if (tipos.isEmpty()) 0 else 6))
+        cinta.addView(cuales); vista.pon(cinta)
         botonera.addView(precios.apply { setPadding(0, a.dp(8), 0, a.dp(24)) })
         vista.pon(botonera, -1, 0, 1f)
         val b = buscador.pon(a.fila(), arriba = 6)
@@ -112,6 +115,8 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
             setCompoundDrawables(a.getDrawable(R.drawable.ic_moneda)?.mutate()?.apply { setTint(Tema.AMBAR); setBounds(0, 0, a.dp(16), a.dp(16)) }, null, null, null); compoundDrawablePadding = a.dp(6)
         } }, -2, 44, izquierda = if (k > 0) 6 else 0))
         buscador.pon(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(f) }, arriba = 8)
+        buscador.pon(a.interruptor("Ver todos los regalos", "Apagado, solo los principales y los que ya te mandaron.", Motor.ajustes.numeroLive("regalos_todos") == 1) {
+            Motor.ajustes.ponNumeroLive("regalos_todos", if (it) 1 else 0); filtra(); lista.setSelection(0) }, arriba = 4)
         aviso = buscador.pon(a.letra("", 14f, Tema.SUAVE), arriba = 8)
         lista.numColumns = 3; lista.horizontalSpacing = a.dp(8); lista.verticalSpacing = a.dp(8)
         lista.selector = android.graphics.drawable.ColorDrawable(0)
@@ -123,7 +128,7 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
         vista.pon(buscador, -1, 0, 1f)
         buscador.muestra(false)
         tipo = Motor.ajustes.tipoLive
-        marca()
+        marca(); acerca()
     }
 
     private fun abreLista(si: Boolean) { if (!si) { val v = alVolver; alVolver = null; if (v != null) { a.window.decorView.post { v() } } }; buscador.muestra(si); botonera.muestra(!si); if (!si) (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(vista.windowToken, 0) }
@@ -162,9 +167,20 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
         return m.values.toList()
     }
 
+    /** Los de siempre, los que ya te mandaron y los que tienen algo elegido. */
+    private fun principales(l: List<Regalo>): List<Regalo> {
+        val vistos = Motor.ajustes.regalosVistos
+        val si = l.filter { it.id in DE_SIEMPRE || "${it.id}" in vistos || it.id in conAudio || Motor.sonidos.tieneFabrica(it.id) || (tipo == TipoLive.HINCHAS && Motor.hinchas.ladoDe(it) >= 0) }
+        // TikTok numera los regalos según los crea: los de número más bajo son los que la gente ya conoce.
+        return if (si.size >= 30) si else (si + l.filter { it !in si }.sortedBy { it.id }.take(30 - si.size)).toSet().let { x -> l.filter { it in x } }
+    }
+
     private fun filtra() {
         val b = llano(texto)
-        visibles = unicos(Motor.catalogo.lista).filter {
+        val todos = unicos(Motor.catalogo.lista)
+        // Al buscar por nombre se busca entre todos, aunque solo se estén viendo los principales.
+        val base = if (b.isNotEmpty() || soloAudio || Motor.ajustes.numeroLive("regalos_todos") == 1) todos else principales(todos)
+        visibles = base.filter {
             (if (soloAudio) it.id in conAudio else it.monedas in FILTROS[filtro].second) && (b.isEmpty() || b in llano(it.nombre) || b in llano(Motor.sonidos.nombre(it.id)) || b == it.monedas.toString())
         }
         for ((k, v) in fichas.withIndex()) {
@@ -292,6 +308,7 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
     }
 
     private companion object {
+        val DE_SIEMPRE = setOf(5655L, 5269L, 6064L, 5827L, 5487L, 7934L, 5658L, 5879L, 5659L, 6097L, 6104L, 6427L, 5585L, 5660L, 5509L, 6267L, 7168L, 11046L, 6369L, 5897L, 5978L, 6820L, 5576L, 8913L, 8239L)
         val FILTROS = listOf("Todos" to 0..Int.MAX_VALUE, "Con sonido" to 0..Int.MAX_VALUE, "1 a 9" to 0..9, "10 a 99" to 10..99, "100 a 999" to 100..999, "1000 o más" to 1000..Int.MAX_VALUE)
     }
 

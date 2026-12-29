@@ -48,6 +48,17 @@ class Pregunta(val texto: String, val respuestas: List<String>) {
             'k' to "ka", 'l' to "ele", 'm' to "eme", 'n' to "ene", 'o' to "o", 'p' to "pe", 'q' to "cu", 'r' to "erre", 's' to "ese", 't' to "te", 'u' to "u",
             'v' to "uve", 'w' to "doble uve", 'x' to "equis", 'y' to "ye", 'z' to "zeta")
 
+        /** Las preguntas de cada tema. En el archivo, cada tema empieza con «##» y su nombre. */
+        fun temas(t: String): Map<String, List<Pregunta>> = t.split("\n##").drop(1).associate { it.substringBefore('\n').trim() to lista(it.substringAfter('\n', "")) }
+
+        /** Cálculo mental: siempre hay una distinta. */
+        fun calculo(azar: (Int) -> Int = { kotlin.random.Random.nextInt(it) }): Pregunta = when (azar(4)) {
+            0 -> { val a = 12 + azar(78); val b = 11 + azar(78); Pregunta("¿Cuánto es $a más $b?", listOf("${a + b}")) }
+            1 -> { val a = 30 + azar(69); val b = 5 + azar(24); Pregunta("¿Cuánto es $a menos $b?", listOf("${a - b}")) }
+            2 -> { val a = 3 + azar(10); val b = 3 + azar(10); Pregunta("¿Cuánto es $a por $b?", listOf("${a * b}")) }
+            else -> { val a = 2 + azar(9); val b = 3 + azar(10); Pregunta("¿Cuánto es ${a * b} entre $a?", listOf("$b")) }
+        }
+
         /** Una por línea: pregunta = respuesta, otra respuesta válida. */
         fun lista(t: String): List<Pregunta> = t.split('\n').mapNotNull { l ->
             if (l.startsWith("#") || '=' !in l) return@mapNotNull null
@@ -138,6 +149,9 @@ class Juegos(
 
     /** Corta lo que haya. Los puntos se conservan. */
     fun termina() { pregunta = null; votacion = null; quedan = 0; siguienteMs = 0 }
+
+    /** Alguien ganó una pista: sale enseguida. Falso si no hay pregunta o ya se dio. */
+    fun adelantaPista(ahora: Long): Boolean { if (pregunta == null || pistaMs <= 0 || pistaMs <= ahora) return false; pistaMs = ahora; return true }
 
     fun borraPuntos() { puntos.clear(); ultimo = "" }
 

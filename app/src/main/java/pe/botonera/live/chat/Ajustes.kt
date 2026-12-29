@@ -20,6 +20,12 @@ class Ajustes(c: Context) {
     var ultimaSala: String get() = txt("sala", ""); set(v) = pon("sala", v)
     var regalosAl: Long get() = p.getLong("regalos_al", 0); set(v) = p.edit().putLong("regalos_al", v).apply()
 
+    /** Los regalos que ya llegaron en tus lives. */
+    var regalosVistos: Set<String> get() = grupo("regalos_vistos"); set(v) = pon("regalos_vistos", v)
+    /** Los tipos de live que usas, el último primero. */
+    val tiposUsados: List<TipoLive> get() = txt("tipos_usados", "").split(',').mapNotNull { n -> n.toIntOrNull()?.let { x -> TipoLive.values().firstOrNull { it.numero == x } } }
+    fun usaTipo(t: TipoLive) = pon("tipos_usados", (listOf(t) + tiposUsados.filter { it != t }).joinToString(",") { "${it.numero}" })
+
     var vozNatural: Boolean get() = p.getBoolean("natural", true); set(v) = pon("natural", v)
     /** Números de las voces naturales apagadas. */
     var naturalesApagadas: Set<String> get() = grupo("voz_fuera"); set(v) = pon("voz_fuera", v)
@@ -187,11 +193,13 @@ class Ajustes(c: Context) {
             "meta_publico" to 'i', "meta_premio" to 's', "meta_sube" to 'b', "expresion" to 'i', "potenciadores" to 's')
         /** Lo que traen al principio los textos de los tipos de live. */
         val TEXTOS = mapOf("negocio_nombre" to "", "negocio_vende" to "", "brindis" to "un sorbo", "anuncio" to "", "trato" to "", "sorteo_palabra" to "yo", "sorteo_premio" to "",
+            "hincha_pais" to "Perú", "hincha_mio" to "", "hincha_rival" to "", "hincha_regalos" to "1 rosa=0\n1 quiéreme=1", "ruta_paradas" to "", "ruta_lugar" to "", "ruta_rumbos" to "izquierda\nderecha\nde frente",
             "ruleta" to "bailar\ncantar una canción\ncontar un chiste\nimitar a un famoso\nsaludar a un desconocido\nhacer diez sentadillas"
 )
         val NUMEROS = mapOf("brindis_tope" to (6 to 1..12), "turno_min" to (3 to 1..30), "sorteo_seg" to (60 to 20..300),
-            "rock_min" to (20 to 1..100_000), "rock_max" to (30 to 1..100_000), "rock_volumen" to (80 to 10..100), "rock_lee" to (1 to 0..1), "rock_sola" to (0 to 0..1), "cartel_color" to (0 to 0..4), "cartel_firma" to (1 to 0..1))
-        private val POR_TIPO = Regex("t[0-9]_[a-z]{3,12}")
+            "rock_min" to (20 to 1..100_000), "rock_max" to (30 to 1..100_000), "rock_volumen" to (80 to 10..100), "rock_lee" to (1 to 0..1), "rock_sola" to (0 to 0..1), "cartel_color" to (0 to 0..4), "cartel_firma" to (1 to 0..1),
+            "hincha_gol" to (20 to 1..1000), "hincha_min" to (10 to 1..90), "kara_min" to (10 to 1..100_000), "kara_gratis" to (1 to 0..1), "consulta_min" to (10 to 1..100_000), "ruta_min" to (20 to 1..100_000), "trivia_tema" to (0 to 0..4), "regalos_todos" to (0 to 0..1))
+        private val POR_TIPO = Regex("t[0-9]{1,2}_[a-z]{3,12}")
 
         private fun tipo(k: String): Char? = TIPOS[k] ?: if (k in TEXTOS || (k.startsWith("resp_") && Contesta.TEMAS.any { "resp_${it.clave}" == k })) 's' else if (k in NUMEROS || POR_TIPO.matches(k)) 'i' else null
 

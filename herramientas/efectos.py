@@ -179,9 +179,42 @@ def bocina():
     for k, s in ((0, .16), (.24, .16), (.48, 1.2)): x = t(s); g = 1 - .05 * np.exp(-x * 22) - (.1 * np.clip((x - s + .2) / .2, 0, 1) if s > 1 else 0); m.pon(k, filtro(sum(sierra(f * g, s, 22) for f in (466, 554, 698)), "bandpass", [380, 5200]) * forma(s, .008, 0, 1, .05), .4)
     return eco(m.x, .9, .16)
 
+def gentio(s, f0=170, f1=420, n=60, v=.12):
+    """Una tribuna que canta la misma nota, cada voz un poco corrida."""
+    y = np.zeros(int(s * HZ))
+    for _ in range(n):
+        d = s * az.uniform(.8, .98); x = t(d); f = az.choice([f0, f0 * 1.5, f0 * 2]) * az.uniform(.97, 1.03) * (1 + .012 * np.sin(2 * np.pi * az.uniform(4, 6) * x))
+        w = filtro(sierra(f, d, 12), "bandpass", [450, az.uniform(1500, 2600)]) * forma(d, .06, 0, 1, .12); i = int(az.uniform(0, s - d) * HZ); y[i:i + len(w)] += w[:len(y) - i]
+    return y * v
+def hinchada(golpes, notas, s):
+    """Bombos, palmas y la tribuna con las notas que se le den: (cuándo, nota, cuánto)."""
+    m = Mezcla(s)
+    for k, v in golpes: m.pon(k, parlantito(bombo(.4, 120, 48, 7)) * .5, v).pon(k, sum(np.pad(palma(), (int(az.uniform(0, .02) * HZ), 1500))[:int(.12 * HZ)] for _ in range(14)) / 3.5, v * .5)
+    for k, n, d in notas: m.pon(k, gentio(d, nota(n)), 1.)
+    m.pon(0, gente(s, .3, .8), .22); return eco(m.x, 1.6, .25, 3500)
+def barra():
+    b = .42; g = [(i * b, .9 if i % 4 in (0, 2) else .55) for i in range(16)] + [(i * b + b / 2, .5) for i in range(3, 16, 4)]
+    return hinchada(sorted(g), [(i * b, n, d * b) for i, n, d in ((0, 55, 1.6), (2, 55, .9), (3, 57, .9), (4, 59, 1.7), (6, 57, 1.7), (8, 55, 1.6), (10, 57, .9), (11, 59, .9), (12, 60, 1.7), (14, 59, 1.8))], 16 * b + .8)
+def palmas():
+    b = .2; return hinchada([(k * b, 1. if k in (0, 2) else .8) for k in (0, 2, 4, 5, 6, 8, 9, 10, 11, 13, 14)], [], 3.9)
+def silbatina():
+    s = 3.2; y = np.zeros(int(s * HZ))
+    for _ in range(26):
+        d = az.uniform(.5, 1.3); x = t(d); f = az.uniform(1900, 3300) * (1 + .09 * np.sin(np.pi * x / d) + .01 * np.sin(2 * np.pi * 7 * x)); i = int(az.uniform(0, s - d) * HZ); w = np.sin(2 * np.pi * np.cumsum(f) / HZ) * forma(d, .05, 0, 1, .15) * az.uniform(.2, 1); y[i:i + len(w)] += w
+    return eco(y * .1 + gentio(s, 105, n=40, v=.1) * forma(s, .4, 0, 1, .8) + filtro(ruido(s), "bandpass", [400, 1800]) * .05 * forma(s, .4, 0, 1, .8), 1.3, .2, 5000)
+def gol():
+    s = 6.; m = Mezcla(s); m.pon(.05, gentio(4.6, 196, n=90, v=.13) * np.linspace(.7, 1, int(4.6 * HZ)), 1.1).pon(.1, gente(5.6, .15, 2.), 1.3)
+    for k in (0, .3, .6, .9): m.pon(k, platillo(1.6), .35)
+    for i in range(12): m.pon(1.2 + i * .3, parlantito(bombo(.35, 120, 48, 8)) * .5, .7)
+    x = t(1.5); m.pon(.5, filtro(sum(sierra(f, 1.5, 16) for f in (311, 370, 466)), "bandpass", [300, 4000]) * forma(1.5, .05, 0, 1, .3), .11); return eco(m.x, 1.6, .22)
+def pitazo():
+    m = Mezcla(2.6)
+    for k, d in ((0, .28), (.38, .9)): x = t(d); m.pon(k, (np.sin(2 * np.pi * 2850 * x + 6 * np.sin(2 * np.pi * 31 * x)) + .5 * np.sin(2 * np.pi * 3050 * x + 5 * np.sin(2 * np.pi * 31 * x))) * forma(d, .015, 0, 1, .06) + filtro(ruido(d), "bandpass", [2300, 5000]) * .12 * forma(d, .02, 0, 1, .06), .5)
+    m.pon(.7, gente(1.9, .3, .9), .6); return eco(m.x, .9, .14)
+
 LISTA = [("fanfarria", "Fanfarria alegre"), ("cumbia", "Cumbia de arranque"), ("pelea", "Campana de pelea"), ("suspenso", "Música de suspenso"), ("latidos", "Latidos"), ("cuenta", "Cuenta regresiva"),
     ("victoria", "Victoria"), ("trombon", "Trombón triste"), ("subida", "Remontada"), ("alerta", "Peligro"), ("golpe", "Golpe"), ("viento", "Viento"), ("reloj", "Reloj"), ("alarma", "Sirena"), ("bocina", "Bocina de fiesta"),
-    ("aplausos", "Aplausos"), ("redoble", "Redoble"), ("ruleta", "Ruleta"), ("jingle", "Musiquita"), ("brillo", "Brillo"), ("acierto", "Acierto"), ("error", "Error"), ("registradora", "Caja registradora"), ("copas", "Copas")]
+    ("aplausos", "Aplausos"), ("redoble", "Redoble"), ("ruleta", "Ruleta"), ("jingle", "Musiquita"), ("brillo", "Brillo"), ("acierto", "Acierto"), ("error", "Error"), ("registradora", "Caja registradora"), ("copas", "Copas"), ("barra", "Barra con bombos"), ("palmas", "Palmas de estadio"), ("silbatina", "Silbatina"), ("gol", "¡Gol!"), ("pitazo", "Pitazo")]
 
 if __name__ == "__main__":
     os.makedirs(SALE, exist_ok=True); lineas = []

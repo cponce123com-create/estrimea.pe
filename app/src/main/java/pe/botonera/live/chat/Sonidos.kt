@@ -118,8 +118,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
      * Si no se le puso nada, suena por sus monedas o con el que trae la app. Nulo si no suena.
      */
     fun para(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive = TipoLive.CLASICO): Sonido? {
-        if (t != TipoLive.CLASICO) for (id in iguales(r, catalogo, t)) { propio(clave(id, t))?.let { return it }; if (callado(clave(id, t))) return null }
-        for (id in iguales(r, catalogo, TipoLive.CLASICO)) { propio(id)?.let { return it }; if (callado(id)) return null }
+        elegido(r, catalogo, t)?.let { return it.sonido }
         if (t != TipoLive.CLASICO) porMonedas(valor) { solo(it, t) }?.let { return it }
         // En Chupi Stream, lo que no tiene audio de ese live suena a botella, con los dos que trae la app.
         if (t == TipoLive.CHUPI && valor in 0..99) de(if (valor < 10) DESTAPE else BOTELLA)?.let { return it }
@@ -160,6 +159,14 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
             if (corte(n).renameTo(corte(id))) { original(n).renameTo(original(id)); guarda(Sonido(id, s.titulo, s.desdeMs, s.hastaMs, s.volumen, s.gracias)) }
         } else if (callado(n)) calla(id)
         olvidaTipos(id)
+    }
+
+    /** Lo que la persona decidió para un regalo. [sonido] nulo es silencio. */
+    class Elegido(val sonido: Sonido?)
+    fun elegido(r: Regalo, catalogo: Catalogo, t: TipoLive): Elegido? {
+        if (t != TipoLive.CLASICO) for (id in iguales(r, catalogo, t)) { propio(clave(id, t))?.let { return Elegido(it) }; if (callado(clave(id, t))) return Elegido(null) }
+        for (id in iguales(r, catalogo, TipoLive.CLASICO)) { propio(id)?.let { return Elegido(it) }; if (callado(id)) return Elegido(null) }
+        return null
     }
 
     /** El sonido del nivel que alcanza. Si ese nivel está vacío, vale el de más abajo. */
@@ -209,7 +216,10 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
         val DE_SERIE = mapOf(Narrador.INICIO to "fanfarria", Narrador.MINUTO to "reloj", Narrador.RECTA to "suspenso", Narrador.VICTORIA to "victoria", Narrador.DERROTA to "trombon",
             Narrador.ADELANTE to "subida", Narrador.ATRAS to "alerta", Narrador.GOLPE to "bocina", Potenciadores.GUANTES to "golpe", Potenciadores.NEBLINA to "viento", Potenciadores.TIEMPO to "reloj",
             Animador.PEDIDO to "jingle", Animador.APLAUSO to "aplausos", Animador.TURNO to "pelea", Animador.RULETA to "ruleta", Animador.SORTEO to "redoble", Animador.APARTADO to "registradora", Tienda.COMERCIAL to "jingle", Tienda.OFERTA to "bocina", Tienda.PEDIDO to "registradora",
-            Metas.CUMPLIDA to "brillo", Juegos.ACIERTO to "acierto")
+            Metas.CUMPLIDA to "brillo", Juegos.ACIERTO to "acierto",
+            Hinchas.CANTO_MIO to "barra", Hinchas.CANTO_RIVAL to "silbatina", Hinchas.GOL_MIO to "gol", Hinchas.GOL_RIVAL to "silbatina", Hinchas.ALIENTO_MIO to "palmas", Hinchas.ALIENTO_RIVAL to "palmas",
+            Hinchas.SALUDO to "palmas", Hinchas.PITAZO to "pitazo", Hinchas.GANA to "victoria", Hinchas.PIERDE to "trombon",
+            Cola.ESCENARIO to "aplausos", Cola.REDOBLE to "redoble", Cola.NOTA_ALTA to "aplausos", Cola.NOTA_BAJA to "trombon", Cola.TOCA to "acierto", Ruta.PARADA to "brillo", Ruta.RUMBO to "subida")
 
         private val CLAVE = Regex("([snqf])_(-?\\d{1,18})")
         /** Un momento del live que se anuncia: [fijo] es la frase que se puede grabar y [resto], un ejemplo de lo que cambia cada vez. */
@@ -240,6 +250,23 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
             Momento(Animador.SORTEO, "Juegos", "Sorteo", "¡Ya tenemos ganador!", "Ganó María. ¡Felicidades!"),
             Momento(Metas.CUMPLIDA, "Juegos", "Meta cumplida", "¡Meta cumplida! ¡Gracias a todos!", "Llegamos a mil taps."),
             Momento(Juegos.ACIERTO, "Juegos", "Respuesta correcta", "¡Respuesta correcta!", "Fue María."),
+            Momento(Hinchas.CANTO_MIO, "Hinchas", "Canción de mi equipo", ""),
+            Momento(Hinchas.CANTO_RIVAL, "Hinchas", "Canción del rival", ""),
+            Momento(Hinchas.GOL_MIO, "Hinchas", "Gol de mi equipo", "¡Gol! ¡Gol de mi equipo!", "Lo hizo María."),
+            Momento(Hinchas.GOL_RIVAL, "Hinchas", "Gol del rival", "¡Gol! ¡Gol del rival!", "Lo hizo María."),
+            Momento(Hinchas.ALIENTO_MIO, "Hinchas", "Alientan a mi equipo", ""),
+            Momento(Hinchas.ALIENTO_RIVAL, "Hinchas", "Alientan al rival", ""),
+            Momento(Hinchas.SALUDO, "Hinchas", "Alguien saluda", ""),
+            Momento(Hinchas.PITAZO, "Hinchas", "Empieza el partido", "¡Empieza el partido!", "Los goles los hacen ustedes con sus regalos."),
+            Momento(Hinchas.GANA, "Hinchas", "Ganamos el partido", "¡Final del partido! ¡Ganamos!", "Quedó dos a uno."),
+            Momento(Hinchas.PIERDE, "Hinchas", "Perdimos el partido", "Final del partido. Esta vez ganó el rival.", "Quedó uno a dos."),
+            Momento(Cola.ESCENARIO, "Karaoke", "Toca cantar", "¡Ahora toca cantar!", "La flor de la canela. La pide María."),
+            Momento(Cola.REDOBLE, "Karaoke", "Vota el jurado", "¡El público es el jurado!", "Escriban su nota del uno al diez."),
+            Momento(Cola.NOTA_ALTA, "Karaoke", "Buena nota", "¡Un aplauso!", "La nota del público es nueve."),
+            Momento(Cola.NOTA_BAJA, "Karaoke", "Mala nota", "¡A ensayar un poco más!", "La nota del público es cuatro."),
+            Momento(Cola.TOCA, "Consultas", "Siguiente consulta", "¡El que sigue!", "Es el turno de María. Pregunta: ¿me irá bien en el trabajo?"),
+            Momento(Ruta.PARADA, "Aventura", "Llegamos a una parada", "¡Llegamos!", "Estamos en el mirador."),
+            Momento(Ruta.RUMBO, "Aventura", "El público decide el rumbo", "¡Ya decidieron!", "¡Vamos por la izquierda!"),
             Momento(Tienda.COMERCIAL, "Venta", "Comercial", "¡Caseros, aprovechen! Hoy tenemos marcianos de maracuyá y mango, a un sol."),
             Momento(Tienda.OFERTA, "Venta", "Oferta", "¡Oferta relámpago!", "Marcianos a cincuenta céntimos, solo por cinco minutos."),
             Momento(Tienda.PEDIDO, "Venta", "Pedido nuevo", "¡Tenemos un pedido!", "Anotado, María: dos marcianos de mango. Son dos soles."),

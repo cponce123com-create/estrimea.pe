@@ -39,8 +39,10 @@ class Perfil(private val ajustes: Ajustes, private val sonidos: Sonidos, private
             val t = StringBuilder("estrimea-perfil 1\n")
             val todo = sonidos.todo()
             for ((k, v) in todo) linea(t, "r", k, v)
+            // En el live de hinchas, para qué equipo es cada regalo.
+            linea(t, "a", "hincha_regalos", ajustes.textoLive("hincha_regalos"))
             // El nombre y el precio sirven para reconocer el regalo aunque TikTok le cambie el número.
-            for (id in todo.keys.mapNotNull { it.drop(2).toLongOrNull() }.toSet()) regalo(id)?.let { linea(t, "c", "$id", "${it.monedas}\t${it.nombre}") }
+            for (id in todo.keys.mapNotNull { it.drop(2).toLongOrNull() }.toSet()) regalo(Sonidos.base(id))?.let { linea(t, "c", "$id", "${it.monedas}\t${it.nombre}") }
             z.putNextEntry(ZipEntry("perfil.txt"))
             z.write(t.toString().toByteArray(Charsets.UTF_8))
             z.closeEntry()

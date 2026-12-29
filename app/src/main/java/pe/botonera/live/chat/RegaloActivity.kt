@@ -82,10 +82,19 @@ class RegaloActivity : Activity() {
         t.pon(letra(if (esNivel) r.nombre else Motor.comoSeDice(r), 20f, Tema.TEXTO, true).apply { maxLines = 2 })
         t.pon(letra(listOf(if (esNivel) "" else if (r.monedas == 1) "1 moneda" else "${r.monedas} monedas", tipo.nombre).filter { it.isNotEmpty() }.joinToString(" · "), 14f, tipo.color, true), arriba = 2)
         f.pon(icono(R.drawable.ic_leer, "Escuchar como en el live", Tema.SOBRE_MENTA) { calla(); Motor.pruebaRegalo(r, tipo) }.apply { background = toque(forma(Tema.MENTA, dp(24)), dp(24)) }, 48, 48)
+        if (tipo == TipoLive.HINCHAS && !esNivel) equipo()
         sonido()
         donde()
         if (!esNivel) nombre()
         rollo.post { rollo.scrollTo(0, y) }
+    }
+
+    /** En el live de hinchas, para qué equipo suma este regalo. */
+    private fun equipo() {
+        val h = Motor.hinchas
+        val t = cuerpo.pon(tarjeta(), arriba = 14)
+        t.pon(letra("Para quién es", 14f, Tema.SUAVE, true))
+        t.pon(elige(listOf(0 to (h.equipo(0)?.nombre ?: "Mi equipo"), 1 to (h.equipo(1)?.nombre ?: "El rival"), -1 to "Según quién"), { h.ladoDe(r) }) { Motor.ajustes.ponTextoLive("hincha_regalos", h.conLado(r, it)) }, arriba = 8)
     }
 
     // ---------- Qué suena ----------

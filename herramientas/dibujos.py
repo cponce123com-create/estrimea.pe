@@ -49,6 +49,19 @@ ILUSTRACIONES = {
         + celu(50, 4, 60, 90, NARANJA) + [l("M79,58L90,72 86,86M77,58L66,70 71,86", AZUL, 7), l("M84,87h7M66,87h7", BLANCO, 4), l("M79,38l-1,20", NARANJA, 13), l("M82,38L95,27 92,16M75,39L62,46 60,34", PIEL2, 5)]
         + [circ(80, 24, 8.5, PIEL2), f("M71,23C70,11 90,11 89,23C84,18 77,18 71,23z", PELO), f("M76.5,27q3.5,5 7,0z", BLANCO)] + nota(124, 34, SOL) + nota(30, 42, SOL)
         + [l("M118,58q6,5 0,12M125,54q10,9 0,20", ROSA, 2.6)],
+    # Dos hinchas con sus bufandas y la pelota en medio.
+    "live_hinchas": [f("M0,80h160v20H0z", "#2C5E1E"), l("M80,80v20", "#4C8A38", 2)] + busto(40, 42, 1.25, PIEL2, "#D7F04A") + busto(120, 42, 1.25, PIEL, AZUL, largo=True)
+        + [rect(20, 58, 40, 9, 4, ROSA), l("M28,58v9M36,58v9M44,58v9M52,58v9", BLANCO, 3), rect(100, 58, 40, 9, 4, BLANCO), l("M108,58v9M116,58v9M124,58v9M132,58v9", AZUL, 3), l("M22,50L10,26M58,50L66,30", PIEL2, 6.5), l("M102,50L94,30M138,50L150,26", PIEL, 6.5),
+        circ(80, 70, 13, BLANCO), f("M80,63l6.4,4.6 -2.4,7.5h-8l-2.4,-7.5z", NOCHE), l("M80,63v-6M86.4,67.6l6,-2M84,75l4,5M76,75l-4,5M73.6,67.6l-6,-2", NOCHE, 1.8), l("M80,12v9M66,17l5,7M94,17l-5,7", SOL, 3)],
+    "live_karaoke": [f("M34,0L6,100H74L52,0z", "#4A1D44"), f("M126,0L154,100H92L108,0z", "#3A1C52"), f("M20,88h120v12H20z", "#6B2A62")] + busto(76, 36, 1.45, PIEL3, "#FF7AC6", largo=True)
+        + [l("M98,82L110,56", PIEL3, 8), circ(112, 45, 9.5, "#C9CCDA"), l("M105,41l14,8M107,51l11,-11", "#8A8FA6", 1.6), f("M106,52l10,6 -12,20 -7,-4z", NOCHE)] + nota(26, 44, SOL) + nota(136, 34, MENTA) + nota(32, 78, CIELO)
+        + [f("M136,56l3,6.4 7,.8 -5.2,4.8 1.4,7 -6.2,-3.6 -6.2,3.6 1.4,-7 -5.2,-4.8 7,-.8z", SOL)],
+    "live_trivia": busto(50, 46, 1.4, PIEL, "#8C8BFF") + [l("M72,86L78,64", PIEL, 7.5), rect(84, 12, 62, 44, 9, BLANCO), f("M92,54l-8,13 20,-13z", BLANCO), l("M105,28c0,-11 19,-11 19,0c0,7 -9.5,6 -9.5,13", "#6C6BE8", 5), circ(114.5, 48, 3, "#6C6BE8"),
+        rect(92, 70, 24, 18, 5, MENTA), l("M98,79l4.5,4.5 8,-9", NOCHE, 3), rect(122, 70, 24, 18, 5, ROSA), l("M129,74l10,10M139,74l-10,10", NOCHE, 3), f("M18,16l2.6,5.4 6,.7 -4.5,4 1.2,6 -5.3,-3 -5.3,3 1.2,-6 -4.5,-4 6,-.7z", SOL)],
+    "live_consultas": busto(80, 34, 1.3, PIEL2, "#FFB38A", largo=True) + [f("M50,94C50,86 110,86 110,94z", "#7A4A2C"), circ(80, 74, 17, "#9FE3F5"), circ(80, 74, 12, "#C9F1FB"), circ(74, 68, 3.6, BLANCO), f("M82,72l1.8,3.8 4.2,.5 -3.1,2.8 .8,4.1 -3.7,-2.1 -3.7,2.1 .8,-4.1 -3.1,-2.8 4.2,-.5z", SOL),
+        l("M56,72L64,76M104,72L96,76", PIEL2, 7), rect(6, 18, 38, 24, 7, BLANCO), f("M32,40l10,9 -2,-12z", BLANCO), l("M14,27h22M14,34h13", "#C97A50", 2.6), rect(116, 14, 38, 24, 7, MENTA), f("M128,36l-10,9 2,-12z", MENTA), l("M124,23h22M124,30h15", NOCHE, 2.6)],
+    "live_aventura": [circ(126, 22, 11, SOL), circ(131, 18, 9.5, "#12331F"), f("M0,74L34,28 58,60 78,36 118,74z", "#2F6B45"), f("M34,28l-9,12 6,4 5,-4 5,5 3,-4z", BLANCO), f("M0,72h160v28H0z", "#1D4A2E"), f("M44,88L74,42 104,88z", NARANJA), f("M74,42L104,88H92z", "#D96A22"), f("M66,88L75,62 84,88z", "#3D1E0A"), l("M74,42l4,-6", BLANCO, 2.4),
+        l("M118,92l20,-6M118,86l20,6", "#7A4A2C", 4.4), f("M128,58c9,9 11,14 8,21c-2,6 -14,6 -16,0c-2,-6 2,-8 3,-13c2,2 4,1 5,-8z", ROSA), f("M128,68c4,5 5,8 3,12c-1,3 -6,3 -7,0c-1,-4 3,-5 4,-12z", SOL)] + [circ(x, y, 1.4, BLANCO) for x, y in ((14, 14), (52, 12), (88, 18), (104, 8), (150, 40), (72, 24))],
     # Una rockola de las de arco, con sus luces, el disco y los botones de los números.
     "live_rockola": [f("M46,94V42a34,34 0,0 1,68 0v52z", "#1B5C6B"), l("M52,92V42a28,28 0,0 1,56 0v50", CIELO, 3.4), l("M59,90V42a21,21 0,0 1,42 0v48", ROSA, 2.6), f("M63,58V42a17,17 0,0 1,34 0v16z", NOCHE),
         circ(80, 42, 12, "#24242F"), circ(80, 42, 8, "#3A3A4A"), circ(80, 42, 4, SOL), rect(63, 62, 34, 9, 3, BLANCO)] + [circ(68 + 6 * k, 66.5, 1.8, c) for k, c in enumerate((ROSA, NARANJA, SOL, MENTA, AZUL))]
@@ -58,7 +71,7 @@ ILUSTRACIONES = {
 ICONOS = dict(ic_brindis="sports_bar", ic_pedido="music_note", ic_compartir="share", ic_aplauso="favorite", ic_tema="forum", ic_turno="timer", ic_producto="sell", ic_anuncio="campaign", ic_elige="how_to_vote",
               ic_ruleta="casino", ic_sorteo="redeem", ic_trivia="quiz", ic_respuestas="question_answer", ic_metas="flag", ic_batalla="bolt", ic_potenciador="sports_mma", ic_resumen="bar_chart", ic_filtros="hearing",
               ic_perfil="person", ic_candado="lock", ic_sonidos="graphic_eq", ic_vivo="podcasts", ic_voces="mic", ic_apps="apps", ic_cerrar="close", ic_moneda="paid", ic_editar="edit", ic_app="home", ic_lupa="search", ic_parar="stop",
-              ic_silencio="volume_off", ic_actualizar="refresh", ic_efectos="music_video", ic_votacion="poll",
+              ic_partido="sports_soccer", ic_barra="celebration", ic_atiende="mic_external_on", ic_turno_sigue="support_agent", ic_nota="star", ic_pregunta="help", ic_ronda="quiz", ic_marcador="leaderboard", ic_rumbo="alt_route", ic_parada="hiking", ic_donde="my_location", ic_silencio="volume_off", ic_actualizar="refresh", ic_efectos="music_video", ic_votacion="poll",
               ic_borrar="delete", ic_reloj="hourglass_bottom", ic_sube="trending_up", ic_baja="trending_down", ic_copa="emoji_events", ic_triste="sentiment_dissatisfied", ic_empate="handshake", ic_tiempo="more_time",
               ic_fuego="whatshot", ic_grabar="fiber_manual_record", ic_cortar="content_cut", ic_carpeta="folder_open", ic_listo="check_circle",
               ic_tienda="storefront", ic_pedidos="receipt_long", ic_duda="contact_support", ic_oferta="local_offer", ic_ropa="checkroom", ic_comida="restaurant", ic_belleza="spa", ic_caja="inventory_2", ic_pago="payments",

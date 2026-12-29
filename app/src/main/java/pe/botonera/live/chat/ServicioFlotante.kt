@@ -375,8 +375,10 @@ class ServicioFlotante : Service() {
             ficha(R.drawable.ic_trivia, "Trivia", Tema.TEXTO, 56) { lanza(Motor.lanzaTrivia(1)) } + ficha(R.drawable.ic_votacion, "Votación", Tema.TEXTO, 56) { lanza(Motor.lanzaVotacion()) }
         c.rejilla(cosas, if (cosas.size > 6) 4 else 3, 4, 0)
         c.pon(letra(t.nombre, 14f, t.color, true).apply { gravity = Gravity.CENTER }, arriba = 12)
-        val f = c.pon(fila(), arriba = 6)
-        for ((i, x) in TipoLive.values().withIndex()) f.pon(dibujoTipo(x, x == t) { Motor.ponTipo(x); pinta() }, 0, 48, 1f, izquierda = if (i > 0) 5 else 0)
+        val f = fila()
+        for ((i, x) in TipoLive.values().withIndex()) f.pon(dibujoTipo(x, x == t) { Motor.ponTipo(x); pinta() }, 54, 48, izquierda = if (i > 0) 5 else 0)
+        val r = c.pon(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(f) }, arriba = 6)
+        r.post { r.scrollTo(dp(59) * t.ordinal - dp(100), 0) }
     }
 
     /** Las cuentas del live, solo para quien transmite: se ven en la pantalla y no se dicen. */

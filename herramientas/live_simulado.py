@@ -29,7 +29,7 @@ def foto(n): return f"https://picsum.photos/id/{n}/100/100.jpg"
 
 GENTE = {k: c(1, i + 10) + c(3, n) + (c(9, c(1, foto(f))) if f else b"") + c(38, k) for i, (k, n, f) in enumerate([
     ("leysi", "Leysi 💗", 64), ("pedro.a", "Pedro Armando", 91), ("yova", "☘️🔑 YOVA 🔑", 0), ("geral", "Geral Eche", 177),
-    ("nombre.largo", "Una persona con un nombre larguísimo de verdad", 338), ("suki", "suki", 0)])}
+    ("nombre.largo", "Una persona con un nombre larguísimo de verdad", 338), ("suki", "suki", 0), ("piateria.happyworld", "Piatería", 0)])}
 
 
 def chat(q, t): return "WebcastChatMessage", c(2, GENTE[q]) + c(3, t)
