@@ -205,7 +205,7 @@ class ServicioFlotante : Service() {
 
     private fun muestraZonas() {
         if (zonaCerrar != null) return
-        val c = Zona(this, true, R.drawable.ic_cerrar, "Cerrar Estrimea", "Suelta para cerrar", Tema.ROJO)
+        val c = Zona(this, true, R.drawable.ic_cerrar, "Cerrar Strimea.pe", "Suelta para cerrar", Tema.ROJO)
         val o = Zona(this, false, R.drawable.ic_ocultar, "Ocultar y seguir leyendo", "Suelta para ocultar", Tema.MENTA)
         if (agregaZona(c, Gravity.TOP)) zonaCerrar = c
         if (agregaZona(o, Gravity.BOTTOM)) zonaOcultar = o
@@ -228,7 +228,7 @@ class ServicioFlotante : Service() {
         oculta = true
         quitaTodo()
         notifica()
-        aviso("Sigo leyendo. Abre Estrimea para verla otra vez.")
+        aviso("Sigo leyendo. Abre Strimea.pe para verla otra vez.")
     }
 
     /** Desconecta, quita la burbuja y la notificación, y cierra también la app. */
@@ -237,7 +237,7 @@ class ServicioFlotante : Service() {
         quitaTodo()
         try { for (t in (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).appTasks) t.finishAndRemoveTask() } catch (_: Exception) {}
         stopSelf()
-        aviso("Estrimea se cerró")
+        aviso("Strimea.pe se cerró")
     }
 
     /** Permite arrastrar [ventana] desde [asa]. Un toque corto cuenta como clic. */

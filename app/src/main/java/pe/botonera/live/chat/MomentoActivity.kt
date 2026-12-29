@@ -126,7 +126,7 @@ class MomentoActivity : Activity() {
         if (r[0] == PackageManager.PERMISSION_GRANTED) { graba(); return }
         // Si ya no se puede volver a preguntar, el permiso solo se da en los ajustes del celular.
         if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
-            aviso("Activa el micrófono en los permisos de Estrimea")
+            aviso("Activa el micrófono en los permisos de Strimea.pe")
             try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
         } else { error = "Sin el permiso del micrófono no se puede grabar."; arma() }
     }

@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         cabeza = todo.pon(fila().apply { setPadding(dp(16), dp(12), dp(16), dp(6)); minimumHeight = dp(60) })
         cuerpo = columna().apply { setPadding(dp(16), dp(8), dp(16), dp(32)) }
         rollo = todo.pon(ScrollView(this).apply { addView(cuerpo); isFillViewport = true }, -1, 0, 1f)
-        regalos = PanelRegalos(this, { abreRegalo(it, regalos.tipo) }, { creaZip("Audios Estrimea", EXPORTA_AUDIOS) })
+        regalos = PanelRegalos(this, { abreRegalo(it, regalos.tipo) }, { creaZip("Audios Strimea.pe", EXPORTA_AUDIOS) })
         todo.pon(regalos.vista, -1, 0, 1f)
         rockola = PantallaRockola(this, { ve(VIVO, it) }, { val y = rollo.scrollY; arma(); rollo.post { rollo.scrollTo(0, y) } }) {
             pideArchivo(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), CANCIONES)
@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         }
         juegos = PantallaJuegos(this, { edita(it, false) }, { val y = rollo.scrollY; val aqui = it == dentro; ve(cual, it); if (aqui) rollo.post { rollo.scrollTo(0, y) } }, { rockola.ajustes(it) }, { tipos.ajustes(it) }) {
             val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-            pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Estrimea $hoy.txt"), EXPORTA_BATALLAS)
+            pideArchivo(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Batallas Strimea.pe $hoy.txt"), EXPORTA_BATALLAS)
         }
         val barra = todo.pon(fila().apply { background = forma(Tema.PIEZA, 0); setPadding(dp(8), dp(6), dp(8), dp(6)) })
         for ((k, x) in listOf(R.drawable.ic_vivo to "En vivo", R.drawable.ic_sonidos to "Sonidos", R.drawable.ic_voces to "Voces", R.drawable.ic_apps to "Más").withIndex())
@@ -224,7 +224,7 @@ class MainActivity : Activity() {
             cuerpo.pon(letra(grupo, 14f, Tema.SUAVE, true), arriba = if (cuerpo.childCount == 0) 0 else 18)
             cuerpo.rejilla(cosas.map { x -> ficha(x.dibujo, x.nombre, x.color, 68) { ve(MAS, x.clave) } }, 3, 8, 6)
         }
-        cuerpo.pon(letra("Estrimea ${Informe.VERSION}", 13f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 24)
+        cuerpo.pon(letra("Strimea.pe ${Informe.VERSION}", 13f, Tema.SUAVE).apply { gravity = Gravity.CENTER }, arriba = 24)
     }
 
     private class Cosa(val grupo: String, val clave: String, val nombre: String, val dibujo: Int, val color: Int)
@@ -591,7 +591,7 @@ class MainActivity : Activity() {
     private fun perfil() {
         val t = cuerpo.pon(tarjeta(), arriba = 12)
         t.pon(letra("Al actualizar la app no pierdes nada. Exporta tu perfil si vas a cambiar de celular o a desinstalarla: guarda tus ajustes y los audios de los regalos.", 14f, Tema.SUAVE), arriba = 4)
-        t.pon(boton("Exportar mi perfil") { creaZip("Perfil Estrimea", EXPORTA) }, arriba = 12)
+        t.pon(boton("Exportar mi perfil") { creaZip("Perfil Strimea.pe", EXPORTA) }, arriba = 12)
         t.pon(boton("Recuperar un perfil") {
             pideArchivo(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")), IMPORTA)

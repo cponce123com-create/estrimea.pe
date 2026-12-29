@@ -186,7 +186,7 @@ object Ordenes {
     enum class Orden { SIGUIENTE, PAUSA, SIGUE, HAZ }
     class Pide(val orden: Orden, val accion: Accion? = null)
 
-    private val VERBOS = setOf("lanza", "lanzar", "pon", "poner", "haz", "hacer", "empieza", "empezar", "tira", "manda", "gira", "di", "dale", "inicia", "abre", "la", "el", "los", "un", "una", "al", "a", "estrimea", "app", "por", "favor", "ya", "ahora", "otra", "otro")
+    private val VERBOS = setOf("lanza", "lanzar", "pon", "poner", "haz", "hacer", "empieza", "empezar", "tira", "manda", "gira", "di", "dale", "inicia", "abre", "la", "el", "los", "un", "una", "al", "a", "estrimea", "strimea", "app", "por", "favor", "ya", "ahora", "otra", "otro")
     private val COSAS = mapOf("publicidad" to Accion.ANUNCIO, "comercial" to Accion.ANUNCIO, "anuncio" to Accion.ANUNCIO, "propaganda" to Accion.ANUNCIO, "oferta" to Accion.OFERTA, "sorteo" to Accion.SORTEO, "ruleta" to Accion.RULETA,
         "brindis" to Accion.SALUD, "salud" to Accion.SALUD, "tema" to Accion.TEMA, "turno" to Accion.TURNO, "trivia" to Accion.PREGUNTA, "pregunta" to Accion.PREGUNTA, "ronda" to Accion.RONDA, "partido" to Accion.PARTIDO, "barra" to Accion.BARRA,
         "marcador" to Accion.MARCADOR, "como vamos" to Accion.MARCADOR, "nota" to Accion.CALIFICA, "jurado" to Accion.CALIFICA, "rumbo" to Accion.RUMBO, "parada" to Accion.PARADA, "llegamos" to Accion.PARADA, "aplauso" to Accion.APLAUSO, "taps" to Accion.APLAUSO)

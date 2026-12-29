@@ -181,7 +181,7 @@ class PantallaVenta(private val a: Activity, private val ir: (String) -> Unit, p
         if (android.os.Build.VERSION.SDK_INT >= 29) c.pon(a.boton("Guardar en mi galería") {
             Puerta.aparte({ Catalogos.aLaGaleria(a, Catalogos.imagenes(a, cual)) }, "No se pudo guardar. Revisa si queda espacio.") { a.aviso(it ?: "Guardado en tu galería") }
         }, arriba = 14)
-        c.pon(a.interruptor("«Hecho con Estrimea»", "Pequeño, al pie del cartel. Ayuda a que más gente conozca la app.", s.numeroLive("cartel_firma") == 1) { s.ponNumeroLive("cartel_firma", if (it) 1 else 0); pintaHojas() }, arriba = 10)
+        c.pon(a.interruptor("«Hecho con Strimea.pe»", "Pequeño, al pie del cartel. Ayuda a que más gente conozca la app.", s.numeroLive("cartel_firma") == 1) { s.ponNumeroLive("cartel_firma", if (it) 1 else 0); pintaHojas() }, arriba = 10)
         if (cual == Catalogos.TODO) nota(c, if (tienda.productos.size > n) "Lleva todo lo disponible. Lo agotado no sale." else "Lleva todos tus productos. Si cambias un precio, se actualiza solo.", 10)
     }
 

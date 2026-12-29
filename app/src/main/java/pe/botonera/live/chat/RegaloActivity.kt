@@ -114,11 +114,11 @@ class RegaloActivity : Activity() {
         x.pon(letra(if (callado) "No suena" else hay?.titulo ?: "Sin sonido", 18f, if (suyo != null) Tema.TEXTO else Tema.SUAVE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         val origen = when {
             callado -> "Solo se agradece con voz."
-            suyo?.deFabrica == true -> "Viene con Estrimea."
+            suyo?.deFabrica == true -> "Viene con Strimea.pe."
             suyo != null -> if (todos && tipo != TipoLive.CLASICO) "En todos tus lives." else ""
             otro == null -> ""
             !esNivel && otro.id == r.id && !otro.deFabrica -> "Es el que tiene en todos tus lives."
-            otro.deFabrica && otro.id > 0 -> "Viene con Estrimea."
+            otro.deFabrica && otro.id > 0 -> "Viene con Strimea.pe."
             else -> "Suena por sus monedas."
         }
         if (origen.isNotEmpty()) x.pon(letra(origen, 13f, Tema.SUAVE), arriba = 2)
@@ -138,7 +138,7 @@ class RegaloActivity : Activity() {
             val d = t.pon(fila(), arriba = 10)
             if (suyo != null) d.pon(boton("Recortar") { edita(false) }, 0, -2, 1f)
             d.pon(boton(if (callado) "Que vuelva a sonar" else "Quitar") { calla(); if (callado) s.restaura(num) else s.quita(num); arma() }, 0, -2, 1f, izquierda = if (suyo != null) 8 else 0)
-        } else if (todos && s.tieneFabrica(r.id)) t.pon(boton("Volver al audio de Estrimea") { calla(); s.restaura(r.id); arma() }, arriba = 10)
+        } else if (todos && s.tieneFabrica(r.id)) t.pon(boton("Volver al audio de Strimea.pe") { calla(); s.restaura(r.id); arma() }, arriba = 10)
     }
 
     private fun abre(que: Int) { if (grabadora.grabando) { grabadora.termina(); return }; calla(); error = ""; abierto = if (abierto == que) NADA else que; arma() }
@@ -166,7 +166,7 @@ class RegaloActivity : Activity() {
             t.pon(letra("Tus audios", 14f, Tema.SUAVE, true), arriba = 14)
             t.rejilla(mios.map { x -> pieza("mio${x.id}", x.titulo) { s.lee(x) } }, 2, 8, 8)
         }
-        t.pon(letra("Efectos de Estrimea", 14f, Tema.SUAVE, true), arriba = 14)
+        t.pon(letra("Efectos de Strimea.pe", 14f, Tema.SUAVE, true), arriba = 14)
         t.rejilla(s.efectos.map { e -> pieza(e.archivo, e.titulo) { s.lee(e) } }, 2, 8, 8)
     }
 
@@ -220,7 +220,7 @@ class RegaloActivity : Activity() {
         if (d[0] == PackageManager.PERMISSION_GRANTED) { graba(); return }
         // Si ya no se puede volver a preguntar, el permiso solo se da en los ajustes del celular.
         if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
-            aviso("Activa el micrófono en los permisos de Estrimea")
+            aviso("Activa el micrófono en los permisos de Strimea.pe")
             try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
         } else { error = "Sin el permiso del micrófono no se puede grabar."; arma() }
     }

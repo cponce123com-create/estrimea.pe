@@ -1,4 +1,4 @@
-# Estrimea
+# Strimea.pe
 
 App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee los comentarios en voz alta, agradece los regalos y cuenta cómo va la transmisión.
 
@@ -83,7 +83,7 @@ La trivia separa los temas en `assets/trivia.txt` con líneas `##tema`; el cálc
 
 ## Modo Venta
 
-Empieza por **Mi negocio**: nombre, qué vende, logo y WhatsApp. Con eso y el catálogo, `Cartel.kt` dibuja un catálogo publicitario con todos los productos disponibles y `Catalogos.kt` lo entrega como imágenes o PDF para compartir, o lo guarda en la galería. La misma pantalla arma dos carteles más (`Pieza`): el de **Oferta**, con un producto y su rebaja, y el de **Hoy en vivo**, con el día, la hora y la cuenta. Todos llevan al pie «Hecho con Estrimea», que se puede apagar. Cada producto puede llevar su foto. El WhatsApp solo sale en los carteles: no se dice en el live ni va en el perfil exportado. Las letras (`assets/letras`) son Anton y Outfit, con licencia SIL OFL.
+Empieza por **Mi negocio**: nombre, qué vende, logo y WhatsApp. Con eso y el catálogo, `Cartel.kt` dibuja un catálogo publicitario con todos los productos disponibles y `Catalogos.kt` lo entrega como imágenes o PDF para compartir, o lo guarda en la galería. La misma pantalla arma dos carteles más (`Pieza`): el de **Oferta**, con un producto y su rebaja, y el de **Hoy en vivo**, con el día, la hora y la cuenta. Todos llevan al pie «Hecho con Strimea.pe», que se puede apagar. Cada producto puede llevar su foto. El WhatsApp solo sale en los carteles: no se dice en el live ni va en el perfil exportado. Las letras (`assets/letras`) son Anton y Outfit, con licencia SIL OFL.
 
 Cada producto puede llevar su stock, en total o por sabor o talla: los pedidos lo descuentan y las cancelaciones lo devuelven. Los combos se escriben «3 por 10» o «desde 12 a 8» y el total se calcula con lo que más conviene. Cuando alguien escribe «ya te yapeé», su pedido queda por confirmar: solo quien vende puede darlo por pagado. **Mostrar** elige el producto en pantalla, al que se refieren «¿cuánto cuesta?» y «mío». **Cierre de ventas** junta lo pedido por cliente para enviarlo por WhatsApp; nunca se dice en voz alta.
 

@@ -87,7 +87,7 @@ $("salir").onclick = async () => { await pide("/admin/salir", {}); muestra(false
 $("buscar").oninput = pintaPersonas;
 $("copiar").onclick = async () => {
   const a = datos.ajustes;
-  const t = `Te invito a usar Estrimea, la app que lee en voz alta los comentarios de tu live.\n` +
+  const t = `Te invito a usar Strimea.pe, la app que lee en voz alta los comentarios de tu live.\n` +
     (a.descarga ? `Descárgala: ${a.descarga}\n` : "") + `Tu PIN: ${datos.pin}\nSirve solo esta semana.`;
   try { await navigator.clipboard.writeText(t); nota("Invitación copiada"); } catch { nota("Tu navegador no deja copiar. El PIN es " + datos.pin); }
 };

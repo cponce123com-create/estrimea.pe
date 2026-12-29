@@ -14,7 +14,7 @@ object Informe {
         val deAndroid = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { hilo, error ->
             try {
-                archivo?.writeText("Estrimea ${VERSION}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
+                archivo?.writeText("Strimea.pe ${VERSION}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
                     "Hilo: ${hilo.name}\n\n" + android.util.Log.getStackTraceString(error).take(12_000))
             } catch (_: Throwable) { }
             deAndroid?.uncaughtException(hilo, error)
@@ -26,7 +26,7 @@ object Informe {
      * Se busca por reflexión para que la app también funcione en versiones anteriores.
      */
     fun anotaCierreDeVoces(c: Context) {
-        val t = StringBuilder("Estrimea $VERSION\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ")
+        val t = StringBuilder("Strimea.pe $VERSION\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ")
             .append(Build.SUPPORTED_ABIS?.joinToString().orEmpty()).append("\nSe cerró al cargar las voces naturales\n")
         try {
             val a = c.getSystemService(Context.ACTIVITY_SERVICE)
@@ -47,7 +47,7 @@ object Informe {
 
     fun borra() { archivo?.delete() }
 
-    const val VERSION = "0.29"
+    const val VERSION = "0.31-play"
     /** Sube de uno en uno con cada versión. Igual que versionCode en app/build.gradle.kts. */
-    const val NUMERO = 29
+    const val NUMERO = 31
 }

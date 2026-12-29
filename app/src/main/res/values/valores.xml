@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Estrimea</string>
+    <string name="app_name">Strimea.pe</string>
     <color name="fondo">#0F1117</color>
     <color name="menta">#5CE6B8</color>
     <style name="App" parent="@android:style/Theme.Material.NoActionBar">

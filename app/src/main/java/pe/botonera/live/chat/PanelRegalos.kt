@@ -208,13 +208,13 @@ class PanelRegalos(private val a: Activity, private val edita: (Regalo) -> Unit,
         val propios = Motor.sonidos.propios().size
         if (propios > 0 || Motor.sonidos.hayFabrica) {
             val m = precios.pon(a.tarjeta(), arriba = 16)
-            if (Motor.sonidos.hayFabrica) m.pon(a.interruptor("Usar los audios que trae Estrimea", "Los tuyos siempre tienen prioridad.", Motor.ajustes.deFabrica) {
+            if (Motor.sonidos.hayFabrica) m.pon(a.interruptor("Usar los audios que trae Strimea.pe", "Los tuyos siempre tienen prioridad.", Motor.ajustes.deFabrica) {
                 Motor.ajustes.deFabrica = it; olvida(); lista.post { refresca() }
             })
             val repetidos = Motor.sonidos.repetidos()
-            if (repetidos.isNotEmpty()) m.pon(a.boton("Cambiar los míos por los de Estrimea") {
+            if (repetidos.isNotEmpty()) m.pon(a.boton("Cambiar los míos por los de Strimea.pe") {
                 android.app.AlertDialog.Builder(a).setTitle("¿Cambiar ${if (repetidos.size == 1) "1 audio" else "${repetidos.size} audios"}?")
-                    .setMessage("Se borran tus audios de los regalos que ya traen uno de Estrimea. Los demás se quedan como están.")
+                    .setMessage("Se borran tus audios de los regalos que ya traen uno de Strimea.pe. Los demás se quedan como están.")
                     .setPositiveButton("Cambiar") { _, _ -> for (id in repetidos) Motor.sonidos.restaura(id); olvida(); refresca() }
                     .setNegativeButton("Cancelar", null).show()
             }, arriba = 10)

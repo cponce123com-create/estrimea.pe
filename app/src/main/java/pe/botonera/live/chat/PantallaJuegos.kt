@@ -193,7 +193,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
                 }
             }, 4, 4, 6)
         }
-        t.pon(a.interruptor("Efectos de Estrimea", "Los que tú pongas suenan siempre.", s.efectos) { s.efectos = it }, arriba = 14)
+        t.pon(a.interruptor("Efectos de Strimea.pe", "Los que tú pongas suenan siempre.", s.efectos) { s.efectos = it }, arriba = 14)
     }
 
     fun pinta() {

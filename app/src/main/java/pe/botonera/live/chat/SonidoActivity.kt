@@ -107,7 +107,7 @@ class SonidoActivity : Activity() {
             c.pon(boton("Elegir audio", true) { eligeArchivo() }, arriba = 14)
         } else {
             c.pon(letra(titulo, 16f, Tema.TEXTO, true).apply { maxLines = 2 })
-            if (fabrica != null) c.pon(letra("Viene con Estrimea. Puedes recortarlo o cambiarlo.", 14f, Tema.SUAVE), arriba = 4)
+            if (fabrica != null) c.pon(letra("Viene con Strimea.pe. Puedes recortarlo o cambiarlo.", 14f, Tema.SUAVE), arriba = 4)
             tiempos = c.pon(letra("", 14f, Tema.MENTA), arriba = 4)
             val o = OndaView(this)
             o.background = forma(Tema.FONDO, dp(14))
@@ -135,7 +135,7 @@ if (!esJuego) c.pon(interruptor("Agradecer también con voz", "Primero suena el 
         cuerpo.pon(boton("Guardar y probar como en el live") { guarda(true) }, arriba = 8)
         if (a != null) cuerpo.pon(boton("Elegir otro audio") { eligeArchivo() }, arriba = 8)
         if (fabrica == null && Motor.sonidos.tieneFabrica(num))
-            cuerpo.pon(boton("Volver al audio de Estrimea") { calla(); Motor.sonidos.restaura(num); error = ""; esNuevo = false; abreActual() }, arriba = 8)
+            cuerpo.pon(boton("Volver al audio de Strimea.pe") { calla(); Motor.sonidos.restaura(num); error = ""; esNuevo = false; abreActual() }, arriba = 8)
     }
 
     private fun ajuste(t: String, mueve: (Int) -> Unit): View {

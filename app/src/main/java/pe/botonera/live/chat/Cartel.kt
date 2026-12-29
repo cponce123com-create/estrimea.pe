@@ -394,7 +394,7 @@ class Cartel(
         if (c == null) return alto
         var y = ALTO - alto
         rect(c, 0f, y, ANCHO, ALTO, color.pie); rect(c, 0f, y, ANCHO, y + 10f, color.acento)
-        if (firma) texto(c, "Hecho con Estrimea", ANCHO - MARGEN, ALTO - 20f, 25f, letras.texto, 0xB3FFFFFF.toInt(), Paint.Align.RIGHT)
+        if (firma) texto(c, "Hecho con Strimea.pe", ANCHO - MARGEN, ALTO - 20f, 25f, letras.texto, 0xB3FFFFFF.toInt(), Paint.Align.RIGHT)
         y += 30f
         if (hay) {
             texto(c, "Haz tu pedido", MARGEN, y + 40f, 38f, letras.fuerte, BLANCO); texto(c, "por WhatsApp", MARGEN, y + 82f, 38f, letras.fuerte, BLANCO)

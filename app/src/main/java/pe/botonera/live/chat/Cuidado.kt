@@ -21,16 +21,16 @@ object Cuidado {
     fun marca(fabricante: String = Build.MANUFACTURER.orEmpty()): Marca? {
         val f = fabricante.lowercase()
         return when {
-            listOf("xiaomi", "redmi", "poco").any { it in f } -> Marca("Activa «Inicio automático» para Estrimea.", "Abrir inicio automático",
+            listOf("xiaomi", "redmi", "poco").any { it in f } -> Marca("Activa «Inicio automático» para Strimea.pe.", "Abrir inicio automático",
                 "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity")
-            listOf("huawei", "honor").any { it in f } -> Marca("En «Inicio de aplicaciones», pon Estrimea en manual y activa las tres opciones.", "Abrir inicio de aplicaciones",
+            listOf("huawei", "honor").any { it in f } -> Marca("En «Inicio de aplicaciones», pon Strimea.pe en manual y activa las tres opciones.", "Abrir inicio de aplicaciones",
                 "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
                 "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity")
-            listOf("oppo", "realme", "oneplus").any { it in f } -> Marca("Permite el inicio automático y la actividad en segundo plano de Estrimea.", "Abrir ajustes de la app",
+            listOf("oppo", "realme", "oneplus").any { it in f } -> Marca("Permite el inicio automático y la actividad en segundo plano de Strimea.pe.", "Abrir ajustes de la app",
                 "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity")
-            "vivo" in f -> Marca("Permite el inicio en segundo plano de Estrimea.", "Abrir ajustes de la app",
+            "vivo" in f -> Marca("Permite el inicio en segundo plano de Strimea.pe.", "Abrir ajustes de la app",
                 "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")
-            listOf("tecno", "infinix", "itel", "transsion").any { it in f } -> Marca("Permite el inicio automático de Estrimea en los ajustes de la app o en Phone Master.", "Abrir ajustes de la app")
+            listOf("tecno", "infinix", "itel", "transsion").any { it in f } -> Marca("Permite el inicio automático de Strimea.pe en los ajustes de la app o en Phone Master.", "Abrir ajustes de la app")
             "samsung" in f -> Marca("En Batería, elige «Sin restricciones».", "Abrir ajustes de la app")
             else -> null
         }
@@ -84,7 +84,7 @@ object Privacidad {
         "Si entraste con PIN" to "Quien administra la app ve el usuario que escribiste, si tocaste «Seguir», el modelo de tu celular, la versión, y cuándo y cuántas veces la abriste. " +
             "Sirve para dar o pausar el acceso. Se guarda en un servidor alojado en Render y Neon. Puedes pedirle que borre tus datos; al hacerlo, pierdes el acceso.",
         "Las voces" to CREDITO,
-        "TikTok" to "Estrimea es independiente. No pertenece a TikTok ni está aprobada por ellos.")
+        "TikTok" to "Strimea.pe es independiente. No pertenece a TikTok ni está aprobada por ellos.")
 
     fun muestra(a: Activity) {
         val c = a.columna(20)
