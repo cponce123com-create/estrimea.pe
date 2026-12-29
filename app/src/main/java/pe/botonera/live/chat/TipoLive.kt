@@ -5,7 +5,7 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
     CLASICO(0, "Clásico", "Conversar con tu comunidad, con regalos y concursos."),
     BATALLA(1, "Batallas", "Marcador narrado, predicciones y castigos. Entre batalla y batalla, reconoce a quien da más taps."),
     PODIO(2, "Podio", "Subes invitados a conversar: turnos con cronómetro y temas de charla."),
-    CHUPI(3, "Chupi Stream", "Brindis con cronómetro, pedidos musicales y regalos que suenan a botella."),
+    CHUPI(3, "Chupi Stream", "Saludos con cronómetro, pedidos musicales y efectos de regalo."),
     VENTA(4, "Venta", "Contesta con tu catálogo, anota los pedidos y lanza el comercial."),
     CALLE(5, "En la calle", "El público te hace pasar roche: cada regalo dispara un sonido."),
     ROCKOLA(6, "Rockola", "Tu público pide canciones de tu repertorio con un regalo, y suenan una tras otra."),
@@ -35,7 +35,7 @@ enum class TipoLive(val numero: Int, val nombre: String, val para: String) {
 }
 
 enum class Accion(val nombre: String) {
-    SALUD("Brindis"), PEDIDO("Pedido musical"), COMPARTE("Premiar compartidos"), APLAUSO("Taps"), TEMA("Tema"), TURNO("Turno"),
+    SALUD("Saludo"), PEDIDO("Pedido musical"), COMPARTE("Premiar compartidos"), APLAUSO("Taps"), TEMA("Tema"), TURNO("Turno"),
     PRODUCTO("Mostrar"), ANUNCIO("Comercial"), OFERTA("Oferta"), ELIGE("El público elige"), RULETA("Ruleta"), SORTEO("Sorteo"), MARCADOR("Cómo vamos"), ROCKOLA("Invitar"),
     PARTIDO("Partido"), BARRA("La barra"), ATIENDE("Siguiente"), CALIFICA("Jurado"), PREGUNTA("Pregunta"), RONDA("Ronda de 5"), RUMBO("¿Por dónde?"), PARADA("Llegamos"), DONDE("Dónde vamos")
 }
@@ -46,7 +46,7 @@ class Reloj(val accion: Accion, val clave: String, val nombre: String, val nota:
 
     companion object {
         val TODOS = listOf(
-            Reloj(Accion.SALUD, "salud", "Brindis", "Uno de cada tres es con agua.", 10, mapOf(TipoLive.CHUPI to 20)),
+            Reloj(Accion.SALUD, "salud", "Saludo", "Saluda a quienes acompañan el live.", 10, mapOf(TipoLive.CHUPI to 20)),
             Reloj(Accion.PEDIDO, "pedido", "Pedido musical", "Elige la canción quien dio más taps desde el pedido anterior.", 3, mapOf(TipoLive.CHUPI to 15)),
             Reloj(Accion.COMPARTE, "comparte", "Premio a quien más comparte", "También elige una canción.", 3, mapOf(TipoLive.CHUPI to 30)),
             Reloj(Accion.APLAUSO, "aplauso", "Reconocer a quien da más taps", "Dice cuántos taps van y le da las gracias.", 3, mapOf(TipoLive.BATALLA to 10, TipoLive.VENTA to 10, TipoLive.KARAOKE to 15, TipoLive.AVENTURA to 20)),
@@ -237,14 +237,8 @@ class Animador(
 
     private fun salud() {
         brindis++
-        val tope = numero("brindis_tope").coerceIn(1, 12)
-        val que = texto("brindis").trim().trimEnd('.').ifEmpty { "un sorbo" }
-        val conTrago = brindis - brindis / 3
-        di(Dicho(when {
-            brindis % 3 == 0 -> "¡Salud, pero con agua! Hay que llegar enteros al final."
-            conTrago > tope -> "¡Salud con agua! Por hoy ya hubo bastantes brindis."
-            else -> listOf("¡Salud con toda la gente del chat! Toca $que.", "¡Arriba, abajo, al centro y adentro! Toca $que.", "¡Un brindis por ustedes que nos acompañan! Toca $que.")[(brindis / 2) % 3]
-        }, SALUD, resto = if (brindis % 3 == 0 || conTrago > tope) "Esta vez, con agua." else "Toca $que."))
+        di(Dicho("¡Un saludo para toda la gente que nos acompaña en el live!", SALUD,
+            resto = "¡Gracias por acompañarnos!"))
     }
 
     /** Quien más sumó desde la última vez, con cuánto. */

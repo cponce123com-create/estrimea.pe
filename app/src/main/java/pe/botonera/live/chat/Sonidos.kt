@@ -120,8 +120,6 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
     fun para(r: Regalo, valor: Int, catalogo: Catalogo, t: TipoLive = TipoLive.CLASICO): Sonido? {
         elegido(r, catalogo, t)?.let { return it.sonido }
         if (t != TipoLive.CLASICO) porMonedas(valor) { solo(it, t) }?.let { return it }
-        // En Chupi Stream, lo que no tiene audio de ese live suena a botella, con los dos que trae la app.
-        if (t == TipoLive.CHUPI && valor in 0..99) de(if (valor < 10) DESTAPE else BOTELLA)?.let { return it }
         return deFabrica(r.id) ?: fabrica.values.firstOrNull { igual(it.regalo, r) && deFabrica(it.regalo.id) != null }?.let { deFabrica(it.regalo.id) } ?: porMonedas(valor) { de(it) }
     }
 
@@ -204,7 +202,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
         fun base(id: Long): Long = id % PASO
 
         /** Con qué suena un momento si nadie le puso audio. */
-        val PRESTADOS = mapOf(Animador.SALUD to BOTELLA)
+        val PRESTADOS = emptyMap<Long, Long>()
 
         const val ANTES = 0
         const val FONDO = 1
@@ -242,7 +240,7 @@ class Sonidos(contexto: Context, private val montos: () -> List<Int> = { Nivel.M
             Momento(Potenciadores.GUANTES, "Potenciadores", "Guantes", "¡Usaron los guantes! ¡Es el momento de los regalos!", "Fue María."),
             Momento(Potenciadores.NEBLINA, "Potenciadores", "Neblina", "¡Neblina! El marcador quedó escondido.", "Fue María."),
             Momento(Potenciadores.TIEMPO, "Potenciadores", "Más tiempo", "¡Tenemos más tiempo!", "Fue María."),
-            Momento(Animador.SALUD, "Juegos", "Brindis", "¡Salud con toda la gente del chat!", "Toca un sorbo."),
+            Momento(Animador.SALUD, "Juegos", "Saludo", "¡Un saludo para toda la gente del chat!", "¡Gracias por acompañarnos!"),
             Momento(Animador.PEDIDO, "Juegos", "Pedido musical", "¡Es momento del pedido musical!", "María, escribe tu canción en el chat."),
             Momento(Animador.APLAUSO, "Juegos", "Más taps", "¡Un aplauso, por favor!", "María es quien más taps dio en este rato. ¡Muchas gracias!"),
             Momento(Animador.TURNO, "Juegos", "Fin del turno", "¡Se acabó el turno! Que pase el siguiente."),

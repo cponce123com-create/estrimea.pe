@@ -65,11 +65,7 @@ class PantallaJuegos(private val a: Activity, private val edita: (Regalo) -> Uni
             t.pon(a.letra(nombre, 16f), arriba = 16)
             t.pon((if (lineas > 1) lineas(s.textoLive(clave), pista, lineas) { s.ponTextoLive(clave, it) } else a.campoTexto(s.textoLive(clave), pista) { s.ponTextoLive(clave, it) }).apply { contentDescription = nombre }, arriba = 8)
         }
-        if (tipo == TipoLive.CHUPI) {
-            campo("Qué toca en cada brindis", "brindis", "un sorbo")
-            t.pon(a.deslizador("Brindis con trago como máximo", 1, 12, s.numeroLive("brindis_tope"), { "$it" }) { s.ponNumeroLive("brindis_tope", it) }, arriba = 14)
-            nota(t, "Uno de cada tres es con agua, y después del máximo, todos. Marca tu live para mayores de 18.")
-        }
+        if (tipo == TipoLive.CHUPI) nota(t, "Los saludos no sugieren consumir bebidas.")
         if (tipo == TipoLive.PODIO) {
             t.pon(a.deslizador("Duración de cada turno", 1, 30, s.numeroLive("turno_min"), { "$it min" }) { s.ponNumeroLive("turno_min", it) }, arriba = 14)
             campo("Tus temas de conversación", "temas_mios", "Uno por línea. La app ya trae 50", 2)
