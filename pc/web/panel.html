@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estrimea PC</title>
+<link rel="icon" href="/web/icono.svg"><link rel="stylesheet" href="/web/panel.css"></head>
+<body>
+<header>
+  <h1><img src="/web/icono.svg" alt="">Estrimea PC</h1>
+  <form id="conexion"><label class="usuario"><span>@</span><input id="usuario" placeholder="tu usuario de TikTok" autocomplete="off" spellcheck="false" aria-label="Tu usuario de TikTok"></label><button class="lleno" id="conecta">Conectar</button></form>
+  <p id="fase" role="status"></p>
+</header>
+<main>
+  <aside>
+    <div id="telefono"><iframe id="vista" title="Vista previa de lo que sale en tu live" allow="autoplay"></iframe></div>
+    <div class="bajo"><button id="oye" aria-pressed="false"></button><button id="reinicia">Cuentas en cero</button></div>
+  </aside>
+  <div id="todo">
+    <section id="enlace">
+      <div class="cabeza"><h2>Enlace para tu live</h2><div class="pestanas" role="tablist"><button data-donde="studio" role="tab">LIVE Studio</button><button data-donde="obs" role="tab">OBS</button></div><span id="pantallas"></span></div>
+      <div class="copia"><code id="url"></code><button class="lleno" id="copia">Copiar enlace</button></div>
+      <p id="pasos"></p>
+      <details><summary>Enlaces separados, para mover cada cosa por su cuenta</summary><div id="sueltos"></div></details>
+    </section>
+    <p id="aviso" hidden role="alert"></p>
+    <section id="alertas">
+      <div class="cabeza"><h2>Alertas por regalo</h2><button id="agrega">Elegir un regalo</button></div>
+      <div id="escalera"></div>
+      <div id="otras"></div>
+      <div id="editor"></div>
+    </section>
+    <section id="pantalla"><h2>También en pantalla</h2><div id="extras"></div></section>
+  </div>
+</main>
+<dialog id="regalos"><div class="cabeza"><input id="busca" type="search" placeholder="Busca un regalo" aria-label="Busca un regalo"><button id="cierra-regalos">Cerrar</button></div><div id="lista-regalos"></div></dialog>
+<div id="nota" role="status"></div>
+<script src="/web/panel.js"></script></body></html>

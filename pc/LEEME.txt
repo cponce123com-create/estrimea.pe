@@ -1,0 +1,32 @@
+ESTRIMEA PC
+
+PARA EMPEZAR
+1. Extrae toda la carpeta del zip. No lo abras desde adentro del zip.
+2. Abre "Estrimea PC". Se abre una ventana negra y el panel en tu navegador.
+   Si Windows muestra "Windows protegió su PC", toca "Más información" y
+   "Ejecutar de todas formas". Sale porque el programa todavía no tiene firma.
+3. Escribe tu usuario de TikTok y toca Conectar.
+4. Copia el enlace y pégalo en TikTok LIVE Studio (Añadir fuente, Enlace) u OBS
+   (Fuentes, Navegador), con resolución 1080 x 1920.
+5. En el panel, toca Probar. La alerta tiene que salir en LIVE Studio.
+
+MIENTRAS TRANSMITES
+Deja abierta la ventana negra. Al cerrarla, se apagan las alertas.
+
+TUS VIDEOS
+Lo que mejor funciona es WebM con fondo transparente. Si tienes un MP4 con fondo
+verde, súbelo y activa "Quitar el fondo verde del video".
+
+SI LIVE STUDIO NO ACEPTA EL ENLACE
+Usa OBS con su cámara virtual y elígela como cámara en LIVE Studio.
+
+TUS AJUSTES
+Se guardan en %APPDATA%\Estrimea PC. Para actualizar, reemplaza esta carpeta:
+tus alertas y videos no se pierden.
+
+LICENCIAS
+Voces: Pocket TTS en español, de Kyutai (CC BY 4.0). Las ocho voces salen de
+"Crowdsourced high-quality Peruvian Spanish speech data set", de Google,
+OpenSLR 73 (CC BY-SA 4.0).
+Motor de voz: sherpa-onnx (Apache 2.0) y ONNX Runtime (MIT). Programa base:
+Node.js (MIT). Letras: Anton y Outfit (SIL OFL).

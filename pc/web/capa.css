@@ -1,0 +1,54 @@
+@font-face{font-family:Anton;src:url(/letras/titulo.ttf)}
+@font-face{font-family:Outfit;font-weight:500;src:url(/letras/texto.ttf)}
+@font-face{font-family:Outfit;font-weight:700;src:url(/letras/fuerte.ttf)}
+/* 1rem equivale a 10 px de una pantalla de 1080: capa.js lo ajusta al tamaño de la fuente en LIVE Studio u OBS. */
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-family:Outfit,sans-serif;font-weight:700;color:#fff}
+#lienzo{position:fixed;inset:0;width:100%;height:100%}
+#alerta{position:fixed;left:0;right:0;top:27%;display:flex;flex-direction:column;align-items:center;gap:2.4rem;text-align:center;padding:0 6rem}
+#alerta.entra #medio{animation:cae .55s cubic-bezier(.2,1.5,.4,1) both}
+#alerta.entra #frase{animation:sube .4s .18s ease-out both}
+#alerta.sale{opacity:0;transition:opacity .35s}
+@keyframes cae{from{transform:scale(.2) rotate(-14deg);opacity:0}}
+@keyframes sube{from{transform:translateY(4rem);opacity:0}}
+#medio{position:relative;display:grid;place-items:center}
+#medio .regalo{width:30rem;height:30rem;object-fit:contain;filter:drop-shadow(0 1rem 2rem #0009);animation:late 1.1s ease-in-out infinite alternate}
+@keyframes late{to{transform:scale(1.09)}}
+#medio .cara{width:20rem;height:20rem;border-radius:50%;object-fit:cover;border:1rem solid var(--color);background:var(--color);display:grid;place-items:center;font:400 11rem Anton;color:#0B0D17}
+#medio video,#medio canvas,#medio img.propio{max-width:92rem;max-height:78rem;object-fit:contain}
+#medio .veces{position:absolute;right:-7rem;bottom:0;font:400 13rem/1 Anton;color:#FFC35C;-webkit-text-stroke:1.6rem #0B0D17;paint-order:stroke fill}
+#frase{font-size:5.6rem;line-height:1.14;max-width:92rem;-webkit-text-stroke:1.5rem #0B0D17;paint-order:stroke fill;overflow-wrap:anywhere}
+#frase b{display:block;font:400 9.6rem/1.12 Anton;color:var(--color);-webkit-text-stroke:2.2rem #0B0D17}
+#meta{position:fixed;top:14%;left:9rem;right:9rem}
+#meta .fila{display:flex;justify-content:space-between;align-items:baseline;gap:2rem;font-size:3.8rem;margin-bottom:.9rem;-webkit-text-stroke:1.1rem #0B0D17;paint-order:stroke fill}
+#meta-titulo{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:.6rem}
+#meta-cuenta{font:400 4.6rem/1 Anton;color:#FFC35C;white-space:nowrap}
+.barra{height:3.4rem;border-radius:1.7rem;background:#0B0D17cc;border:.5rem solid #0B0D17;overflow:hidden}
+.barra i{display:block;height:100%;width:0;border-radius:1.2rem;background:#3DE0B0;transition:width .9s cubic-bezier(.2,.9,.3,1)}
+#meta.cumplida .barra i{background:#FFC35C}
+#meta.cumplida{animation:late .35s ease-in-out 8 alternate}
+#ranking{position:fixed;top:21%;left:4rem;width:40rem;font-size:3rem}
+#ranking>b{display:block;margin:0 0 .8rem 1rem;-webkit-text-stroke:1rem #0B0D17;paint-order:stroke fill}
+/* Mientras sale una alerta, el ranking le deja el sitio. */
+#ranking{transition:opacity .25s}
+.todo.ocupada #ranking{opacity:0}
+#ranking ol{list-style:none;display:grid;gap:.9rem}
+#ranking li{display:flex;align-items:center;gap:1.2rem;background:#0B0D17c9;border-radius:4rem;padding:.7rem 2rem .7rem .7rem}
+#ranking li>span:not(.foto){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#ranking li>em{font:400 3rem Anton;color:#FFC35C}
+#ranking .foto{border:.4rem solid var(--puesto)}
+.foto{flex:none;width:5.6rem;height:5.6rem;border-radius:50%;object-fit:cover;background:var(--color);display:grid;place-items:center;font:400 3rem Anton;color:#0B0D17}
+#chat{position:fixed;left:4rem;right:20rem;bottom:34%;display:flex;flex-direction:column;gap:1rem;font-size:3.2rem;font-weight:500}
+#chat div{display:flex;gap:1.2rem;align-items:flex-start;align-self:flex-start;max-width:100%;background:#0B0D17c9;border-radius:3rem;padding:.9rem 2.2rem .9rem .9rem;animation:sube .25s ease-out}
+#chat p{padding-top:.6rem;overflow-wrap:anywhere}
+#chat p b{color:var(--color)}
+/* Un solo elemento por fuente */
+.meta #meta{top:auto;inset:0;padding:1rem 1.4rem;align-content:center}
+.ranking #ranking{inset:0;width:auto;padding:1rem}
+.chat #chat{inset:0;bottom:0;padding:1rem;justify-content:flex-end}
+/* Pantalla horizontal */
+.ancha #alerta{top:12%}
+.ancha #meta{top:3%;left:28%;right:28%}
+.ancha #ranking{top:4%}
+.ancha #chat{right:auto;width:62rem;bottom:4%}

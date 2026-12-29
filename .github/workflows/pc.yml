@@ -1,0 +1,39 @@
+name: Armar Estrimea PC
+on:
+  push:
+    paths: ["pc/**", ".github/workflows/pc.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: modelo-voz, path: modelo }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22.24.0" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg imagemagick librsvg2-bin
+      - run: npm ci
+        working-directory: pc
+      - run: npm test
+        working-directory: pc
+      - run: node armar.mjs ../modelo
+        working-directory: pc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Estrimea PC
+          path: pc/salida/
+  probar:
+    needs: armar
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22.24.0" }
+      - uses: actions/download-artifact@v4
+        with: { name: Estrimea PC, path: salida }
+      # Abre el programa en un Windows de verdad y revisa alertas, voces y enlaces.
+      - run: node pc/pruebas/en-windows.mjs "salida/Estrimea PC/Estrimea PC.exe"

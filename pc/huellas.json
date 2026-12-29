@@ -1,0 +1,13 @@
+{
+ "node.exe": "f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825",
+ "sherpa-onnx.node": "8501a425761496a0938d9cb53ee4f012dc69b1dfc4ea26c8fabac1dbf5d785fd",
+ "sherpa-onnx-c-api.dll": "a04ecaa783110bb823e712e0b15f9c38382d793e40410ba9350929b6716c07ec",
+ "onnxruntime.dll": "7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25",
+ "onnxruntime_providers_shared.dll": "551d0e1fe4c227d8542314ba718d52f4379e0c7bfe729a37c59833a884e27b4d",
+ "decoder.int8.onnx": "7affe623fe702d645319de1e6f05bea5def3a65920ff0e6135bdef6b4b7b413e",
+ "lm_flow.int8.onnx": "ecb677bef7aea0bc8aa4af1c6e9cf1b00fc3a187bb6d7c1c9e8ebca1f3c6d458",
+ "lm_main.int8.onnx": "2b35b4726a796566f44d8593c31c36741e2b3665c81d34ed9366dea7fd20daac",
+ "text_conditioner.onnx": "717258e197e578b109962d645bc8ec3e17b7723193683d191b2fca3881323177",
+ "token_scores.json": "1f79a4269f4715d97a5f9479f494cde5ad105c484ad6b03d09fb5aa3a8ea2c24",
+ "vocab.json": "e9d81f1bceecfc1b19c08f44844f7c7f95b1fd1b6f72c7c50a20370d9cd7d1ce"
+}
