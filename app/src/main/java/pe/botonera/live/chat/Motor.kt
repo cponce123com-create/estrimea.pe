@@ -206,8 +206,9 @@ object Motor {
     private fun dice(d: Dicho, clave: String) {
         // Un audio prestado solo acompaña: la frase se dice igual.
         if (lector.callado) return
-        val (texto, partes) = monta(d)
-        lector.urgente(texto, clave, partes, Emocion.de(d))
+        var alSonar: (() -> Unit)? = null
+        val (texto, partes) = monta(d, luego = if (d.aSuTurno) { x -> alSonar = x } else null)
+        lector.urgente(texto, clave, partes, Emocion.de(d), alSonar)
     }
 
     /** La música de los últimos segundos y los efectos cortos suenan aparte, debajo de la voz. */
@@ -219,7 +220,7 @@ object Motor {
     fun callaEfectos() { musica.corta(); golpe.corta(); musicaDeBatalla = false }
 
     /** Pone a sonar el efecto de este momento y devuelve lo que falta decir: su voz grabada, si hay, y el texto para la app. */
-    private fun monta(d: Dicho, prueba: Boolean = false): Pair<String, List<Parlante.Parte>> {
+    private fun monta(d: Dicho, prueba: Boolean = false, luego: ((() -> Unit) -> Unit)? = null): Pair<String, List<Parlante.Parte>> {
         val id = d.sonido
         if (id == 0L) return d.texto to emptyList()
         val s = sonidos.de(id) ?: Sonidos.PRESTADOS[id]?.let { sonidos.de(it) }
@@ -229,9 +230,11 @@ object Motor {
             Puntos.oye?.invoke("efecto ${s.titulo}, modo $modo")
             if (modo == Sonidos.ANTES) partes.add(audio(s))
             else if (id == Narrador.RECTA) { golpe.corta(); musicaDeBatalla = !prueba; musica.suena(listOf(audio(s)), repite = !prueba) }
-            else golpe.suena(listOf(audio(s)))
+            else if (luego == null) golpe.suena(listOf(audio(s)))
+            else if (modo == Sonidos.SOLO) partes.add(audio(s))
+            else luego { Puntos.oye?.invoke("a su turno ${s.titulo}"); golpe.suena(listOf(audio(s))) }
         }
-        if (s != null && modo == Sonidos.SOLO) return "" to emptyList()
+        if (s != null && modo == Sonidos.SOLO) return "" to partes
         // Nunca la misma grabación dos veces seguidas, si hay más de una.
         val tomas = if (id == Tienda.COMERCIAL && !prueba && comercialVa++ % 2 == 1) emptyList() else sonidos.tomas(id)
         val toma = tomas.filter { it != ultimaToma[id] }.ifEmpty { tomas }.randomOrNull() ?: return d.texto to partes

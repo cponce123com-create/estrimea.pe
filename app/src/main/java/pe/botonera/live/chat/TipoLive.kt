@@ -337,7 +337,7 @@ class Animador(
         girandoHasta = desde + 7_000
         val dice = if (n == Filtro.SIN_NOMBRE || n == "Alguien") "¡Ganó alguien con un nombre que no puedo leer! Su usuario está en la pantalla." else "¡$n! ¡Felicidades, $n!"
         di(Dicho("Y la suerte elige a", GIRA))
-        di(Dicho(dice, SORTEO, resto = dice))
+        di(Dicho(dice, SORTEO, resto = dice, aSuTurno = true))
     }
 
     /** Lo que está pasando y lo que viene, para la pantalla. */
