@@ -33,7 +33,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-fam
 /* Mientras sale una alerta, el ranking le deja el sitio. */
 #ranking{transition:opacity .25s}
 .todo.ocupada #ranking{opacity:0}
-#ranking ol{list-style:none;display:grid;gap:.9rem}
+#ranking ol{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:.9rem}
 #ranking li{display:flex;align-items:center;gap:1.2rem;background:#0B0D17c9;border-radius:4rem;padding:.7rem 2rem .7rem .7rem}
 #ranking li>span:not(.foto){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 #ranking li>em{font:400 3rem Anton;color:#FFC35C}
@@ -48,7 +48,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-fam
 .ranking #ranking{inset:0;width:auto;padding:1rem}
 .chat #chat{inset:0;bottom:0;padding:1rem;justify-content:flex-end}
 /* Pantalla horizontal */
-.ancha #alerta{top:12%}
+.ancha #alerta{top:30%}
 .ancha #meta{top:3%;left:28%;right:28%}
 .ancha #ranking{top:4%}
 .ancha #chat{right:auto;width:62rem;bottom:4%}

@@ -122,7 +122,7 @@ function chat(m) {
   const d = nodo('div'), p = nodo('p'), b = nodo('b', '', m.nombre + ' ');
   d.style.setProperty('--color', m.color); p.append(b, m.texto); d.append(foto('foto', m.foto, m.nombre, m.color), p);
   c.append(d);
-  const tope = CAPA === 'chat' ? 14 : 5; while (c.children.length > tope || (c.children.length > 1 && c.scrollHeight > c.clientHeight + 4 && CAPA === 'chat')) c.firstChild.remove();
+  const tope = CAPA === 'chat' ? 14 : 5; while (c.children.length > tope || (CAPA === 'chat' && c.children.length > 1 && c.firstChild.offsetTop < 0)) c.firstChild.remove();
   if (CAPA !== 'chat') setTimeout(() => d.remove(), 20000);
 }
 

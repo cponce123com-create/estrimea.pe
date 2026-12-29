@@ -26,7 +26,7 @@ export async function empieza() {
   for (const p of puertos) if (await yaEsta(p)) { console.log('Estrimea PC ya estaba abierto.'); abreEnNavegador(`http://127.0.0.1:${p}/`); return null; }
 
   const datos = new Datos(CARPETA), voz = new Voz();
-  let live = null, fase = { fase: 'apagado', texto: '' }, regalos = datos.lee('regalos.json') ?? [], bajando = false, falla = '';
+  let live = null, fase = { fase: 'apagado', texto: '' }, regalos = datos.lee('regalos.json') ?? [], bajando = false, intento = 0, falla = '';
   const efectos = fs.readFileSync(path.join(BASE, 'efectos', 'lista.txt'), 'utf8').split('\n').map((l) => l.trim().split('\t')).filter((p) => p.length >= 2).map(([id, nombre]) => ({ id, nombre }));
 
   const archivos = () => fs.readdirSync(datos.archivos).filter((n) => !n.endsWith('.subiendo')).sort((a, b) => a.localeCompare(b)).map((n) => ({ nombre: n, video: SUBIBLES.video.includes(n.split('.').pop().toLowerCase()) }));
@@ -35,7 +35,9 @@ export async function empieza() {
 
   async function actualizaRegalos(sala) {
     if (bajando || (regalos.length > 50 && Date.now() - (datos.lee('regalos-fecha.json')?.al ?? 0) < 86_400_000)) return;
-    bajando = true;
+    // Si TikTok no la entrega, se vuelve a pedir recién al minuto.
+    if (Date.now() - intento < 60_000) return;
+    bajando = true; intento = Date.now();
     const l = await bajaRegalos(sala);
     bajando = false;
     if (l.length) { regalos = l; datos.guarda('regalos.json', l); datos.guarda('regalos-fecha.json', { al: Date.now() }); servidor.emite({ t: 'regalos' }); }

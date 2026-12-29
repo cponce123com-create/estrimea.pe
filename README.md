@@ -30,7 +30,22 @@ App para Android 8 o superior, en Kotlin, que acompaña un live de TikTok: lee l
 | --- | --- |
 | `app/` | La app |
 | `servidor/` | El candado con PIN y el panel de administración |
+| `pc/` | Estrimea PC, el programa de Windows para TikTok LIVE Studio y OBS |
 | `herramientas/` | Descarga de las voces, firma y prueba en un celular virtual |
+
+## Estrimea PC
+
+Programa de Windows, en Node y sin librerías, que muestra alertas con video, sonido y voz en TikTok LIVE Studio u OBS. Corre en la propia PC: no usa servidor. Cada cambio en `pc/` ejecuta **Armar Estrimea PC** en **Actions**, que lo arma, lo abre en un Windows real y lo deja en **Artifacts**.
+
+| Archivo de `pc/src` | Para qué sirve |
+| --- | --- |
+| `live.js`, `enchufe.js`, `proto.js` | Conexión con TikTok, igual que `TikTokLive.kt` |
+| `cerebro.js` | Qué alerta le toca a cada regalo, meta, ranking y chat |
+| `texto.js`, `listas.js` | Insultos, nombres y pronunciación, igual que en la app |
+| `voz.js` | Las ocho voces, en un proceso aparte para que un fallo no apague las alertas |
+| `servidor.js`, `datos.js` | Panel, enlaces y ajustes |
+
+`pc/web/capa.*` es lo que se ve en el live y `pc/web/panel.*`, el panel. LIVE Studio no acepta `localhost`: el enlace usa `localtest.me`, un nombre público y ajeno que apunta a la propia PC. Si algún día se compra un dominio, conviene cambiarlo por uno propio en `NOMBRES` (`servidor.js`).
 
 ## Compilar la app
 

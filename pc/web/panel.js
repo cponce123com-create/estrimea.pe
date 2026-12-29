@@ -77,7 +77,7 @@ function pintaEnlace() {
   const l = E.enlaces[donde], firma = donde + JSON.stringify(E.enlaces);
   if (pintaEnlace.antes === firma) return; pintaEnlace.antes = firma;
   for (const b of document.querySelectorAll('[data-donde]')) b.setAttribute('aria-selected', b.dataset.donde === donde);
-  $('#url').textContent = l?.todo ?? 'Buscando el nombre para tu PC. Necesita internet.'; $('#copia').disabled = !l; $('#pasos').textContent = ayuda[donde];
+  $('#url').textContent = l?.todo ?? 'Buscando el nombre para tu PC. Necesita internet.'; $('#copia').disabled = !l; $('#pasos').textContent = ayuda[donde] + (donde === 'studio' && l && /:\d+\//.test(l.todo.slice(7)) ? ' Si lo rechaza por el número, cierra el programa que ocupa el puerto 80 y vuelve a abrir Estrimea PC, o usa OBS.' : '');
   $('#sueltos').replaceChildren(...(l ? Object.entries(CAPAS).map(([k, n]) => el('div', {}, n, el('code', {}, l[k]), el('button', { onclick: () => copia(l[k]) }, 'Copiar'))) : []));
 }
 
